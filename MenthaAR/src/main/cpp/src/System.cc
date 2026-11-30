@@ -415,7 +415,7 @@ void System::CreateNewMap()
     }
 
     if (mpTracker) {
-        // 4. 确保新地图上正常建图（无操作时也无害）
+        // 4. 恢复新地图上的正常建图
         mpTracker->InformOnlyTracking(false);
     }
 
@@ -710,7 +710,7 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
     ifs.read(reinterpret_cast<char*>(&nMPs),4);
     LOGD("加载地图: 关键帧=%u 地图点=%u", nKFs, nMPs);
 
-    // 内存保护：检查地图大小，防止加载过大地图导致崩溃
+    // 地图规模检查：超过上限时仅告警，仍继续加载
     const uint32_t MAX_KFS = SYSTEM_MAX_KFS_LOAD; // 最大关键帧数
     const uint32_t MAX_MPS = SYSTEM_MAX_MPS_LOAD; // 最大地图点数
     if(nKFs > MAX_KFS) {

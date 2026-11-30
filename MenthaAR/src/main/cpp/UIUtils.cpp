@@ -22,7 +22,6 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
-// UI 工具函数模块实现
 #include "UIUtils.h"
 #include "Matrix.h"
 #include "include/Config.h"
@@ -160,7 +159,7 @@ static Plane* detectHorizontalPlaneOnce(const mcv::Mat &Tcw, const std::vector<O
     const int kMinPoints = 20;
     const int kMinInliers = 12;
     const float kTolDepthRatio = tolDepthRatio; // 高度容差占中值深度的比例(单目尺度未知，用场景自身尺度归一)
-    const float kLowestClusterRatio = 0.5f; // 取点数不低于最大簇 50% 的簇中最低的一个，用于排除桌面
+    const float kLowestClusterRatio = 0.5f; // 取点数不少于最大簇一半的簇中最低者，排除桌面
 
     if (upWorld.empty() || Tcw.empty() || Tcw.rows < 3 || Tcw.cols < 4)
         return nullptr;
@@ -245,7 +244,7 @@ static Plane* detectHorizontalPlaneOnce(const mcv::Mat &Tcw, const std::vector<O
     if (static_cast<int>(vInlierMPs.size()) < kMinInliers)
         return nullptr;
 
-    // 合法性：相机必须在平面上方。重力方向换算有误(如安装角符号错误)时拒绝并回退，不会把物体放到错误位置
+    // 合法性：相机须位于平面上方；重力方向换算有误时返回空，由调用方回退纯视觉检测
     const float camH = cwx*ux + cwy*uy + cwz*uz;
     if (camH - meanH <= tol)
         return nullptr;
@@ -265,7 +264,7 @@ Plane* detectHorizontalPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::Ma
     return nullptr;
 }
 
-// 将 OpenCV 的 4x4 Mat 转为 OpenGL 列主序矩阵（需转置）
+// 将 mcv 的 4x4 变换矩阵转为 OpenGL 列主序矩阵
 void getColMajorMatrixFromMat(float M[],mcv::Mat &Tcw){
     M[0] = Tcw.at<float>(0,0);
     M[1] = Tcw.at<float>(1,0);

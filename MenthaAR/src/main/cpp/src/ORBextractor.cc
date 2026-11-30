@@ -645,7 +645,6 @@ ORBextractor::ORBextractor(int _nfeatures, float _scaleFactor, int _nlevels,
     // 初始化描述子偏移量查找表 (如果尚未初始化，则计算)
     InitLUT();
 
-    // 用于计算方向
     // 预先计算圆形补丁中每一行的结束位置
     umax.resize(ORB_HALF_PATCH_SIZE + 1);
 

@@ -124,7 +124,7 @@ public:
     // 帧时间戳。
     double mTimeStamp;
 
-    // 校准矩阵和OpenCV失真参数。
+    // 相机内参矩阵与畸变系数。
     mcv::Mat mK;
     static float fx;
     static float fy;
@@ -143,7 +143,7 @@ public:
     // 关键点数量。
     int N;
 
-    // 关键点向量（原始用于可视化）和去失真（实际由系统使用）。
+    // 关键点向量：原始（仅可视化）与去畸变（系统实际使用）。
     std::vector<mcv::KeyPoint> mvKeys;
     std::vector<mcv::KeyPoint> mvKeysUn;
 
@@ -154,7 +154,7 @@ public:
     std::shared_ptr<HBSTTree> mpTree;
     std::shared_ptr<HBSTTree> GetHBSTTree();
 
-    // 与关键点关联的地图点，如果没有关联则为NULL指针。
+    // 与关键点关联的地图点，未关联时为空指针。
     std::vector<MapPoint*> mvpMapPoints;
 
     // 标识异常值关联的标志。
@@ -186,7 +186,7 @@ public:
     std::vector<float> mvLevelSigma2;
     std::vector<float> mvInvLevelSigma2;
 
-    // 去失真图像边界。
+    // 去畸变后的图像边界。
     static float mnMinX;
     static float mnMaxX;
     static float mnMinY;
@@ -196,7 +196,7 @@ public:
 
 private:
 
-    // 计算去失真图像的边界（在构造函数中调用）。
+    // 计算去畸变后的图像边界（在构造函数中调用）。
     void ComputeImageBounds(const mcv::Mat &imLeft);
 
     // 将关键点分配给网格以加速特征匹配（在构造函数中调用）。
@@ -206,7 +206,7 @@ private:
     mcv::Mat mRcw;
     mcv::Mat mtcw;
     mcv::Mat mRwc;
-    mcv::Mat mOw; //==mtwc
+    mcv::Mat mOw; // 相机光心在世界系下的坐标
 
     // 连续紧凑平坦浮点数组缓存
     float mRcw_arr[9];

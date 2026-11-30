@@ -210,7 +210,7 @@ protected:
     LocalMapping* mpLocalMapper;
     LoopClosing* mpLoopClosing;
 
-    // ORB特征提取与词袋模型相关成员
+    // ORB 特征提取器与关键帧数据库
     ORBextractor* mpORBextractorLeft;
     ORBextractor* mpIniORBextractor;
 
@@ -280,7 +280,7 @@ protected:
     std::atomic<unsigned long long> mSnapSeqConsumed{0ULL};
 
     // 从SLAM世界到加载地图世界的稳定对齐
-    mcv::Mat mT_map_from_slam; // 4x4
+    mcv::Mat mT_map_from_slam; // SLAM 世界到加载地图世界的 4x4 变换
     // 由 SLAM 线程写、binder/GL 线程读（HasMapAlignment），须保持原子量
     std::atomic<bool> mbHaveMapAlign{false};
     float mAlignConfidence = 0.0f;
@@ -342,7 +342,7 @@ protected:
 
     // 异步重定位结果缓冲区（仅对齐）
     struct RelocAlignResult{
-        mcv::Mat T_map_from_slam; // 4x4
+        mcv::Mat T_map_from_slam; // SLAM 世界到加载地图世界的 4x4 变换
         int inliers = 0;
         float confidence = 0.0f;
         double ts = 0.0;

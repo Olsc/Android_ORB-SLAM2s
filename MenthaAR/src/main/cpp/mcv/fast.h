@@ -19,7 +19,6 @@
  * FAST 角点检测的分段测试定义来自 E. Rosten 与 T. Drummond（BSD 3-Clause，Copyright (c) 2006, 2008 Edward Rosten）；
  * 逐行候选、完整判定、评分与三行滑窗非极大抑制的流程参照 OpenCV 的 FAST 实现
  * （Apache-2.0，Copyright (C) 2000-2022, Intel Corporation, Willow Garage Inc., Itseez Inc. and OpenCV Foundation）。
- * 检测结果（位置、顺序、响应）与二者逐位一致，由 docs/algorithm_audit/bench/fast_cmp.cpp 在真实图像上验证。
  */
 
 #ifndef MCV_FAST_H
@@ -40,9 +39,8 @@ struct FastHit
     int score;
 };
 
-// FAST-9/16 角点检测（Rosten & Drummond 的分段测试：圆周 16 点中存在连续 9 点同时亮于 v+t 或暗于 v-t）。
-// 检测范围为距图像边缘 3 像素以内的点之外，输出按行优先排列；nms 为真时只保留响应严格大于 8 邻域内其它角点的点。
-// 内部缓冲随对象复用，同一对象不可跨线程并发使用。
+// FAST-9/16 角点检测（Rosten & Drummond 分段测试：圆周 16 点中连续 9 点同时亮于 v+t 或暗于 v-t），输出按行优先排列。
+// 检测范围为距边缘 3 像素以内的点之外；nms 为真时仅保留响应严格大于 8 邻域其它角点的点，对象内部缓冲不可跨线程共用。
 class Fast9
 {
 public:

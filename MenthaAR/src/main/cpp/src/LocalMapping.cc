@@ -86,7 +86,7 @@ bool LocalMapping::HasPendingEvent()
         unique_lock<mutex> lk(mMutexNewKFs);
         if(!mlNewKeyFrames.empty()) return true;
     }
-    // 各标志为原子量；Release/RequestFinish/RequestReset 均在写后 NotifyEvent，谓词在此 cv 的锁内读取不会丢失唤醒
+    // 各标志为原子量；写方先改标志再 NotifyEvent，等待方在条件变量锁内复查谓词，不会丢失唤醒
     return mbFinishRequested.load(std::memory_order_acquire) ||
            mbResetRequested.load(std::memory_order_acquire) ||
            mbStopRequested.load(std::memory_order_acquire) ||
@@ -116,7 +116,7 @@ void LocalMapping::Run()
 
             {
                 VT_PROFILE_SCOPE("LocalMapping::ProcessNewKeyFrame");
-                // BoW 转换并插入地图
+                // 关联地图点并插入地图
                 ProcessNewKeyFrame();
             }
 

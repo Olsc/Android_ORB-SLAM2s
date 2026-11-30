@@ -22,8 +22,6 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
-// 平面检测与表示模块实现
-
 #include "Plane.h"
 #include "Matrix.h"
 #include "UIUtils.h"
@@ -162,7 +160,7 @@ Plane::Plane(const float& nx, const float& ny, const float& nz,
     getColMajorMatrixFromMat(glTpw, Tpw);
 }
 
-// 根据地图点用 PCA 重新计算平面参数：拟合法向量、计算质心原点并确保法向量朝向相机
+// 根据地图点用 PCA 重新计算平面参数：拟合质心原点与法向量，纯视觉模式下法向朝向相机
 void Plane::Recompute()
 {
     const int N = static_cast<int>(mvMPs.size());
@@ -216,19 +214,19 @@ void Plane::Recompute()
                                              cxy, cyy, cyz,
                                              cxz, cyz, czz);
     mcv::Mat eval, evec;
-    // mcv::eigen 按特征值降序返回，平面法向量严格等于最小特征值对应特征向量 (第2行)
+    // mcv::eigen 按特征值降序输出，最小特征值对应的特征向量位于第 3 行（下标 2），即平面法向量
     mcv::eigen(Cov, eval, evec);
 
     float a = (float)evec.at<double>(2, 0);
     float b = (float)evec.at<double>(2, 1);
     float c = (float)evec.at<double>(2, 2);
 
-    // 有重力先验时法向直接取天空方向：平面必为水平面，PCA 在点数少或点分布窄时的倾斜误差被完全消除
+    // 有重力先验时法向取天空方向的反向，平面视为水平面，不再由 PCA 决定倾角
     const bool useGravity = !gUp.empty();
     if (useGravity)
     {
-        // 约定：法向 n 指向"背离相机/地面内部"，渲染器对模型再做一次 Rx(180)，模型的"上"= -n。
-        // gUp 是天空方向，所以 n = -gUp，物体才会正立在地面上
+        // 约定：法向 n 指向背离相机/地面内部，渲染器对模型再做一次 Rx(180)，模型的"上"= -n。
+        // gUp 为天空方向，法向取其反向 n = -gUp，物体在水平面上正立
         {
             // 诊断：内点自身的平面法向(PCA)与重力方向应近似平行，夹角大说明重力换算有误
             const float pn = std::sqrt(a * a + b * b + c * c);
@@ -258,7 +256,7 @@ void Plane::Recompute()
         XC = (mcv::Mat_<float>(3, 1) << ocX - meanX, ocY - meanY, ocZ - meanZ);
     }
 
-    // 确保法向量指向相机侧（点积>0则反向）
+    // 纯视觉模式下法向量指向相机侧（点积 > 0 则反向）；重力模式法向已固定
     if (!useGravity && (XC.at<float>(0) * a + XC.at<float>(1) * b + XC.at<float>(2) * c) > 0)
     {
         a = -a;
@@ -330,7 +328,7 @@ void Plane::Recompute()
     setIdentityM(glTpw);
     getColMajorMatrixFromMat(glTpw, Tpw);
 }
-// 把近似水平的平面吸附到重力方向：消除纯视觉拟合的倾斜误差
+// 把与重力夹角不超过 maxAngleDeg 的平面吸附到重力方向，返回是否吸附
 bool Plane::SnapToGravity(const mcv::Mat& upWorld, float maxAngleDeg, float* outAngleDeg)
 {
     if (upWorld.empty() || n.empty()) return false;

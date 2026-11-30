@@ -108,7 +108,7 @@ Frame::Frame(const mcv::Mat &imGray, const double &timeStamp, ORBextractor* extr
     if(mvKeys.empty())
         return;
 
-    // 单目模式下，mvKeysUn与mvKeys相同（不需要去失真处理）
+    // 单目模式下 mvKeysUn 与 mvKeys 相同，无需去畸变
     mvKeysUn = mvKeys;
 
     mvpMapPoints = std::vector<MapPoint*>(N,nullptr);

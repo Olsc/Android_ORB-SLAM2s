@@ -19,7 +19,6 @@
  * FAST 角点检测的分段测试定义来自 E. Rosten 与 T. Drummond（BSD 3-Clause，Copyright (c) 2006, 2008 Edward Rosten）；
  * 逐行候选、完整判定、评分与三行滑窗非极大抑制的流程参照 OpenCV 的 FAST 实现
  * （Apache-2.0，Copyright (C) 2000-2022, Intel Corporation, Willow Garage Inc., Itseez Inc. and OpenCV Foundation）。
- * 检测结果（位置、顺序、响应）与二者逐位一致，由 docs/algorithm_audit/bench/fast_cmp.cpp 在真实图像上验证。
  */
 
 #include "mcv/fast.h"

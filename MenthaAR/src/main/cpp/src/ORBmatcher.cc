@@ -1156,7 +1156,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
             }
         }
 
-        // 如果已经有地图点则替换，否则添加新的测量
+        // 已有地图点则替换，否则新增观测
         if(bestDist<=TH_LOW)
         {
             MapPoint* pMPinKF = pKF->GetMapPoint(bestIdx);
@@ -1314,7 +1314,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, mcv::Mat Scw, const vector<MapPoint *> &vpPo
             }
         }
 
-        // 如果已经有地图点则替换，否则添加新的测量
+        // 已有地图点则替换，否则新增观测
         if(bestDist<=TH_LOW)
         {
             MapPoint* pMPinKF = pKF->GetMapPoint(bestIdx);

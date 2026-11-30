@@ -22,8 +22,6 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
-// 平面检测与表示模块
-
 #ifndef ORB_SLAM2_AR_PLANE_H
 #define ORB_SLAM2_AR_PLANE_H
 
@@ -31,7 +29,7 @@
 #include "mcv/mcv.h"
 #include "include/System.h"
 
-// 平面类：表示3D空间中的一个平面，包含法向量、原点和坐标变换
+// 平面类：表示 3D 空间中的平面，包含法向量、原点与坐标变换
 class Plane
 {
 public:
@@ -39,7 +37,7 @@ public:
     Plane(const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const mcv::Mat &Tcw);
 
     // 带重力先验的构造：upWorld 为 SLAM 世界系下指向天空的单位向量(3x1 float)，
-    // 平面法向直接取 upWorld，点云只用于确定平面位置，不再由 PCA 决定倾角
+    // 法向取其反向，点云只用于确定平面位置，不再由 PCA 决定倾角
     Plane(const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const mcv::Mat &Tcw, const mcv::Mat &upWorld);
 
     // 从法向量和原点构造平面
@@ -47,7 +45,7 @@ public:
           const float &ox, const float &oy, const float &oz,
           const float &rang = 0.0f);
 
-    // SO(3)李代数指数映射：将旋转向量转换为旋转矩阵（Rodrigues公式）
+    // SO(3) 李代数指数映射：旋转向量转旋转矩阵（Rodrigues 公式）
     mcv::Mat ExpSO3(const float &x, const float &y, const float &z);
 
     // SO(3)李代数指数映射的向量版本

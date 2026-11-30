@@ -1638,7 +1638,7 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
         g2o::EdgeInverseSim3ProjectXYZ* e21 = new g2o::EdgeInverseSim3ProjectXYZ();
         if(!e21)
         {
-            // 如果 e21 分配失败，需要清理 e12
+            // e21 分配失败：e12 已由优化器接管，跳过本对观测
             continue;
         }
 
@@ -1655,7 +1655,7 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
             optimizer.addEdge(e21);
         } catch (...) {
             delete e21;
-            // e12 已经成功添加，不需要删除
+            // e12 已加入优化器，无需删除
             continue;
         }
 

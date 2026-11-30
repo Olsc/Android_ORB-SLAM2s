@@ -105,7 +105,7 @@ Sim3Solver::Sim3Solver(KeyFrame *pKF1, KeyFrame *pKF2, const vector<MapPoint *> 
             mvpMapPoints2.push_back(pMP2);
             mvnIndices1.push_back(i1);
 
-            // 相机坐标 Xc = Rcw*Xw + tcw（标量，不再为每个点分配 3x1 mcv::Mat）
+            // 相机坐标 Xc = Rcw*Xw + tcw（标量运算，无需逐点分配 3x1 mcv::Mat）
             mcv::Point3f X1w, X2w;
             pMP1->GetWorldPos(X1w);
             pMP2->GetWorldPos(X2w);
@@ -263,7 +263,7 @@ void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
     nm[8]=N13; nm[9]=N23; nm[10]=N33; nm[11]=N34;
     nm[12]=N14; nm[13]=N24; nm[14]=N34; nm[15]=N44;
 
-    // 步骤4：最大特征值的特征向量（OpenCV 按降序返回）
+    // 步骤4：取最大特征值对应的特征向量（mcv::eigen 按降序输出）
     mcv::Mat eval, evec;
     mcv::eigen(Nm,eval,evec);
     const double qw0 = evec.at<double>(0,0);

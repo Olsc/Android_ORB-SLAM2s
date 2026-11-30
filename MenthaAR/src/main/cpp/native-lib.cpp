@@ -191,7 +191,7 @@ static void AR_OnMapSwitched(int oldId, int newId) {
         }
         LOGD("恢复地图%d的AR上下文 (frame=%d, isLoaded=%d)", newId, (int)gAnchor.frame, (int)gAnchor.isFromLoadedMap);
     } else {
-        // 目标地图无 AR 物体：清空当前显示，严禁继承旧地图的锚点
+        // 目标地图无 AR 物体：清空当前显示，不沿用旧地图锚点
         gAnchor.Reset();
         AR_ResetAlignHold();
         LOGD("切换到地图%d：无AR物体，清空显示", newId);
@@ -227,7 +227,7 @@ static bool AR_RenderFrame(const mcv::Mat& localTcw, bool trackingOk) {
         getRUBViewMatrixFromRDF(tmp, view);
     }
 
-    // 3) Model 与绘制门控：锚点必须属于当前地图，防止跨帧坐标系混用
+    // 3) Model 与绘制门控：锚点须属于当前地图，跨帧坐标系不得混用
     float model[16];
     setIdentityM(model);
     bool draw = trackingOk && gAnchor.valid && gAnchor.plane
@@ -450,7 +450,7 @@ int processImage(mcv::Mat& image, mcv::Mat& outputImage, int statusBuf[])
             gProcessingFrames.fetch_add(1, std::memory_order_relaxed);
     }
 
-    // RAII 帧引用：无论从哪个 return 退出，都在本函数结束时才递减并唤醒等待的写操作(LoadMap 等)，保证写方在计数归零后访问 slamSys 时对象必然存活
+    // RAII 帧引用：函数返回时递减计数并唤醒等待的写操作(LoadMap 等)，保证 slamSys 存活
     const bool bHoldsFrameRef = (currentSlamSys != nullptr);
     struct FrameRefGuard {
         const bool armed;
@@ -795,7 +795,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
         }
         if (!detected) {
             detected = detectPlane(TcwForPlane, localMPs, ORB_SLAM2::PLANE_DETECT_RANSAC_ITERS);
-            // 纯视觉平面若接近水平(25°内)，吸附到重力方向，防止地面物体带视觉拟合的倾斜
+            // 纯视觉平面接近水平(25°内)时吸附到重力方向，修正视觉拟合倾角
             if (detected && !upWorldHint.empty()) {
                 float tiltDeg = 0.0f;
                 const bool snapped = detected->SnapToGravity(upWorldHint, 25.0f, &tiltDeg);

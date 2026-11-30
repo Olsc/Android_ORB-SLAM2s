@@ -190,7 +190,7 @@ class PnPsolver {
   // RANSAC期望的内点/总数比率
   float mRansacEpsilon;
 
-  // 未使用：阈值实际由 mvMaxError 承担（该字段无读写）
+  // 未使用：阈值由 mvMaxError 承担（该字段无读写）
   float mRansacTh;
 
   // 每次迭代使用的RANSAC最小集合
@@ -200,7 +200,7 @@ class PnPsolver {
   vector<float> mvMaxError;
 
   // RANSAC 内部循环复用的暂存缓冲
-  std::vector<double> m_M_buffer;   // 当前无使用
+  std::vector<double> m_M_buffer;   // 当前未使用
   std::vector<double> m_PW0_buffer; // choose_control_points 复用
 
   // 独立随机数生成器（LCG）

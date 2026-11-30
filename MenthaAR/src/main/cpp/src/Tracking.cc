@@ -109,7 +109,7 @@ static void FilterPnPInputsSync(const std::vector<mcv::Point3f> &in3d,
     }
 }
 
-// 统一的安全PnP：样本<6绝不进入RANSAC；EPnP 最小样本为 4，输出世界到相机的旋转（double 3x3）与平移（double 3x1）
+// 统一的安全 PnP：不少于 6 个对应点时走 EPnP + RANSAC，输出世界到相机的旋转与平移（double）
 static bool SolvePnPSafe(const std::vector<mcv::Point3f>& pts3d,
                          const std::vector<mcv::Point2f>& pts2d,
                          const mcv::Mat& K32,
@@ -172,7 +172,7 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     bool useGrid = false;
     {
         std::unique_lock<std::mutex> lk(mMutexReloc);
-        // 只有在成功对齐后才绑定，防止Reset后在没有对齐的情况下错误匹配，但如果地图已加载但没有对齐，应该允许系统继续扫描新点，而不是强制绑定旧地图点
+        // 仅在成功对齐后绑定参考地图点；未对齐时返回，跟踪流程继续扫描新点
         if(!mbHaveMapAlign) {
             return;
         }
@@ -705,7 +705,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
             if(mbRelocThreadStop || mRelocThreadSessionId.load() != sessionId)
                 break;
 
-            // 提取不可变快照的 shared_ptr；缓存不含加载点时对齐结果不可能被发布（投票地图 id 全为 -1），跳过匹配与 PnP
+            // 取不可变快照；未加载地图点或缓存为空时跳过匹配与 PnP
             if(mRefHasLoaded && !mRefDesc.empty() && mpRefSnapshots && !mpRefSnapshots->empty() && mpRefTree) {
                 refDesc = mRefDesc;
                 refSnaps = mpRefSnapshots;
@@ -758,7 +758,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
             }
         }
 
-        // 实时匹配分数：归一化的匹配覆盖率（用于UI展示进入目标区域的可能性）
+        // 实时匹配分数：归一化匹配覆盖率，供 UI 展示重定位置信度
         float matchScore = 0.0f;
         if(N>0){
             matchScore = std::min(1.0f, (float)keptPairs / std::max(RELO_MATCH_SCORE_DIVISOR, (float)N*0.5f));
@@ -798,7 +798,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
         bool alignedNow=false; int inliersCnt=0;
         if(mRelocCooldownFrames>0){ mRelocCooldownFrames--; continue; }
 
-        // PnP求解策略：6+ 使用RANSAC；4-5 使用P3P/EPNP并做重投影验证，严禁在<6时进入RANSAC路径
+        // PnP 策略：不少于 6 点走 RANSAC，4-5 点用 EPnP 直接求解并校验重投影误差
         if(pts3d.size()>=PNP_MIN_SAMPLES_P3P){
             std::vector<mcv::Point3f> f3d; std::vector<mcv::Point2f> f2d; std::vector<int> fq, fr;
             FilterPnPInputsSync(pts3d, pts2d, qIdx, refIdx, f3d, f2d, fq, fr);
@@ -2027,8 +2027,7 @@ bool Tracking::TrackLocalMap()
         mNoCurMapLoadedInliersFrames = 0;
     }
 
-    // 决定跟踪是否成功
-    // 放宽跟踪成功条件，降低过早丢失概率
+    // 跟踪成功判据：放宽阈值，降低过早丢失概率
     int thStrict = TRACKING_SUCCESS_STRICT;
     int thLoose = TRACKING_SUCCESS_LOOSE;
     int thLoaded = TRACKING_SUCCESS_LOADED;
@@ -2039,7 +2038,7 @@ bool Tracking::TrackLocalMap()
         return false;
 
     if(mbHaveMapAlign){
-        // 对齐后极度宽松的条件，确保不轻易丢失
+        // 对齐后采用宽松阈值，维持跟踪连续
         if(mnMatchesInliers>=thLoose) return true;
         if(mnLoadedMapInliers >= thLoaded) return true; // 加载点也可判定为成功
         if(mConsecutiveFail<=TRACKING_MAX_CONSECUTIVE_FAIL) return true;
@@ -2205,7 +2204,7 @@ void Tracking::CreateNewKeyFrame()
 
 void Tracking::SearchLocalPoints()
 {
-    // 不搜索已经匹配的地图点
+    // 跳过已匹配的地图点
     for(vector<MapPoint*>::iterator vit=mCurrentFrame.mvpMapPoints.begin(), vend=mCurrentFrame.mvpMapPoints.end(); vit!=vend; vit++)
     {
         MapPoint* pMP = *vit;
@@ -2365,7 +2364,7 @@ void Tracking::UpdateLocalPoints()
         auto pivot = std::partition(mvpLocalMapPoints.begin(), mvpLocalMapPoints.end(),
                                     [](const MapPoint* p) { return p->mbFromLoadedMap; });
 
-        // 2. 判断已加载点数量是否已经超限
+        // 2. 判断已加载点数量是否超限
         int numLoaded = std::distance(mvpLocalMapPoints.begin(), pivot);
         if(numLoaded < TRACKING_MAX_LOCAL_MAP_POINTS)
         {
@@ -2513,8 +2512,7 @@ void Tracking::UpdateLocalKeyFrames()
 bool Tracking::Relocalization()
 {
 
-    // 当跟踪丢失时执行重定位
-    // 跟踪丢失：查询关键帧数据库以获取重定位的候选关键帧
+    // 跟踪丢失：查询关键帧数据库获取重定位候选关键帧
     std::vector<KeyFrame*> vpCandidateKFs;
     {
         VT_PROFILE_SCOPE("Reloc_DetectCandidates");
@@ -2546,7 +2544,7 @@ bool Tracking::Relocalization()
         // 限制最大候选数量，防止计算量过大导致卡死
         const int MAX_RELOC_CANDIDATES = RELOC_MAX_CANDIDATE_KFS;
         if(nKFs > MAX_RELOC_CANDIDATES) {
-            // 简单截断，因为候选帧通常按BoW分数排序
+            // 简单截断，仅保留前 N 个候选
             nKFs = MAX_RELOC_CANDIDATES;
             vpCandidateKFs.resize(MAX_RELOC_CANDIDATES);
             vpPnPsolvers.resize(MAX_RELOC_CANDIDATES);
@@ -2777,7 +2775,7 @@ bool Tracking::Relocalization()
 
                             Tcw.copyTo(mCurrentFrame.mTcw);
 
-                            // 初始化匹配为NULL
+                            // 初始化地图点匹配为空
                             mCurrentFrame.mvpMapPoints = std::vector<MapPoint*>(mCurrentFrame.N, nullptr);
 
                             // 为内点设置匹配
@@ -3054,7 +3052,7 @@ void Tracking::ClearTrackingState()
         mLastTimestamp = 0.0;
         mLastTcwSlam.release();
 
-        // 清空旧的重定位缓存，强制重建。因为Reset后MapPoint对象可能已经变化，旧的缓存数据不可用
+        // 清空重定位缓存并强制重建；Reset 后地图点对象可能已变化，旧缓存失效
         mRefDesc.release();
         mpRefIdxToMP.reset();
         mpRefSnapshots.reset();
@@ -3296,7 +3294,7 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     nRows = (int)((maxY - minY) / cellSize) + 1;
     nSlices = (int)((maxZ - minZ) / cellSize) + 1;
 
-    // 限制网格大小以防内存爆炸（虽然不太可能，除非坐标系错误）
+    // 网格总量上限：超出时增大 cellSize 重新划分
     if((long long)nCols * nRows * nSlices > GRID_CELLS_HARD_CAP) {
         // 如果空间太大，增加 cellSize
         float maxSide = std::max({maxX-minX, maxY-minY, maxZ-minZ});

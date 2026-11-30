@@ -406,10 +406,10 @@ const float ALIGN_EMA_MIN_ALPHA = 0.1f;
 
 // 安全 PnP 求解
 
-// 6 点及以上走 RANSAC（OpenCV 内部 DLT 对点数有断言）
+// RANSAC 路径的最小对应点数；4-5 点改走 EPnP 直接求解
 const int PNP_MIN_SAMPLES_RANSAC = 6;
 
-// 4-5 点走 P3P/EPNP 并做重投影误差校验
+// 4-5 点走 EPnP 并做重投影误差校验（常量名沿用 P3P，实际为 EPnP 路径）
 const int PNP_MIN_SAMPLES_P3P = 4;
 
 // 4-5 点 PnP 重投影误差阈值（像素）

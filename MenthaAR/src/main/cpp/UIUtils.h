@@ -22,8 +22,6 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
-// UI 工具：RANSAC 平面检测与 OpenCV 到 OpenGL 的矩阵转换
-
 #ifndef UTILS_H
 #define UTILS_H
 
@@ -42,7 +40,7 @@ Plane* detectPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &
 // 按沿重力方向的高度聚类，选取点数足够且最低的一簇作为地面；条件不满足时返回 nullptr，由调用方回退到纯视觉 RANSAC
 Plane* detectHorizontalPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const mcv::Mat &upWorld);
 
-// 将OpenCV的Mat矩阵转换为OpenGL的列主序矩阵
+// 将 mcv 的 4x4 变换矩阵转为 OpenGL 列主序矩阵
 void getColMajorMatrixFromMat(float M[], mcv::Mat &img);
 
 #endif // UTILS_H

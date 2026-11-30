@@ -53,7 +53,7 @@ MapPoint::MapPoint(const mcv::Mat &Pos, KeyFrame *pRefKF, Map* pMap):
     Pos.copyTo(mWorldPos);
     mNormalVector = mcv::Mat::zeros(3,1,MCV_32F);
 
-    // MapPoints 可以从 Tracking 和 Local Mapping 创建
+    // 地图点可能由 Tracking 与 Local Mapping 并发创建
     std::unique_lock<std::mutex> lock(mpMap->mMutexPointCreation);
     mnId=nNextId++;
 }
@@ -91,7 +91,7 @@ MapPoint::MapPoint(const mcv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idx
     mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*mfMinDistance, std::memory_order_relaxed);
     mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*mfMaxDistance, std::memory_order_relaxed);
 
-    // MapPoints 可以从 Tracking 和 Local Mapping 创建
+    // 地图点可能由 Tracking 与 Local Mapping 并发创建
     unique_lock<mutex> lock(mpMap->mMutexPointCreation);
     mnId=nNextId++;
 }
