@@ -134,7 +134,20 @@ inline V16u8 Splat16(uint8_t x)
 // 比较结果为 0xFF/0x00 的字节掩码
 inline V16u8 Gt(V16u8 a, V16u8 b) { return (V16u8)(a > b); }
 inline V16u8 Lt(V16u8 a, V16u8 b) { return (V16u8)(a < b); }
-inline V16u8 Max8(V16u8 a, V16u8 b) { return Gt(a, b) & a | ~Gt(a, b) & b; }
+#if defined(__clang__) && defined(__has_builtin)
+#if __has_builtin(__builtin_elementwise_min) && __has_builtin(__builtin_elementwise_max) && __has_builtin(__builtin_elementwise_sub_sat)
+#define MCV_FAST_ELEMWISE 1
+#endif
+#endif
+#ifdef MCV_FAST_ELEMWISE
+inline V16u8 VMin(V16u8 a, V16u8 b) { return __builtin_elementwise_min(a, b); }
+inline V16u8 VMax(V16u8 a, V16u8 b) { return __builtin_elementwise_max(a, b); }
+inline V16u8 SubSat(V16u8 a, V16u8 b) { return __builtin_elementwise_sub_sat(a, b); }
+#else
+inline V16u8 VMin(V16u8 a, V16u8 b) { const V16u8 m = Lt(a, b); return (m & a) | (~m & b); }
+inline V16u8 VMax(V16u8 a, V16u8 b) { const V16u8 m = Gt(a, b); return (m & a) | (~m & b); }
+inline V16u8 SubSat(V16u8 a, V16u8 b) { return (a - b) & Gt(a, b); }
+#endif
 
 inline bool AnySet(V16u8 m)
 {
@@ -143,21 +156,30 @@ inline bool AnySet(V16u8 m)
     return (w[0] | w[1]) != 0;
 }
 
-// 16 个连续像素的完整判定：返回每个字节 0xFF 表示该像素是角点
-inline V16u8 BlockCorners(const uint8_t* ptr, const int* pixel, V16u8 hi, V16u8 lo)
+// 16 个连续像素的单侧响应：SIDE=0 取 v-x（圆周点更暗），SIDE=1 取 x-v（圆周点更亮）。
+// 每个字节为 max over 全部 9 连弧 of min over 弧内差值（差值取正部分）。9 连弧的最小值用倍增法求：
+// 2 连 = min(d[k],d[k+1])，4 连 = min(e[k],e[k+2])，8 连 = min(f[k],f[k+4])，9 连 = min(g[k],d[k+8])，k 在 16 点圆周上环绕。
+// 该值大于阈值 t 当且仅当存在 9 连弧的每个点都比中心亮/暗超过 t，即与整块判定同一条件；评分为该值减 1，
+// 与 CornerScore 的 max(t, A, B) - 1 一致（亮暗两侧不可能同时越过阈值）
+template <int SIDE>
+inline V16u8 BlockSide(const uint8_t* ptr, const int* pixel, V16u8 v)
 {
-    V16u8 c0 = Splat16(0), c1 = Splat16(0), m0 = Splat16(0), m1 = Splat16(0);
-    for (int k = 0; k < 25; ++k)
+    V16u8 d[16], e[16], f[16], g[16];
+    for (int k = 0; k < 16; ++k)
     {
         const V16u8 x = Load16(ptr + pixel[k]);
-        const V16u8 mb = Gt(x, hi);
-        const V16u8 md = Lt(x, lo);
-        c0 = (c0 - mb) & mb;
-        c1 = (c1 - md) & md;
-        m0 = Max8(m0, c0);
-        m1 = Max8(m1, c1);
+        d[k] = SIDE ? SubSat(x, v) : SubSat(v, x);
     }
-    return Gt(Max8(m0, m1), Splat16(8));
+    for (int k = 0; k < 16; ++k)
+        e[k] = VMin(d[k], d[(k + 1) & 15]);
+    for (int k = 0; k < 16; ++k)
+        f[k] = VMin(e[k], e[(k + 2) & 15]);
+    for (int k = 0; k < 16; ++k)
+        g[k] = VMin(f[k], f[(k + 4) & 15]);
+    V16u8 res = Splat16(0);
+    for (int k = 0; k < 16; ++k)
+        res = VMax(res, VMin(g[k], d[(k + 8) & 15]));
+    return res;
 }
 #endif
 
@@ -210,22 +232,33 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                     const V16u8 x0 = Load16(n + j), x1 = Load16(ptr + 3), x2 = Load16(s + j), x3 = Load16(ptr - 3);
                     const V16u8 b0 = Gt(x0, hi), b1 = Gt(x1, hi), b2 = Gt(x2, hi), b3 = Gt(x3, hi);
                     const V16u8 d0 = Lt(x0, lo), d1 = Lt(x1, lo), d2 = Lt(x2, lo), d3 = Lt(x3, lo);
-                    V16u8 m = (b0 & b1) | (b1 & b2) | (b2 & b3) | (b3 & b0) | (d0 & d1) | (d1 & d2) | (d2 & d3) | (d3 & d0);
-                    if (!AnySet(m))
+                    // 紧凑预筛：9 连弧必含相邻的两个正方向点；亮侧与暗侧分别判断，没有候选的一侧整体跳过
+                    const V16u8 mBright = (b0 & b1) | (b1 & b2) | (b2 & b3) | (b3 & b0);
+                    const V16u8 mDark = (d0 & d1) | (d1 & d2) | (d2 & d3) | (d3 & d0);
+                    const bool hasBright = AnySet(mBright), hasDark = AnySet(mDark);
+                    if (!hasBright && !hasDark)
                         continue;
-                    m = BlockCorners(ptr, pixel, hi, lo);
+                    // 同时得到角点掩码与响应；亮暗两侧不可能同时越过阈值，只算有候选的一侧即与两侧取最大等价
+                    V16u8 S;
+                    if (hasBright && hasDark)
+                        S = VMax(BlockSide<0>(ptr, pixel, v), BlockSide<1>(ptr, pixel, v));
+                    else if (hasBright)
+                        S = BlockSide<1>(ptr, pixel, v);
+                    else
+                        S = BlockSide<0>(ptr, pixel, v);
+                    const V16u8 m = Gt(S, tv);
                     if (!AnySet(m))
                         continue;
                     uint8_t mb[16];
                     std::memcpy(mb, &m, 16);
-                    for (int q = 0; q < 16; ++q)
+                    if (nms)
                     {
-                        if (!mb[q])
-                            continue;
-                        cornerpos[ncorners++] = j + q;
-                        if (nms)
-                            curr[j + q] = (uint8_t)CornerScore(ptr + q, pixel, t);
+                        const V16u8 sc = (S - Splat16(1)) & m;
+                        std::memcpy(curr + j, &sc, 16);
                     }
+                    for (int q = 0; q < 16; ++q)
+                        if (mb[q])
+                            cornerpos[ncorners++] = j + q;
                 }
             }
 #endif
