@@ -25,7 +25,6 @@
 <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white"/>
 <img alt="C++11" src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white"/>
 <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white"/>
-<img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-5C3EE8?style=flat-square&logo=opencv&logoColor=white"/>
 <img alt="NDK" src="https://img.shields.io/badge/NDK-0C1E33?style=flat-square&logo=android&logoColor=white"/>
 <img alt="App License: Apache-2.0" src="https://img.shields.io/badge/App_License-Apache--2.0-green?style=flat-square"/>
 <img alt="Engine License: GPL-3.0" src="https://img.shields.io/badge/Engine_License-GPL--3.0-blue?style=flat-square"/>
@@ -156,7 +155,6 @@ This project is built upon the following excellent open-source libraries:
 - [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
-- [OpenCV](https://opencv.org/)
 
 ---
 
@@ -226,7 +224,7 @@ For project collaboration or other field cooperation inquiries, please contact: 
 
 This project relies on several excellent open-source third-party libraries. We strictly adhere to their respective open-source licenses:
 
-- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 License**
+- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 License**. The engine no longer links OpenCV; some algorithms in `mcv/` (Jacobi SVD, bilinear resize, FAST structure, PnP RANSAC flow) follow its Apache-2.0 implementation.
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause License**. Used for fast and scalable image matching.
 - **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD License**. Used for basic vocabulary vectors and feature matching structures.
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD License** (core components). Used for non-linear optimization.
@@ -274,9 +272,9 @@ If you use this Android adaptation (ORB-SLAM2s) in an academic work, please ackn
 
 # ⚙️ Prerequisites
 
-## OpenCV
+## mcv (in-house vision library)
 
-We use [OpenCV](http://opencv.org) to manipulate images and features.
+The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/border/gray conversion, FAST-9, SVD / eigen decomposition, EPnP + RANSAC and Rodrigues are implemented in `MenthaAR/src/main/cpp/mcv/` (plain C++11, no CPU-specific intrinsics), shared by Android, Linux, Windows, macOS and PS Vita builds. OpenCV is only used by the desktop demo programs for video capture and GUI.
 
 ## HBST (Hierarchical Bag of Scalable Trees)
 

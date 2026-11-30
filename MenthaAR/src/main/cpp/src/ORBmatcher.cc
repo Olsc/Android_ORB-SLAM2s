@@ -36,8 +36,7 @@
 
 #include <climits>
 
-#include<opencv2/core/core.hpp>
-#include<opencv2/features2d/features2d.hpp>
+#include "mcv/mcv.h"
 
 #include "Config.h"
 
@@ -71,8 +70,8 @@ inline const HBSTNode* FindHBSTLeafNode(const HBSTTree* tree, const HBSTMatchabl
 // Fuse 预快照条目：这些字段在进入目标关键帧循环前一次性读出并固定
 struct FuseItem {
     MapPoint* pMP;
-    cv::Point3f P; // 世界坐标
-    cv::Point3f N; // 观测方向法向
+    mcv::Point3f P; // 世界坐标
+    mcv::Point3f N; // 观测方向法向
     float minInv, maxInv; // 深度不变范围（已平方）
     float maxDistance; // PredictScale 所需 mfMaxDistance
     uint8_t desc[ORB_DESC_COLS];
@@ -321,7 +320,7 @@ int ORBmatcher::SearchByHBST(KeyFrame* pKF,Frame &F, vector<MapPoint*> &vpMapPoi
     return nmatches;
 }
 
-int ORBmatcher::SearchByProjection(KeyFrame* pKF, cv::Mat Scw, const vector<MapPoint*> &vpPoints, vector<MapPoint*> &vpMatched, int th)
+int ORBmatcher::SearchByProjection(KeyFrame* pKF, mcv::Mat Scw, const vector<MapPoint*> &vpPoints, vector<MapPoint*> &vpMatched, int th)
 {
     // 获取校准参数用于后续投影
     const float &fx = pKF->fx;
@@ -330,13 +329,13 @@ int ORBmatcher::SearchByProjection(KeyFrame* pKF, cv::Mat Scw, const vector<MapP
     const float &cy = pKF->cy;
 
     // 分解 Scw
-    cv::Mat sRcw = Scw.rowRange(0,3).colRange(0,3);
+    mcv::Mat sRcw = Scw.rowRange(0,3).colRange(0,3);
     const float scw = sqrt(sRcw.row(0).dot(sRcw.row(0)));
 
     const float inv_scw = 1.0f/scw;
-    cv::Mat Rcw = sRcw * inv_scw;
-    cv::Mat tcw = Scw.rowRange(0,3).col(3) * inv_scw;
-    cv::Mat Ow = -Rcw.t()*tcw;
+    mcv::Mat Rcw = sRcw * inv_scw;
+    mcv::Mat tcw = Scw.rowRange(0,3).col(3) * inv_scw;
+    mcv::Mat Ow = -Rcw.t()*tcw;
 
     const float R00 = Rcw.at<float>(0,0), R01 = Rcw.at<float>(0,1), R02 = Rcw.at<float>(0,2);
     const float R10 = Rcw.at<float>(1,0), R11 = Rcw.at<float>(1,1), R12 = Rcw.at<float>(1,2);
@@ -360,7 +359,7 @@ int ORBmatcher::SearchByProjection(KeyFrame* pKF, cv::Mat Scw, const vector<MapP
             continue;
 
         // 获取3D坐标
-        cv::Point3f p3Dw;
+        mcv::Point3f p3Dw;
         pMP->GetWorldPos(p3Dw);
 
         // 转换到相机坐标系
@@ -397,7 +396,7 @@ int ORBmatcher::SearchByProjection(KeyFrame* pKF, cv::Mat Scw, const vector<MapP
             continue;
 
         // 观察角度过滤
-        cv::Point3f Pn;
+        mcv::Point3f Pn;
         pMP->GetNormal(Pn);
         const float dotVal = POx*Pn.x + POy*Pn.y + POz*Pn.z;
         if(dotVal < 0.0f || dotVal*dotVal < MATCH_VIEW_COS_SQ_TH*distSq)
@@ -456,7 +455,7 @@ int ORBmatcher::SearchByProjection(KeyFrame* pKF, cv::Mat Scw, const vector<MapP
     return nmatches;
 }
 
-int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<cv::Point2f> &vbPrevMatched, vector<int> &vnMatches12, int windowSize)
+int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<mcv::Point2f> &vbPrevMatched, vector<int> &vnMatches12, int windowSize)
 {
     int nmatches=0;
     vnMatches12 = vector<int>(F1.mvKeysUn.size(),-1);
@@ -476,7 +475,7 @@ int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<cv::Point2f
 
     for(size_t i1=0, iend1=F1.mvKeysUn.size(); i1<iend1; i1++)
     {
-        cv::KeyPoint kp1 = F1.mvKeysUn[i1];
+        mcv::KeyPoint kp1 = F1.mvKeysUn[i1];
         int level1 = kp1.octave;
         if(level1>0)
             continue;
@@ -587,13 +586,13 @@ int ORBmatcher::SearchByHBST(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> 
     if (!pKF1 || pKF1->isBad() || !pKF2 || pKF2->isBad())
         return 0;
 
-    const vector<cv::KeyPoint> &vKeysUn1 = pKF1->mvKeysUn;
+    const vector<mcv::KeyPoint> &vKeysUn1 = pKF1->mvKeysUn;
     const vector<MapPoint*> vpMapPoints1 = pKF1->GetMapPointMatches();
-    const cv::Mat &Descriptors1 = pKF1->mDescriptors;
+    const mcv::Mat &Descriptors1 = pKF1->mDescriptors;
 
-    const vector<cv::KeyPoint> &vKeysUn2 = pKF2->mvKeysUn;
+    const vector<mcv::KeyPoint> &vKeysUn2 = pKF2->mvKeysUn;
     const vector<MapPoint*> vpMapPoints2 = pKF2->GetMapPointMatches();
-    const cv::Mat &Descriptors2 = pKF2->mDescriptors;
+    const mcv::Mat &Descriptors2 = pKF2->mDescriptors;
 
     vpMatches12 = vector<MapPoint*>(vpMapPoints1.size(), nullptr);
     vector<bool> vbMatched2(vpMapPoints2.size(), false);
@@ -737,14 +736,14 @@ int ORBmatcher::SearchByHBST(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> 
     return nmatches;
 }
 
-int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, cv::Mat F12,
+int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat F12,
                                        vector<pair<size_t, size_t> > &vMatchedPairs, const bool bOnlyStereo)
 {
     if (!pKF1 || pKF1->isBad() || !pKF2 || pKF2->isBad())
         return 0;
 
     // 计算第二幅图像中的像极点
-    cv::Point3f Cw;
+    mcv::Point3f Cw;
     pKF1->GetCameraCenter(Cw);
     float R1w[9];
     pKF1->GetRotation(R1w);
@@ -831,7 +830,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, cv::Mat F
         if (!bHasGrid2)
             continue;
 
-        const cv::KeyPoint &kp1 = pKF1->mvKeysUn[idx1];
+        const mcv::KeyPoint &kp1 = pKF1->mvKeysUn[idx1];
 
         // 极线系数 [a b c] 仅依赖 kp1 与 F12，在候选循环外计算一次
         const float a = kp1.pt.x*f00+kp1.pt.y*f10+f20;
@@ -921,7 +920,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, cv::Mat F
                     if (bOnlyStereo && !bStereo2)
                         continue;
 
-                    const cv::KeyPoint &kp2 = pKF2->mvKeysUn[idx2];
+                    const mcv::KeyPoint &kp2 = pKF2->mvKeysUn[idx2];
 
                     if (!bStereo1 && !bStereo2) {
                         const float distex = ex - kp2.pt.x;
@@ -1009,7 +1008,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
     float Rcw[9], tcw[3];
     pKF->GetRotation(Rcw);
     pKF->GetTranslation(tcw);
-    cv::Point3f Ow;
+    mcv::Point3f Ow;
     pKF->GetCameraCenter(Ow);
 
     const float &fx = pKF->fx;
@@ -1131,7 +1130,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
         {
             const size_t idx = *vit;
 
-            const cv::KeyPoint &kp = pKF->mvKeysUn[idx];
+            const mcv::KeyPoint &kp = pKF->mvKeysUn[idx];
 
             const int &kpLevel= kp.octave;
 
@@ -1190,7 +1189,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
     return nFused;
 }
 
-int ORBmatcher::Fuse(KeyFrame *pKF, cv::Mat Scw, const vector<MapPoint *> &vpPoints, float th, vector<MapPoint *> &vpReplacePoint)
+int ORBmatcher::Fuse(KeyFrame *pKF, mcv::Mat Scw, const vector<MapPoint *> &vpPoints, float th, vector<MapPoint *> &vpReplacePoint)
 {
     if (!pKF || pKF->isBad())
         return 0;
@@ -1202,11 +1201,11 @@ int ORBmatcher::Fuse(KeyFrame *pKF, cv::Mat Scw, const vector<MapPoint *> &vpPoi
     const float &cy = pKF->cy;
 
     // 分解 Scw
-    cv::Mat sRcw = Scw.rowRange(0,3).colRange(0,3);
+    mcv::Mat sRcw = Scw.rowRange(0,3).colRange(0,3);
     const float scw = sqrt(sRcw.row(0).dot(sRcw.row(0)));
-    cv::Mat Rcw = sRcw/scw;
-    cv::Mat tcw = Scw.rowRange(0,3).col(3)/scw;
-    cv::Mat Ow = -Rcw.t()*tcw;
+    mcv::Mat Rcw = sRcw/scw;
+    mcv::Mat tcw = Scw.rowRange(0,3).col(3)/scw;
+    mcv::Mat Ow = -Rcw.t()*tcw;
 
     const float R00 = Rcw.at<float>(0,0), R01 = Rcw.at<float>(0,1), R02 = Rcw.at<float>(0,2);
     const float R10 = Rcw.at<float>(1,0), R11 = Rcw.at<float>(1,1), R12 = Rcw.at<float>(1,2);
@@ -1231,7 +1230,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, cv::Mat Scw, const vector<MapPoint *> &vpPoi
             continue;
 
         // 获取3D坐标
-        cv::Point3f p3Dw;
+        mcv::Point3f p3Dw;
         pMP->GetWorldPos(p3Dw);
 
         // 转换到相机坐标系
@@ -1268,7 +1267,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, cv::Mat Scw, const vector<MapPoint *> &vpPoi
             continue;
 
         // 观察角度过滤
-        cv::Point3f Pn;
+        mcv::Point3f Pn;
         pMP->GetNormal(Pn);
         const float dotVal = POx*Pn.x + POy*Pn.y + POz*Pn.z;
 
@@ -1337,7 +1336,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, cv::Mat Scw, const vector<MapPoint *> &vpPoi
 }
 
 int ORBmatcher::SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint*> &vpMatches12,
-                             const float &s12, const cv::Mat &R12, const cv::Mat &t12, const float th)
+                             const float &s12, const mcv::Mat &R12, const mcv::Mat &t12, const float th)
 {
     if (!pKF1 || pKF1->isBad() || !pKF2 || pKF2->isBad())
         return 0;
@@ -1358,9 +1357,9 @@ int ORBmatcher::SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint*> &
     pKF2->GetTranslation(t2w);
 
     // 相机间的变换
-    cv::Mat sR12 = s12*R12;
-    cv::Mat sR21 = (1.0/s12)*R12.t();
-    cv::Mat t21 = -sR21*t12;
+    mcv::Mat sR12 = s12*R12;
+    mcv::Mat sR21 = (1.0/s12)*R12.t();
+    mcv::Mat t21 = -sR21*t12;
 
     const vector<MapPoint*> vpMapPoints1 = pKF1->GetMapPointMatches();
     const int N1 = vpMapPoints1.size();
@@ -1408,7 +1407,7 @@ int ORBmatcher::SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint*> &
             continue;
 
         // 获取3D坐标
-        cv::Point3f p3Dw;
+        mcv::Point3f p3Dw;
         pMP->GetWorldPos(p3Dw);
 
         // 标量乘加完成连续的三维空间变换 (R1w -> sR21)
@@ -1473,7 +1472,7 @@ int ORBmatcher::SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint*> &
         {
             const size_t idx = *vit;
 
-            const cv::KeyPoint &kp = pKF2->mvKeysUn[idx];
+            const mcv::KeyPoint &kp = pKF2->mvKeysUn[idx];
 
             if(kp.octave<nPredictedLevel-1 || kp.octave>nPredictedLevel)
                 continue;
@@ -1515,7 +1514,7 @@ int ORBmatcher::SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint*> &
             continue;
 
         // 获取3D坐标
-        cv::Point3f p3Dw;
+        mcv::Point3f p3Dw;
         pMP->GetWorldPos(p3Dw);
 
         // 标量乘加完成连续的三维空间变换 (R2w -> sR12)
@@ -1580,7 +1579,7 @@ int ORBmatcher::SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint*> &
         {
             const size_t idx = *vit;
 
-            const cv::KeyPoint &kp = pKF1->mvKeysUn[idx];
+            const mcv::KeyPoint &kp = pKF1->mvKeysUn[idx];
 
             if(kp.octave<nPredictedLevel-1 || kp.octave>nPredictedLevel)
                 continue;
@@ -1635,20 +1634,20 @@ int ORBmatcher::SearchByProjection(Frame &CurrentFrame, const Frame &LastFrame, 
     for(int i=0;i<HISTO_LENGTH;i++) rotHist[i].clear();
     const float factor = 1.0f/HISTO_LENGTH; // 与上游一致：实际箱宽 30°，ComputeThreeMaxima 保留 90° 跨度；改为 12° 箱后实机重定位/回环匹配明显变少
 
-    const cv::Mat Rcw = CurrentFrame.mTcw.rowRange(0,3).colRange(0,3);
-    const cv::Mat tcw = CurrentFrame.mTcw.rowRange(0,3).col(3);
+    const mcv::Mat Rcw = CurrentFrame.mTcw.rowRange(0,3).colRange(0,3);
+    const mcv::Mat tcw = CurrentFrame.mTcw.rowRange(0,3).col(3);
 
     const float R00 = Rcw.at<float>(0,0), R01 = Rcw.at<float>(0,1), R02 = Rcw.at<float>(0,2);
     const float R10 = Rcw.at<float>(1,0), R11 = Rcw.at<float>(1,1), R12 = Rcw.at<float>(1,2);
     const float R20 = Rcw.at<float>(2,0), R21 = Rcw.at<float>(2,1), R22 = Rcw.at<float>(2,2);
     const float tx = tcw.at<float>(0), ty = tcw.at<float>(1), tz = tcw.at<float>(2);
 
-    const cv::Mat twc = -Rcw.t()*tcw;
+    const mcv::Mat twc = -Rcw.t()*tcw;
 
-    const cv::Mat Rlw = LastFrame.mTcw.rowRange(0,3).colRange(0,3);
-    const cv::Mat tlw = LastFrame.mTcw.rowRange(0,3).col(3);
+    const mcv::Mat Rlw = LastFrame.mTcw.rowRange(0,3).colRange(0,3);
+    const mcv::Mat tlw = LastFrame.mTcw.rowRange(0,3).col(3);
 
-    const cv::Mat tlc = Rlw*twc+tlw;
+    const mcv::Mat tlc = Rlw*twc+tlw;
 
     const bool bForward = tlc.at<float>(2)>CurrentFrame.mb && !bMono;
     const bool bBackward = -tlc.at<float>(2)>CurrentFrame.mb && !bMono;
@@ -1662,7 +1661,7 @@ int ORBmatcher::SearchByProjection(Frame &CurrentFrame, const Frame &LastFrame, 
             if(!LastFrame.mvbOutlier[i])
             {
                 // 投影
-                cv::Point3f x3Dw;
+                mcv::Point3f x3Dw;
                 pMP->GetWorldPos(x3Dw);
                 const float xc = R00*x3Dw.x + R01*x3Dw.y + R02*x3Dw.z + tx;
                 const float yc = R10*x3Dw.x + R11*x3Dw.y + R12*x3Dw.z + ty;
@@ -1776,9 +1775,9 @@ int ORBmatcher::SearchByProjection(Frame &CurrentFrame, KeyFrame *pKF, const Map
 {
     int nmatches = 0;
 
-    const cv::Mat Rcw = CurrentFrame.mTcw.rowRange(0,3).colRange(0,3);
-    const cv::Mat tcw = CurrentFrame.mTcw.rowRange(0,3).col(3);
-    const cv::Mat Ow = -Rcw.t()*tcw;
+    const mcv::Mat Rcw = CurrentFrame.mTcw.rowRange(0,3).colRange(0,3);
+    const mcv::Mat tcw = CurrentFrame.mTcw.rowRange(0,3).col(3);
+    const mcv::Mat Ow = -Rcw.t()*tcw;
 
     const float R00 = Rcw.at<float>(0,0), R01 = Rcw.at<float>(0,1), R02 = Rcw.at<float>(0,2);
     const float R10 = Rcw.at<float>(1,0), R11 = Rcw.at<float>(1,1), R12 = Rcw.at<float>(1,2);
@@ -1807,7 +1806,7 @@ int ORBmatcher::SearchByProjection(Frame &CurrentFrame, KeyFrame *pKF, const Map
             if(!pMP->isBad() && !sAlreadyFound.count(pMP))
             {
                 // 投影
-                cv::Point3f x3Dw;
+                mcv::Point3f x3Dw;
                 pMP->GetWorldPos(x3Dw);
                 const float xc = R00*x3Dw.x + R01*x3Dw.y + R02*x3Dw.z + tx;
                 const float yc = R10*x3Dw.x + R11*x3Dw.y + R12*x3Dw.z + ty;

@@ -35,7 +35,7 @@
 #ifndef CONVERTER_H
 #define CONVERTER_H
 
-#include<opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 #include <cmath>
 
 #include"../Thirdparty/Eigen/Dense"
@@ -48,23 +48,23 @@ namespace ORB_SLAM2
 class Converter
 {
 public:
-    static std::vector<cv::Mat> toDescriptorVector(const cv::Mat &Descriptors);
+    static std::vector<mcv::Mat> toDescriptorVector(const mcv::Mat &Descriptors);
 
-    static g2o::SE3Quat toSE3Quat(const cv::Mat &cvT);
+    static g2o::SE3Quat toSE3Quat(const mcv::Mat &cvT);
     static g2o::SE3Quat toSE3Quat(const g2o::Sim3 &gSim3);
 
-    static cv::Mat toCvMat(const g2o::SE3Quat &SE3);
-    static cv::Mat toCvMat(const g2o::Sim3 &Sim3);
-    static cv::Mat toCvMat(const Eigen::Matrix<double,4,4> &m);
-    static cv::Mat toCvMat(const Eigen::Matrix3d &m);
-    static cv::Mat toCvMat(const Eigen::Matrix<double,3,1> &m);
-    static cv::Mat toCvSE3(const Eigen::Matrix<double,3,3> &R, const Eigen::Matrix<double,3,1> &t);
+    static mcv::Mat toCvMat(const g2o::SE3Quat &SE3);
+    static mcv::Mat toCvMat(const g2o::Sim3 &Sim3);
+    static mcv::Mat toCvMat(const Eigen::Matrix<double,4,4> &m);
+    static mcv::Mat toCvMat(const Eigen::Matrix3d &m);
+    static mcv::Mat toCvMat(const Eigen::Matrix<double,3,1> &m);
+    static mcv::Mat toCvSE3(const Eigen::Matrix<double,3,3> &R, const Eigen::Matrix<double,3,1> &t);
 
-    static Eigen::Matrix<double,3,1> toVector3d(const cv::Mat &cvVector);
-    static Eigen::Matrix<double,3,1> toVector3d(const cv::Point3f &cvPoint);
-    static Eigen::Matrix<double,3,3> toMatrix3d(const cv::Mat &cvMat3);
+    static Eigen::Matrix<double,3,1> toVector3d(const mcv::Mat &cvVector);
+    static Eigen::Matrix<double,3,1> toVector3d(const mcv::Point3f &cvPoint);
+    static Eigen::Matrix<double,3,3> toMatrix3d(const mcv::Mat &cvMat3);
 
-    static std::vector<float> toQuaternion(const cv::Mat &M);
+    static std::vector<float> toQuaternion(const mcv::Mat &M);
 
     // 空间射线公垂线中点闭式解：s=((O2-O1)x r2)·n/(n·n)，t=((O2-O1)x r1)·n/(n·n)，n=r1x r2
     static inline bool TriangulateMidpoint(const float O1[3], const float r1f[3],
@@ -105,7 +105,7 @@ public:
     }
 
     // DLT 三角化（法方程 + 克莱姆法则），结果写入调用方栈数组
-    static bool TriangulateWithCenters(const cv::Mat &P1, const cv::Mat &P2,
+    static bool TriangulateWithCenters(const mcv::Mat &P1, const mcv::Mat &P2,
                                        const float[3], const float[3],
                                        float x1f, float y1f, float x2f, float y2f,
                                        float out3D[3])
@@ -158,15 +158,15 @@ public:
         return true;
     }
 
-    static bool TriangulateWithCenters(const cv::Mat &P1, const cv::Mat &P2,
+    static bool TriangulateWithCenters(const mcv::Mat &P1, const mcv::Mat &P2,
                                        const float c1[3], const float c2[3],
                                        float x1, float y1, float x2, float y2,
-                                       cv::Mat &x3D)
+                                       mcv::Mat &x3D)
     {
         float pData[3];
         if(!TriangulateWithCenters(P1, P2, c1, c2, x1, y1, x2, y2, pData))
             return false;
-        x3D = cv::Mat(3, 1, CV_32F);
+        x3D = mcv::Mat(3, 1, MCV_32F);
         float* dst = x3D.ptr<float>();
         dst[0] = pData[0];
         dst[1] = pData[1];
@@ -175,7 +175,7 @@ public:
     }
 
     // 由投影矩阵解算相机光心
-    static bool ComputeCameraCenter(const cv::Mat &Pm, float out[3]) {
+    static bool ComputeCameraCenter(const mcv::Mat &Pm, float out[3]) {
         const float a11=Pm.at<float>(0,0), a12=Pm.at<float>(0,1), a13=Pm.at<float>(0,2);
         const float a21=Pm.at<float>(1,0), a22=Pm.at<float>(1,1), a23=Pm.at<float>(1,2);
         const float a31=Pm.at<float>(2,0), a32=Pm.at<float>(2,1), a33=Pm.at<float>(2,2);
@@ -190,9 +190,9 @@ public:
     }
 
     // 三角化 DLT：求解两相机光心后委托给 TriangulateWithCenters 完成
-    static bool TriangulateDLT(const cv::Mat &P1, const cv::Mat &P2,
+    static bool TriangulateDLT(const mcv::Mat &P1, const mcv::Mat &P2,
                                float x1, float y1, float x2, float y2,
-                               cv::Mat &x3D)
+                               mcv::Mat &x3D)
     {
         float Q1[3], Q2[3];
         if(!ComputeCameraCenter(P1, Q1) || !ComputeCameraCenter(P2, Q2))

@@ -321,11 +321,11 @@ void LocalMapping::CreateNewMapPoints()
     float Rcw1f[9], tcw1f[3];
     mpCurrentKeyFrame->GetRotation(Rcw1f);
     mpCurrentKeyFrame->GetTranslation(tcw1f);
-    cv::Point3f Ow1;
+    mcv::Point3f Ow1;
     mpCurrentKeyFrame->GetCameraCenter(Ow1);
 
-    cv::Mat Rwc1(3,3,CV_32F); // Rwc1 = Rcw1^T
-    cv::Mat Tcw1(3,4,CV_32F);
+    mcv::Mat Rwc1(3,3,MCV_32F); // Rwc1 = Rcw1^T
+    mcv::Mat Tcw1(3,4,MCV_32F);
     for(int r=0; r<3; ++r) {
         for(int c=0; c<3; ++c) {
             Tcw1.at<float>(r,c) = Rcw1f[r*3+c];
@@ -355,7 +355,7 @@ void LocalMapping::CreateNewMapPoints()
         KeyFrame* pKF2 = vpNeighKFs[i];
 
         // 首先检查基线是否太短
-        cv::Point3f Ow2;
+        mcv::Point3f Ow2;
         pKF2->GetCameraCenter(Ow2);
         const float bx = Ow2.x - Ow1.x;
         const float by = Ow2.y - Ow1.y;
@@ -371,7 +371,7 @@ void LocalMapping::CreateNewMapPoints()
         }
 
         // 计算基础矩阵
-        cv::Mat F12 = ComputeF12(mpCurrentKeyFrame,pKF2);
+        mcv::Mat F12 = ComputeF12(mpCurrentKeyFrame,pKF2);
 
         // 搜索满足极线约束的匹配
         vector<pair<size_t,size_t> > vMatchedIndices;
@@ -381,8 +381,8 @@ void LocalMapping::CreateNewMapPoints()
         pKF2->GetRotation(Rcw2f);
         pKF2->GetTranslation(tcw2f);
 
-        cv::Mat Rwc2(3,3,CV_32F); // Rwc2 = Rcw2^T
-        cv::Mat Tcw2(3,4,CV_32F);
+        mcv::Mat Rwc2(3,3,MCV_32F); // Rwc2 = Rcw2^T
+        mcv::Mat Tcw2(3,4,MCV_32F);
         for(int r=0; r<3; ++r) {
             for(int c=0; c<3; ++c) {
                 Tcw2.at<float>(r,c) = Rcw2f[r*3+c];
@@ -418,12 +418,12 @@ void LocalMapping::CreateNewMapPoints()
             const int &idx1 = vMatchedIndices[ikp].first;
             const int &idx2 = vMatchedIndices[ikp].second;
 
-            const cv::KeyPoint &kp1 = mpCurrentKeyFrame->mvKeysUn[idx1];
+            const mcv::KeyPoint &kp1 = mpCurrentKeyFrame->mvKeysUn[idx1];
             // 单目模式不需要双目信息
             const float kp1_ur = -1.0f;
             bool bStereo1 = false;
 
-            const cv::KeyPoint &kp2 = pKF2->mvKeysUn[idx2];
+            const mcv::KeyPoint &kp2 = pKF2->mvKeysUn[idx2];
             const float kp2_ur = -1.0f;
             bool bStereo2 = false;
 
@@ -518,7 +518,7 @@ void LocalMapping::CreateNewMapPoints()
                 continue;
 
             // 三角化成功，构造 MapPoint
-            cv::Mat x3D = (cv::Mat_<float>(3, 1) << x3Dx, x3Dy, x3Dz);
+            mcv::Mat x3D = (mcv::Mat_<float>(3, 1) << x3Dx, x3Dy, x3Dz);
             MapPoint* pMP = new MapPoint(x3D,mpCurrentKeyFrame,mpMap);
 
             pMP->AddObservation(mpCurrentKeyFrame,idx1);
@@ -574,7 +574,7 @@ void LocalMapping::SearchInNeighbors()
         MapPoint* pMP = vpMapPointMatches[i];
         if(pMP && !pMP->isBad())
         {
-            cv::Point3f pos;
+            mcv::Point3f pos;
             pMP->GetWorldPos(pos);
             C_sphere[0] += pos.x;
             C_sphere[1] += pos.y;
@@ -596,7 +596,7 @@ void LocalMapping::SearchInNeighbors()
             MapPoint* pMP = vpMapPointMatches[i];
             if(pMP && !pMP->isBad())
             {
-                cv::Point3f pos;
+                mcv::Point3f pos;
                 pMP->GetWorldPos(pos);
                 const float dx = pos.x - C_sphere[0];
                 const float dy = pos.y - C_sphere[1];
@@ -612,7 +612,7 @@ void LocalMapping::SearchInNeighbors()
     auto isFrustumIntersecting = [&](KeyFrame* pTargetKF) -> bool {
         if(nValidMPs <= 0) return true;
 
-        cv::Point3f targetOw;
+        mcv::Point3f targetOw;
         pTargetKF->GetCameraCenter(targetOw);
 
         float Rcw_target[9];
@@ -711,7 +711,7 @@ void LocalMapping::SearchInNeighbors()
     mpCurrentKeyFrame->UpdateConnections();
 }
 
-cv::Mat LocalMapping::ComputeF12(KeyFrame *&pKF1, KeyFrame *&pKF2)
+mcv::Mat LocalMapping::ComputeF12(KeyFrame *&pKF1, KeyFrame *&pKF2)
 {
     float R1f[9], R2f[9], t1f[3], t2f[3];
     pKF1->GetRotation(R1f);
@@ -761,7 +761,7 @@ cv::Mat LocalMapping::ComputeF12(KeyFrame *&pKF1, KeyFrame *&pKF2)
         M[2*3 + j] = cx_s1 * E12[0*3 + j] + cy_s1 * E12[1*3 + j] + E12[2*3 + j];
     }
 
-    cv::Mat F(3, 3, CV_32F);
+    mcv::Mat F(3, 3, MCV_32F);
     float* fptr = F.ptr<float>();
     for (int i = 0; i < 3; ++i) {
         fptr[i*3 + 0] = M[i*3 + 0] * x_inv2;
@@ -994,9 +994,9 @@ void LocalMapping::KeyFrameCulling()
     }
 }
 
-cv::Mat LocalMapping::SkewSymmetricMatrix(const cv::Mat &v)
+mcv::Mat LocalMapping::SkewSymmetricMatrix(const mcv::Mat &v)
 {
-    return (cv::Mat_<float>(3,3) <<             0, -v.at<float>(2), v.at<float>(1),
+    return (mcv::Mat_<float>(3,3) <<             0, -v.at<float>(2), v.at<float>(1),
             v.at<float>(2),               0,-v.at<float>(0),
             -v.at<float>(1),  v.at<float>(0),              0);
 }

@@ -20,10 +20,10 @@
 #ifndef HBST_TYPES_H
 #define HBST_TYPES_H
 
-#define SRRG_HBST_HAS_OPENCV
+#define SRRG_HBST_HAS_MCV
 
 #include "Thirdparty/srrg_hbst/types/binary_tree.hpp"
-#include <opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 
 namespace ORB_SLAM2
 {

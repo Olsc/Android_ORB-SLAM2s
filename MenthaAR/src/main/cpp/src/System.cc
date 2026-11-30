@@ -56,12 +56,6 @@ namespace ORB_SLAM2
 
 System::System(const std::string &strSettingsFile, const eSensor sensor):mSensor(sensor),  mbReset(false),mbResetKeepMap(false)
 {
-    {
-        // OpenCV 内部并行关闭：金字塔缩放等小图运算在调用线程内串行完成，不产生跨核任务交接与唤醒等待
-        cv::setNumThreads(1);
-        LOGD("System: OpenCV 并行线程数=%d", cv::getNumThreads());
-    }
-
     // 以下欢迎信息暂时注释，勿删
     // std::cout << std::endl <<
     // "ORB-SLAM2 Copyright (C) 2014-2016 Raul Mur-Artal, University of Zaragoza." << std::endl <<
@@ -112,7 +106,7 @@ void System::UpdateCalibration(float fx, float fy, float cx, float cy)
         mpTracker->UpdateCalibration(fx, fy, cx, cy);
 }
 
-cv::Mat System::TrackMonocular(const cv::Mat &im, const double &timestamp)
+mcv::Mat System::TrackMonocular(const mcv::Mat &im, const double &timestamp)
 {
     VT_PROFILE_FUNCTION();
     if(mSensor!=MONOCULAR)
@@ -141,7 +135,7 @@ cv::Mat System::TrackMonocular(const cv::Mat &im, const double &timestamp)
         }
     }
 
-    cv::Mat Tcw = mpTracker->GrabImageMonocular(im,timestamp);
+    mcv::Mat Tcw = mpTracker->GrabImageMonocular(im,timestamp);
 
     std::unique_lock<std::mutex> lock2(mMutexState);
     mTrackingState = mpTracker->mState;
@@ -254,7 +248,7 @@ void System::SaveKeyFrameTrajectoryTUM(const std::string &filename)
         // R = GetRotation().t()，t = 相机中心
         float Rf[9];
         pKF->GetRotation(Rf);
-        cv::Point3f t;
+        mcv::Point3f t;
         pKF->GetCameraCenter(t);
 
         Eigen::Matrix3d Rm;
@@ -284,7 +278,7 @@ std::vector<MapPoint*> System::GetTrackedMapPoints()
     return mTrackedMapPoints;
 }
 
-std::vector<cv::KeyPoint> System::GetTrackedKeyPointsUn()
+std::vector<mcv::KeyPoint> System::GetTrackedKeyPointsUn()
 {
     std::unique_lock<std::mutex> lock(mMutexState);
     return mTrackedKeyPointsUn;
@@ -550,7 +544,7 @@ void System::MigrateLoadedMapPoints(Map* pTarget)
     if(mpTracker) mpTracker->InvalidateRefCache();
 }
 
-cv::Mat System::GetMapAlignedPose(const cv::Mat &TcwSlam)
+mcv::Mat System::GetMapAlignedPose(const mcv::Mat &TcwSlam)
 {
     return mpTracker ? mpTracker->GetMapAlignedPose(TcwSlam) : TcwSlam.clone();
 }
@@ -660,20 +654,20 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
         if(!pMP->HasDescriptor()) pMP->ComputeDistinctiveDescriptors();
         uint32_t id = static_cast<uint32_t>(pMP->mnId);
         ofs.write(reinterpret_cast<const char*>(&id), sizeof(id));
-        cv::Point3f Pw;
+        mcv::Point3f Pw;
         pMP->GetWorldPos(Pw);
         float xyz[3] = {Pw.x, Pw.y, Pw.z};
         ofs.write(reinterpret_cast<const char*>(xyz), sizeof(xyz));
 
         // 描述符
-        cv::Mat desc = pMP->GetDescriptor();
+        mcv::Mat desc = pMP->GetDescriptor();
         uint32_t dlen = (desc.empty()? 0u : static_cast<uint32_t>(desc.cols));
         ofs.write(reinterpret_cast<const char*>(&dlen), sizeof(dlen));
         if(dlen>0){
             ofs.write(reinterpret_cast<const char*>(desc.ptr<uint8_t>(0)), dlen);
         }
         // 法向量和深度范围
-        cv::Mat nrm = pMP->GetNormal();
+        mcv::Mat nrm = pMP->GetNormal();
         float n3[3] = {0,0,1};
         if(!nrm.empty()){ n3[0]=nrm.at<float>(0); n3[1]=nrm.at<float>(1); n3[2]=nrm.at<float>(2);}
         ofs.write(reinterpret_cast<const char*>(n3), sizeof(n3));
@@ -766,7 +760,7 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         uint32_t id; float xyz[3];
         ifs.read(reinterpret_cast<char*>(&id),4);
         ifs.read(reinterpret_cast<char*>(xyz),sizeof(xyz));
-        cv::Mat Pw = (cv::Mat_<float>(3,1) << xyz[0], xyz[1], xyz[2]);
+        mcv::Mat Pw = (mcv::Mat_<float>(3,1) << xyz[0], xyz[1], xyz[2]);
         MapPoint* pMP = new MapPoint(Pw, mpMap);
         pMP->mbFromLoadedMap = true;
         pMP->SetMapId(mapId);
@@ -776,7 +770,7 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         if(dlen>0){
             std::vector<uint8_t> buf(dlen);
             ifs.read(reinterpret_cast<char*>(buf.data()), dlen);
-            cv::Mat desc(1, dlen, CV_8U, buf.data());
+            mcv::Mat desc(1, dlen, MCV_8U, buf.data());
             pMP->SetDescriptor(desc);
         }
 
@@ -785,7 +779,7 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         float mind=0, maxd=0;
         ifs.read(reinterpret_cast<char*>(&mind),4);
         ifs.read(reinterpret_cast<char*>(&maxd),4);
-        cv::Mat nrm = (cv::Mat_<float>(3,1) << n3[0], n3[1], n3[2]);
+        mcv::Mat nrm = (mcv::Mat_<float>(3,1) << n3[0], n3[1], n3[2]);
         pMP->SetNormalAndDepth(nrm, mind, maxd);
 
         // 可见性与发现次数按 1:1 初始化，使已加载点不被 MapPointCulling 剔除

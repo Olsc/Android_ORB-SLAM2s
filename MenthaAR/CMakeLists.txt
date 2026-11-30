@@ -7,9 +7,6 @@ project(MenthaAR C CXX)
 # 16 KB 内存页对齐链接选项
 add_link_options("-Wl,-z,max-page-size=16384")
 
-# OpenCV 源码路径
-set(OPENCV_SRC_DIR "${CMAKE_SOURCE_DIR}/src/main/cpp/Thirdparty/opencv")
-
 # Release 构建编译选项：O3、NDEBUG 与 ThinLTO
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -flto=thin" CACHE STRING "" FORCE)
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -DNDEBUG -flto=thin" CACHE STRING "" FORCE)
@@ -34,7 +31,6 @@ elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64
     # x86_64：启用 x86-64-v2 基线（SSE3/SSSE3/SSE4.1/SSE4.2/POPCNT），
     # 支持 ORB 汉明距离的硬件 popcount 指令及 Eigen/OpenCV 向量化
     list(APPEND ARCH_SPECIFIC_OPTIMIZATION_FLAGS "-march=x86-64-v2" "-mssse3" "-msse4.1" "-msse4.2" "-mpopcnt")
-    set(CPU_BASELINE "SSE4_2;POPCNT" CACHE STRING "OpenCV baseline optimizations" FORCE)
     message(STATUS "[MenthaAR] 针对目标架构 x86_64 启用专属优化: ${ARCH_SPECIFIC_OPTIMIZATION_FLAGS}")
 
 elseif(ANDROID_ABI STREQUAL "x86" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(i[3-6]86|x86)")
@@ -46,55 +42,13 @@ elseif(ANDROID_ABI STREQUAL "riscv64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(riscv
     # RISC-V 64 位：启用 RV64GCV（RVV 1.0）与 Zba/Zbb/Zbs 位操作扩展，
     # 其中 Zbb 提供 cpop 指令，用于 ORB 汉明距离的硬件计算
     list(APPEND ARCH_SPECIFIC_OPTIMIZATION_FLAGS "-march=rv64gcv_zba_zbb_zbs")
-    set(ENABLE_RVV ON CACHE BOOL "Enable RVV for RISC-V" FORCE)
     message(STATUS "[MenthaAR] 针对目标架构 RISC-V 64 (riscv64) 启用专属优化: ${ARCH_SPECIFIC_OPTIMIZATION_FLAGS}")
 
 else()
     message(STATUS "[MenthaAR] 当前架构 (ABI: ${ANDROID_ABI}, ARCH: ${CMAKE_SYSTEM_PROCESSOR}) 使用默认优化配置")
 endif()
 
-# 精简 OpenCV 构建：仅保留必要模块，关闭测试与示例
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
-set(BUILD_LIST "core,imgproc,features2d,flann,calib3d" CACHE STRING "List of modules to build" FORCE)
-set(BUILD_opencv_apps OFF CACHE BOOL "Build apps" FORCE)
-set(BUILD_opencv_js OFF CACHE BOOL "Build js" FORCE)
-set(BUILD_ANDROID_PROJECTS OFF CACHE BOOL "Build Android projects" FORCE)
-set(BUILD_ANDROID_EXAMPLES OFF CACHE BOOL "Build Android examples" FORCE)
-set(BUILD_DOCS OFF CACHE BOOL "Build docs" FORCE)
-set(BUILD_EXAMPLES OFF CACHE BOOL "Build examples" FORCE)
-set(BUILD_TESTS OFF CACHE BOOL "Build tests" FORCE)
-set(BUILD_PERF_TESTS OFF CACHE BOOL "Build perf tests" FORCE)
-set(BUILD_JAVA OFF CACHE BOOL "Build Java wrapper" FORCE)
-set(BUILD_FAT_JAVA_LIB OFF CACHE BOOL "Build fat Java library" FORCE)
-set(BUILD_KOTLIN OFF CACHE BOOL "Build Kotlin wrapper" FORCE)
-set(BUILD_OBJC OFF CACHE BOOL "Build ObjC wrapper" FORCE)
-set(OPENCV_ENABLE_NONFREE OFF CACHE BOOL "Enable non-free" FORCE)
-set(WITH_CUDA OFF CACHE BOOL "With CUDA" FORCE)
-set(WITH_OPENCL OFF CACHE BOOL "With OpenCL" FORCE)
-set(WITH_IPP OFF CACHE BOOL "With IPP" FORCE)
-set(WITH_TBB OFF CACHE BOOL "With TBB" FORCE)
-set(WITH_OPENMP OFF CACHE BOOL "With OpenMP" FORCE)
-set(WITH_EIGEN ON CACHE BOOL "With Eigen" FORCE)
-set(WITH_PNG OFF CACHE BOOL "With PNG" FORCE)
-set(WITH_JPEG OFF CACHE BOOL "With JPEG" FORCE)
-set(WITH_TIFF OFF CACHE BOOL "With TIFF" FORCE)
-set(WITH_WEBP OFF CACHE BOOL "With WEBP" FORCE)
-set(WITH_JASPER OFF CACHE BOOL "With Jasper" FORCE)
-set(WITH_OPENEXR OFF CACHE BOOL "With OpenEXR" FORCE)
-set(WITH_ITT OFF CACHE BOOL "With ITT" FORCE)
-set(WITH_PROTOBUF OFF CACHE BOOL "With Protobuf" FORCE)
-set(WITH_QUIRC OFF CACHE BOOL "With Quirc" FORCE)
-set(WITH_CAROTENE ON CACHE BOOL "With Carotene" FORCE)
-
-include_directories(${OPENCV_SRC_DIR}/include)
-include_directories(${OPENCV_SRC_DIR}/modules/core/include)
-include_directories(${OPENCV_SRC_DIR}/modules/imgproc/include)
-include_directories(${OPENCV_SRC_DIR}/modules/features2d/include)
-include_directories(${OPENCV_SRC_DIR}/modules/flann/include)
-include_directories(${OPENCV_SRC_DIR}/modules/calib3d/include)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
-
-add_subdirectory(${OPENCV_SRC_DIR} opencv_build)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu++11 -fexceptions -frtti")
 
@@ -238,6 +192,10 @@ set(MENTHA_CORE_SOURCES
         src/main/cpp/src/KeyFrameDatabase.cc
         src/main/cpp/src/Sim3Solver.cc
         src/main/cpp/src/Initializer.cc
+        src/main/cpp/mcv/fast.cc
+        src/main/cpp/mcv/imgproc.cc
+        src/main/cpp/mcv/mat.cc
+        src/main/cpp/mcv/decomp.cc
         )
 
 # 单一共享库目标：libMenthaAR_Engine.so
@@ -297,16 +255,15 @@ if(ARCH_SPECIFIC_OPTIMIZATION_FLAGS)
     endforeach()
 endif()
 
+# mcv 数值文件关闭浮点乘加融合，使矩阵与分解的结果在各平台一致
+set_source_files_properties(
+        src/main/cpp/mcv/mat.cc
+        src/main/cpp/mcv/decomp.cc
+        PROPERTIES COMPILE_FLAGS "-ffp-contract=off")
+
 find_library(log-lib log)
 
 target_link_libraries(MenthaAR_Engine
-        -Wl,--whole-archive
-        opencv_core
-        opencv_imgproc
-        opencv_features2d
-        opencv_flann
-        opencv_calib3d
-        -Wl,--no-whole-archive
         g2o
         ${log-lib}
         jnigraphics

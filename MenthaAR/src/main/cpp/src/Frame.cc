@@ -84,7 +84,7 @@ Frame::Frame(const Frame &frame)
         SetPose(frame.mTcw);
 }
 
-Frame::Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth)
+Frame::Frame(const mcv::Mat &imGray, const double &timeStamp, ORBextractor* extractor, mcv::Mat &K, mcv::Mat &distCoef, const float &bf, const float &thDepth)
     :mpORBextractorLeft(extractor),
      mTimeStamp(timeStamp), mK(K.clone()),mDistCoef(distCoef.clone()), mbf(bf), mpTree(nullptr)
 {
@@ -166,7 +166,7 @@ void Frame::AssignFeaturesToGrid()
             continue;
         }
 
-        const cv::KeyPoint &kp = mvKeysUn[i];
+        const mcv::KeyPoint &kp = mvKeysUn[i];
 
         int nGridPosX, nGridPosY;
         if(PosInGrid(kp,nGridPosX,nGridPosY))
@@ -195,13 +195,13 @@ void Frame::AssignFeaturesToGrid()
     }
 }
 
-void Frame::ExtractORB(int flag, const cv::Mat &im)
+void Frame::ExtractORB(int flag, const mcv::Mat &im)
 {
     // 单目模式只使用左图像提取器
-    (*mpORBextractorLeft)(im,cv::Mat(),mvKeys,mDescriptors);
+    (*mpORBextractorLeft)(im,mcv::Mat(),mvKeys,mDescriptors);
 }
 
-void Frame::SetPose(cv::Mat Tcw)
+void Frame::SetPose(mcv::Mat Tcw)
 {
     mTcw = Tcw.clone();
     UpdatePoseMatrices();
@@ -233,7 +233,7 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
     pMP->mbTrackInView = false;
 
     // 位置、法向、最大距离一次加锁取出（常规点三者都要用；加载点只用位置）
-    cv::Point3f p3f, normal;
+    mcv::Point3f p3f, normal;
     float maxDistance;
     pMP->GetTrackingSnapshot(p3f, normal, maxDistance);
 
@@ -354,7 +354,7 @@ void Frame::GetFeaturesInArea(const float &x, const float &y, const float &r,
             for(int j=jbeg; j<jend; j++)
             {
                 const size_t kIdx = mGridIdx[j];
-                const cv::KeyPoint &kpUn = mvKeysUn[kIdx];
+                const mcv::KeyPoint &kpUn = mvKeysUn[kIdx];
                 if(bCheckLevels)
                 {
                     if(kpUn.octave<minLevel)
@@ -374,7 +374,7 @@ void Frame::GetFeaturesInArea(const float &x, const float &y, const float &r,
     }
 }
 
-bool Frame::PosInGrid(const cv::KeyPoint &kp, int &posX, int &posY)
+bool Frame::PosInGrid(const mcv::KeyPoint &kp, int &posX, int &posY)
 {
     // 确保网格元素尺寸已初始化
     if(mfGridElementWidthInv <= 0 || mfGridElementHeightInv <= 0)
@@ -394,26 +394,18 @@ bool Frame::PosInGrid(const cv::KeyPoint &kp, int &posX, int &posY)
     return true;
 }
 
-void Frame::ComputeImageBounds(const cv::Mat &imLeft)
+void Frame::ComputeImageBounds(const mcv::Mat &imLeft)
 {
     if(mDistCoef.at<float>(0)!=0.0)
     {
-        cv::Mat mat(4,2,CV_32F);
-        mat.at<float>(0,0)=0.0; mat.at<float>(0,1)=0.0;
-        mat.at<float>(1,0)=imLeft.cols; mat.at<float>(1,1)=0.0;
-        mat.at<float>(2,0)=0.0; mat.at<float>(2,1)=imLeft.rows;
-        mat.at<float>(3,0)=imLeft.cols; mat.at<float>(3,1)=imLeft.rows;
-
+        float pts[8] = {0.0f, 0.0f, (float)imLeft.cols, 0.0f, 0.0f, (float)imLeft.rows, (float)imLeft.cols, (float)imLeft.rows};
+        float und[8];
         // 去畸变角点
-        mat=mat.reshape(2);
-        cv::undistortPoints(mat,mat,mK,mDistCoef,cv::Mat(),mK);
-        mat=mat.reshape(1);
-
-        mnMinX = min(mat.at<float>(0,0),mat.at<float>(2,0));
-        mnMaxX = max(mat.at<float>(1,0),mat.at<float>(3,0));
-        mnMinY = min(mat.at<float>(0,1),mat.at<float>(1,1));
-        mnMaxY = max(mat.at<float>(2,1),mat.at<float>(3,1));
-
+        mcv::UndistortPoints(pts, 4, mK, mDistCoef, mK, und);
+        mnMinX = min(und[0], und[4]);
+        mnMaxX = max(und[2], und[6]);
+        mnMinY = min(und[1], und[3]);
+        mnMaxY = max(und[5], und[7]);
     }
     else
     {

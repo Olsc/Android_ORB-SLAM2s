@@ -38,7 +38,7 @@
 #include <vector>
 #include <cmath>
 #include <limits>
-#include <opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 
 #include "KeyFrame.h"
 #include "ORBmatcher.h"
@@ -92,8 +92,8 @@ Sim3Solver::Sim3Solver(KeyFrame *pKF1, KeyFrame *pKF2, const vector<MapPoint *> 
             if(indexKF1<0 || indexKF2<0)
                 continue;
 
-            const cv::KeyPoint &kp1 = pKF1->mvKeysUn[indexKF1];
-            const cv::KeyPoint &kp2 = pKF2->mvKeysUn[indexKF2];
+            const mcv::KeyPoint &kp1 = pKF1->mvKeysUn[indexKF1];
+            const mcv::KeyPoint &kp2 = pKF2->mvKeysUn[indexKF2];
 
             const float sigmaSquare1 = pKF1->mvLevelSigma2[kp1.octave];
             const float sigmaSquare2 = pKF2->mvLevelSigma2[kp2.octave];
@@ -105,14 +105,14 @@ Sim3Solver::Sim3Solver(KeyFrame *pKF1, KeyFrame *pKF2, const vector<MapPoint *> 
             mvpMapPoints2.push_back(pMP2);
             mvnIndices1.push_back(i1);
 
-            // 相机坐标 Xc = Rcw*Xw + tcw（标量，不再为每个点分配 3x1 cv::Mat）
-            cv::Point3f X1w, X2w;
+            // 相机坐标 Xc = Rcw*Xw + tcw（标量，不再为每个点分配 3x1 mcv::Mat）
+            mcv::Point3f X1w, X2w;
             pMP1->GetWorldPos(X1w);
             pMP2->GetWorldPos(X2w);
-            mvX3Dc1.push_back(cv::Point3f(Rcw1[0]*X1w.x + Rcw1[1]*X1w.y + Rcw1[2]*X1w.z + tcw1[0],
+            mvX3Dc1.push_back(mcv::Point3f(Rcw1[0]*X1w.x + Rcw1[1]*X1w.y + Rcw1[2]*X1w.z + tcw1[0],
                                           Rcw1[3]*X1w.x + Rcw1[4]*X1w.y + Rcw1[5]*X1w.z + tcw1[1],
                                           Rcw1[6]*X1w.x + Rcw1[7]*X1w.y + Rcw1[8]*X1w.z + tcw1[2]));
-            mvX3Dc2.push_back(cv::Point3f(Rcw2[0]*X2w.x + Rcw2[1]*X2w.y + Rcw2[2]*X2w.z + tcw2[0],
+            mvX3Dc2.push_back(mcv::Point3f(Rcw2[0]*X2w.x + Rcw2[1]*X2w.y + Rcw2[2]*X2w.z + tcw2[0],
                                           Rcw2[3]*X2w.x + Rcw2[4]*X2w.y + Rcw2[5]*X2w.z + tcw2[1],
                                           Rcw2[6]*X2w.x + Rcw2[7]*X2w.y + Rcw2[8]*X2w.z + tcw2[2]));
 
@@ -158,7 +158,7 @@ void Sim3Solver::SetRansacParameters(double probability, int minInliers, int max
     mnIterations = 0;
 }
 
-cv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInliers, int &nInliers)
+mcv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInliers, int &nInliers)
 {
     bNoMore = false;
     vbInliers = vector<bool>(mN1,false);
@@ -167,7 +167,7 @@ cv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
     if(N<mRansacMinInliers)
     {
         bNoMore = true;
-        return cv::Mat();
+        return mcv::Mat();
     }
 
     size_t sample[SIM3_RANSAC_MIN_SET];
@@ -184,8 +184,8 @@ cv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
         SampleWithoutReplacement(mLcg, mvAllIndices, SIM3_RANSAC_MIN_SET, sample);
         for(int i = 0; i < SIM3_RANSAC_MIN_SET; ++i)
         {
-            const cv::Point3f &a = mvX3Dc1[sample[i]];
-            const cv::Point3f &b = mvX3Dc2[sample[i]];
+            const mcv::Point3f &a = mvX3Dc1[sample[i]];
+            const mcv::Point3f &b = mvX3Dc2[sample[i]];
             P1[0][i] = a.x; P1[1][i] = a.y; P1[2][i] = a.z;
             P2[0][i] = b.x; P2[1][i] = b.y; P2[2][i] = b.z;
         }
@@ -217,10 +217,10 @@ cv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
     if(mnIterations>=mRansacMaxIts)
         bNoMore=true;
 
-    return cv::Mat();
+    return mcv::Mat();
 }
 
-cv::Mat Sim3Solver::find(vector<bool> &vbInliers12, int &nInliers)
+mcv::Mat Sim3Solver::find(vector<bool> &vbInliers12, int &nInliers)
 {
     bool bFlag;
     return iterate(mRansacMaxIts,bFlag,vbInliers12,nInliers);
@@ -246,7 +246,7 @@ void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
     for(int r=0;r<3;r++) for(int c=0;c<3;c++) { double s=0; for(int i=0;i<n;i++) s += Pr2[r][i]*Pr1[c][i]; M[r][c]=s; }
 
     // 步骤3：N 矩阵（4x4 对称）
-    cv::Mat Nm(4,4,CV_64F);
+    mcv::Mat Nm(4,4,MCV_64F);
     const double N11 = M[0][0]+M[1][1]+M[2][2];
     const double N12 = M[1][2]-M[2][1];
     const double N13 = M[2][0]-M[0][2];
@@ -264,8 +264,8 @@ void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
     nm[12]=N14; nm[13]=N24; nm[14]=N34; nm[15]=N44;
 
     // 步骤4：最大特征值的特征向量（OpenCV 按降序返回）
-    cv::Mat eval, evec;
-    cv::eigen(Nm,eval,evec);
+    mcv::Mat eval, evec;
+    mcv::eigen(Nm,eval,evec);
     const double qw0 = evec.at<double>(0,0);
     const double qx0 = evec.at<double>(0,1);
     const double qy0 = evec.at<double>(0,2);
@@ -302,11 +302,11 @@ void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
 
     // 对外的 float 版本
     ms12i = (float)ms12d;
-    mR12i.create(3,3,CV_32F);
-    mt12i.create(3,1,CV_32F);
+    mR12i.create(3,3,MCV_32F);
+    mt12i.create(3,1,MCV_32F);
     for(int r=0;r<3;r++) { for(int c=0;c<3;c++) mR12i.at<float>(r,c) = (float)mR12d[r][c]; mt12i.at<float>(r) = (float)mt12d[r]; }
-    mT12i = cv::Mat::eye(4,4,CV_32F);
-    mT21i = cv::Mat::eye(4,4,CV_32F);
+    mT12i = mcv::Mat::eye(4,4,MCV_32F);
+    mT21i = mcv::Mat::eye(4,4,MCV_32F);
     for(int r=0;r<3;r++)
     {
         for(int c=0;c<3;c++)
@@ -348,12 +348,12 @@ void Sim3Solver::CheckInliers()
     }
 }
 
-cv::Mat Sim3Solver::GetEstimatedRotation()
+mcv::Mat Sim3Solver::GetEstimatedRotation()
 {
     return mBestRotation.clone();
 }
 
-cv::Mat Sim3Solver::GetEstimatedTranslation()
+mcv::Mat Sim3Solver::GetEstimatedTranslation()
 {
     return mBestTranslation.clone();
 }
@@ -363,8 +363,8 @@ float Sim3Solver::GetEstimatedScale()
     return mBestScale;
 }
 
-void Sim3Solver::Project(const vector<cv::Point3f> &vP3Dc, vector<cv::Point2f> &vP2D,
-                         const double R[3][3], const double s, const double t[3], const cv::Mat &K)
+void Sim3Solver::Project(const vector<mcv::Point3f> &vP3Dc, vector<mcv::Point2f> &vP2D,
+                         const double R[3][3], const double s, const double t[3], const mcv::Mat &K)
 {
     const double fx = K.at<float>(0,0);
     const double fy = K.at<float>(1,1);
@@ -385,16 +385,16 @@ void Sim3Solver::Project(const vector<cv::Point3f> &vP3Dc, vector<cv::Point2f> &
         // 相机后方的点与前方镜像点投影到同一像素，原实现不判断深度符号
         if(Zc <= 0.0)
         {
-            vP2D[i] = cv::Point2f(nanf, nanf);
+            vP2D[i] = mcv::Point2f(nanf, nanf);
             continue;
         }
 
         const double invz = 1.0/Zc;
-        vP2D[i] = cv::Point2f((float)(fx*Xc*invz+cx), (float)(fy*Yc*invz+cy));
+        vP2D[i] = mcv::Point2f((float)(fx*Xc*invz+cx), (float)(fy*Yc*invz+cy));
     }
 }
 
-void Sim3Solver::FromCameraToImage(const vector<cv::Point3f> &vP3Dc, vector<cv::Point2f> &vP2D, const cv::Mat &K)
+void Sim3Solver::FromCameraToImage(const vector<mcv::Point3f> &vP3Dc, vector<mcv::Point2f> &vP2D, const mcv::Mat &K)
 {
     const float &fx = K.at<float>(0,0);
     const float &fy = K.at<float>(1,1);
@@ -410,7 +410,7 @@ void Sim3Solver::FromCameraToImage(const vector<cv::Point3f> &vP3Dc, vector<cv::
         const float x = vP3Dc[i].x*invz;
         const float y = vP3Dc[i].y*invz;
 
-        vP2D.push_back(cv::Point2f(fx*x+cx, fy*y+cy));
+        vP2D.push_back(mcv::Point2f(fx*x+cx, fy*y+cy));
     }
 }
 

@@ -153,7 +153,7 @@ void Optimizer::BundleAdjustment(const vector<KeyFrame *> &vpKFs, const vector<M
         if(pMP->isBad())
             continue;
         g2o::VertexSBAPointXYZ* vPoint = new g2o::VertexSBAPointXYZ();
-        cv::Point3f p3f;
+        mcv::Point3f p3f;
         pMP->GetWorldPos(p3f);
         vPoint->setEstimate(Converter::toVector3d(p3f));
         const int id = pMP->mnId+maxKFid+1;
@@ -177,7 +177,7 @@ void Optimizer::BundleAdjustment(const vector<KeyFrame *> &vpKFs, const vector<M
 
             nEdges++;
 
-            const cv::KeyPoint &kpUn = pKF->mvKeysUn[mit->second];
+            const mcv::KeyPoint &kpUn = pKF->mvKeysUn[mit->second];
 
             // 单目模式只使用2D投影边
             Eigen::Matrix<double,2,1> obs;
@@ -272,7 +272,7 @@ void Optimizer::BundleAdjustment(const vector<KeyFrame *> &vpKFs, const vector<M
         }
         else
         {
-            pKF->mTcwGBA.create(4,4,CV_32F);
+            pKF->mTcwGBA.create(4,4,MCV_32F);
             Converter::toCvMat(SE3quat).copyTo(pKF->mTcwGBA);
             pKF->mnBAGlobalForKF = nLoopKF;
         }
@@ -299,7 +299,7 @@ void Optimizer::BundleAdjustment(const vector<KeyFrame *> &vpKFs, const vector<M
         }
         else
         {
-            pMP->mPosGBA.create(3,1,CV_32F);
+            pMP->mPosGBA.create(3,1,MCV_32F);
             Converter::toCvMat(vPoint->estimate()).copyTo(pMP->mPosGBA);
             pMP->mnBAGlobalForKF = nLoopKF;
         }
@@ -550,7 +550,7 @@ int Optimizer::PoseOptimization(Frame *pFrame)
             pFrame->mvbOutlier[i] = false;
 
             Eigen::Matrix<double,2,1> obs;
-            const cv::KeyPoint &kpUn = pFrame->mvKeysUn[i];
+            const mcv::KeyPoint &kpUn = pFrame->mvKeysUn[i];
             obs << kpUn.pt.x, kpUn.pt.y;
 
             PoseOptEdge* e = cache.EdgeAt(nEdges);
@@ -568,7 +568,7 @@ int Optimizer::PoseOptimization(Frame *pFrame)
             e->fy = pFrame->fy;
             e->cx = pFrame->cx;
             e->cy = pFrame->cy;
-            cv::Point3f p3f;
+            mcv::Point3f p3f;
             pMP->GetWorldPos(p3f);
             e->Xw[0] = p3f.x;
             e->Xw[1] = p3f.y;
@@ -647,7 +647,7 @@ int Optimizer::PoseOptimization(Frame *pFrame)
 
     // 恢复优化后的位姿并返回内点数量
     g2o::SE3Quat SE3quat_recov = cache.v->estimate();
-    cv::Mat pose = Converter::toCvMat(SE3quat_recov);
+    mcv::Mat pose = Converter::toCvMat(SE3quat_recov);
     pFrame->SetPose(pose);
 
     return nInitialCorrespondences-nBad;
@@ -865,7 +865,7 @@ static void LocalBundleAdjustmentImpl(KeyFrame *pKF, const StopFlagT* pbStopFlag
     {
         MapPoint* pMP = vLocalMapPoints[k];
         g2o::VertexSBAPointXYZ* vPoint = new g2o::VertexSBAPointXYZ();
-        cv::Point3f p3f;
+        mcv::Point3f p3f;
         pMP->GetWorldPos(p3f);
         vPoint->setEstimate(Converter::toVector3d(p3f));
         int id = pMP->mnId+maxKFid+1;
@@ -886,7 +886,7 @@ static void LocalBundleAdjustmentImpl(KeyFrame *pKF, const StopFlagT* pbStopFlag
                 if(!v1)
                     return;
 
-                const cv::KeyPoint &kpUn = pKFi->mvKeysUn[featIdx];
+                const mcv::KeyPoint &kpUn = pKFi->mvKeysUn[featIdx];
                 Eigen::Matrix<double,2,1> obs;
                 obs << kpUn.pt.x, kpUn.pt.y;
 
@@ -1432,7 +1432,7 @@ void Optimizer::OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* p
 
         if(std::abs(s) < 1e-10) continue;
         eigt *=(1./s); //[R t/s;0 1]
-        cv::Mat Tiw = Converter::toCvSE3(eigR,eigt);
+        mcv::Mat Tiw = Converter::toCvSE3(eigR,eigt);
         pKFi->SetPose(Tiw);
     }
 
@@ -1459,13 +1459,13 @@ void Optimizer::OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* p
         g2o::Sim3 Srw = vScw[nIDr];
         g2o::Sim3 correctedSwr = vCorrectedSwc[nIDr];
 
-        cv::Mat P3Dw = pMP->GetWorldPos();
+        mcv::Mat P3Dw = pMP->GetWorldPos();
         if(P3Dw.empty()) continue;
 
         Eigen::Matrix<double,3,1> eigP3Dw = Converter::toVector3d(P3Dw);
         Eigen::Matrix<double,3,1> eigCorrectedP3Dw = correctedSwr.map(Srw.map(eigP3Dw));
 
-        cv::Mat cvCorrectedP3Dw = Converter::toCvMat(eigCorrectedP3Dw);
+        mcv::Mat cvCorrectedP3Dw = Converter::toCvMat(eigCorrectedP3Dw);
 
         pMP->SetWorldPos(cvCorrectedP3Dw);
         vpUpdated.push_back(pMP);
@@ -1492,8 +1492,8 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
     optimizer.setAlgorithm(solver);
 
     // 内参矩阵
-    const cv::Mat &K1 = pKF1->mK;
-    const cv::Mat &K2 = pKF2->mK;
+    const mcv::Mat &K1 = pKF1->mK;
+    const mcv::Mat &K2 = pKF2->mK;
 
     // 相机位姿
     float R1w[9], t1w[3], R2w[9], t2w[3];
@@ -1554,7 +1554,7 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
             if(!pMP1->isBad() && !pMP2->isBad() && i2>=0)
             {
                 // 读取世界坐标并做 R*t 变换
-                cv::Point3f p3w1;
+                mcv::Point3f p3w1;
                 pMP1->GetWorldPos(p3w1);
                 const float R1w00=R1w[0], R1w01=R1w[1], R1w02=R1w[2];
                 const float R1w10=R1w[3], R1w11=R1w[4], R1w12=R1w[5];
@@ -1569,7 +1569,7 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
                 vPoint1->setFixed(true);
                 optimizer.addVertex(vPoint1);
 
-                cv::Point3f p3w2;
+                mcv::Point3f p3w2;
                 pMP2->GetWorldPos(p3w2);
                 const float R2w00=R2w[0], R2w01=R2w[1], R2w02=R2w[2];
                 const float R2w10=R2w[3], R2w11=R2w[4], R2w12=R2w[5];
@@ -1594,7 +1594,7 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
 
         // 设置边 x1 = S12*X2
         Eigen::Matrix<double,2,1> obs1;
-        const cv::KeyPoint &kpUn1 = pKF1->mvKeysUn[i];
+        const mcv::KeyPoint &kpUn1 = pKF1->mvKeysUn[i];
         obs1 << kpUn1.pt.x, kpUn1.pt.y;
 
         // 直接使用上一段刚创建并登记的顶点指针（vPoint1/vPoint2/vSim3）
@@ -1632,7 +1632,7 @@ int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> &
 
         // 设置边 x2 = S21*X1
         Eigen::Matrix<double,2,1> obs2;
-        const cv::KeyPoint &kpUn2 = pKF2->mvKeysUn[i2];
+        const mcv::KeyPoint &kpUn2 = pKF2->mvKeysUn[i2];
         obs2 << kpUn2.pt.x, kpUn2.pt.y;
 
         g2o::EdgeInverseSim3ProjectXYZ* e21 = new g2o::EdgeInverseSim3ProjectXYZ();

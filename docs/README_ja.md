@@ -25,7 +25,6 @@
 <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white"/>
 <img alt="C++11" src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white"/>
 <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white"/>
-<img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-5C3EE8?style=flat-square&logo=opencv&logoColor=white"/>
 <img alt="NDK" src="https://img.shields.io/badge/NDK-0C1E33?style=flat-square&logo=android&logoColor=white"/>
 <img alt="App License: Apache-2.0" src="https://img.shields.io/badge/App_License-Apache--2.0-green?style=flat-square"/>
 <img alt="Engine License: GPL-3.0" src="https://img.shields.io/badge/Engine_License-GPL--3.0-blue?style=flat-square"/>
@@ -156,7 +155,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 - [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
-- [OpenCV](https://opencv.org/)
 
 ---
 
@@ -226,7 +224,7 @@ ORB-SLAM2 コアライブラリは [GPLv3 ライセンス](https://github.com/ra
 
 このプロジェクトは、いくつかの優れたオープンソースのサードパーティライブラリに依存しています。各々のオープンソースライセンスを厳格に遵守しています：
 
-- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 ライセンス**
+- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 ライセンス**。エンジンは OpenCV をリンクしなくなりました。`mcv/` の一部アルゴリズム（Jacobi SVD、バイリニアリサイズ、FAST の構造、PnP RANSAC の流れ）は Apache-2.0 の実装に準拠しています。
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause ライセンス**。高速でスケーラブルな画像マッチングに使用されます。
 - **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD ライセンス**。基本的な語彙ベクトルおよび特徴マッチング構造に使用されます。
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD ライセンス**（コアコンポーネント）。非線形最適化に使用されます。
@@ -274,9 +272,9 @@ ORB-SLAM2 コアライブラリは [GPLv3 ライセンス](https://github.com/ra
 
 # ⚙️ 事前条件
 
-## OpenCV
+## mcv（内製ビジョンライブラリ）
 
-画像と特徴の操作には [OpenCV](http://opencv.org) を使用しています。
+SLAM エンジンは OpenCV に依存しません。行列、特徴点、画像のリサイズ/境界拡張/グレー変換、FAST-9、SVD/固有値分解、EPnP + RANSAC、Rodrigues は `MenthaAR/src/main/cpp/mcv/`（純 C++11、CPU 固有命令なし）で実装され、Android・Linux・Windows・macOS・PS Vita で共通です。OpenCV はデスクトップのデモでの映像取得と UI にのみ使用します。
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 

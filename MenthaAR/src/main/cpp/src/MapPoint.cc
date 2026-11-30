@@ -36,6 +36,7 @@
 #include "ORBmatcher.h"
 #include "Config.h"
 
+#include<climits>
 #include<mutex>
 
 namespace ORB_SLAM2
@@ -43,21 +44,21 @@ namespace ORB_SLAM2
 
 long unsigned int MapPoint::nNextId=0;
 
-MapPoint::MapPoint(const cv::Mat &Pos, KeyFrame *pRefKF, Map* pMap):
+MapPoint::MapPoint(const mcv::Mat &Pos, KeyFrame *pRefKF, Map* pMap):
     mnFirstKFid(pRefKF->mnId), mnFirstFrame(pRefKF->mnFrameId), nObs(0), mnTrackReferenceForFrame(0),
     mnLastFrameSeen(0), mnBALocalForKF(0), mnFuseCandidateForKF(0), mnLoopPointForKF(0), mnCorrectedByKF(0),
     mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(pRefKF), mnVisible(1), mnFound(1), mbBad(false),
     mpReplaced(nullptr), mfMinDistance(0), mfMaxDistance(0), mpMap(pMap), mnMapId(-1)
 {
     Pos.copyTo(mWorldPos);
-    mNormalVector = cv::Mat::zeros(3,1,CV_32F);
+    mNormalVector = mcv::Mat::zeros(3,1,MCV_32F);
 
     // MapPoints 可以从 Tracking 和 Local Mapping 创建
     std::unique_lock<std::mutex> lock(mpMap->mMutexPointCreation);
     mnId=nNextId++;
 }
 
-MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF):
+MapPoint::MapPoint(const mcv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF):
     mnFirstKFid(-1), mnFirstFrame(pFrame->mnId), nObs(0), mnTrackReferenceForFrame(0), mnLastFrameSeen(0),
     mnBALocalForKF(0), mnFuseCandidateForKF(0),mnLoopPointForKF(0), mnCorrectedByKF(0),
     mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(nullptr), mnVisible(1),
@@ -65,7 +66,7 @@ MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF
 {
     Pos.copyTo(mWorldPos);
     // 读取相机中心，PC = Pos - Ow 逐分量计算
-    cv::Point3f Ow;
+    mcv::Point3f Ow;
     pFrame->GetCameraCenter(Ow);
 
     // 内联计算距离和法向量归一化
@@ -76,7 +77,7 @@ MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF
     const float dist = sqrt(distSq);
     const float invDist = (dist > 1e-10f) ? (1.0f / dist) : 0.0f;
 
-    mNormalVector = (cv::Mat_<float>(3,1) << pcx * invDist, pcy * invDist, pcz * invDist);
+    mNormalVector = (mcv::Mat_<float>(3,1) << pcx * invDist, pcy * invDist, pcz * invDist);
 
     const int level = pFrame->mvKeysUn[idxF].octave;
     const float levelScaleFactor =  pFrame->mvScaleFactors[level];
@@ -86,7 +87,7 @@ MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF
     mfMinDistance = mfMaxDistance/pFrame->mvScaleFactors[nLevels-1];
 
     // 描述子以 shared_ptr + 原子读方式存储
-    std::atomic_store(&mDescriptor, std::make_shared<const cv::Mat>(pFrame->mDescriptors.row(idxF).clone()));
+    std::atomic_store(&mDescriptor, std::make_shared<const mcv::Mat>(pFrame->mDescriptors.row(idxF).clone()));
     mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*mfMinDistance, std::memory_order_relaxed);
     mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*mfMaxDistance, std::memory_order_relaxed);
 
@@ -95,7 +96,7 @@ MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF
     mnId=nNextId++;
 }
 
-MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap):
+MapPoint::MapPoint(const mcv::Mat &Pos, Map* pMap):
     mnFirstKFid(-1), mnFirstFrame(-1), nObs(0), mnTrackReferenceForFrame(0), mnLastFrameSeen(0),
     mnBALocalForKF(0), mnFuseCandidateForKF(0),mnLoopPointForKF(0), mnCorrectedByKF(0),
     mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(nullptr), mnVisible(1),
@@ -103,7 +104,7 @@ MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap):
 {
     Pos.copyTo(mWorldPos);
     // 默认法向，供视锥角度检查使用
-    mNormalVector = (cv::Mat_<float>(3,1) << 0,0,1);
+    mNormalVector = (mcv::Mat_<float>(3,1) << 0,0,1);
     // 给予宽松的尺度范围，保证视野检查可通过
     mfMinDistance = MAPPOINT_DEFAULT_MIN_DIST;
     mfMaxDistance = MAPPOINT_DEFAULT_MAX_DIST;
@@ -114,30 +115,30 @@ MapPoint::MapPoint(const cv::Mat &Pos, Map* pMap):
     mnId=nNextId++;
 }
 
-void MapPoint::SetWorldPos(const cv::Mat &Pos)
+void MapPoint::SetWorldPos(const mcv::Mat &Pos)
 {
     std::unique_lock<std::mutex> lock(mMutexPos);
     Pos.copyTo(mWorldPos);
 }
 
-void MapPoint::SetWorldPos(const cv::Point3f &pos)
+void MapPoint::SetWorldPos(const mcv::Point3f &pos)
 {
     std::unique_lock<std::mutex> lock(mMutexPos);
     if (mWorldPos.empty() || mWorldPos.rows != 3 || mWorldPos.cols != 1) {
-        mWorldPos = cv::Mat(3, 1, CV_32F);
+        mWorldPos = mcv::Mat(3, 1, MCV_32F);
     }
     mWorldPos.at<float>(0) = pos.x;
     mWorldPos.at<float>(1) = pos.y;
     mWorldPos.at<float>(2) = pos.z;
 }
 
-cv::Mat MapPoint::GetWorldPos()
+mcv::Mat MapPoint::GetWorldPos()
 {
     std::unique_lock<std::mutex> lock(mMutexPos);
     return mWorldPos.clone();
 }
 
-void MapPoint::GetWorldPos(cv::Point3f& out)
+void MapPoint::GetWorldPos(mcv::Point3f& out)
 {
     std::unique_lock<std::mutex> lock(mMutexPos);
     out.x = mWorldPos.at<float>(0);
@@ -145,13 +146,13 @@ void MapPoint::GetWorldPos(cv::Point3f& out)
     out.z = mWorldPos.at<float>(2);
 }
 
-cv::Mat MapPoint::GetNormal()
+mcv::Mat MapPoint::GetNormal()
 {
     unique_lock<mutex> lock(mMutexPos);
     return mNormalVector.clone();
 }
 
-void MapPoint::GetNormal(cv::Point3f& out)
+void MapPoint::GetNormal(mcv::Point3f& out)
 {
     std::unique_lock<std::mutex> lock(mMutexPos);
     out.x = mNormalVector.at<float>(0);
@@ -372,8 +373,8 @@ void MapPoint::ComputeDistinctiveDescriptors()
     if (N <= 2)
     {
         unique_lock<mutex> lock(mMutexFeatures);
-        std::atomic_store(&mDescriptor, std::make_shared<const cv::Mat>(
-            cv::Mat(1, ORB_DESC_COLS, CV_8U, descBuf[0]).clone()));
+        std::atomic_store(&mDescriptor, std::make_shared<const mcv::Mat>(
+            mcv::Mat(1, ORB_DESC_COLS, MCV_8U, descBuf[0]).clone()));
         return;
     }
 
@@ -409,18 +410,18 @@ void MapPoint::ComputeDistinctiveDescriptors()
 
     {
         unique_lock<mutex> lock(mMutexFeatures);
-        std::atomic_store(&mDescriptor, std::make_shared<const cv::Mat>(
-            cv::Mat(1, ORB_DESC_COLS, CV_8U, descBuf[BestIdx]).clone()));
+        std::atomic_store(&mDescriptor, std::make_shared<const mcv::Mat>(
+            mcv::Mat(1, ORB_DESC_COLS, MCV_8U, descBuf[BestIdx]).clone()));
     }
 }
 
-cv::Mat MapPoint::GetDescriptor()
+mcv::Mat MapPoint::GetDescriptor()
 {
     // 原子读取 shared_ptr 后 clone
-    std::shared_ptr<const cv::Mat> d = std::atomic_load(&mDescriptor);
+    std::shared_ptr<const mcv::Mat> d = std::atomic_load(&mDescriptor);
     if(d)
         return d->clone();
-    return cv::Mat();
+    return mcv::Mat();
 }
 
 int MapPoint::GetIndexInKeyFrame(KeyFrame *pKF)
@@ -443,13 +444,13 @@ void MapPoint::UpdateNormalAndDepth()
     struct ObsItem {
         KeyFrame* pKF;
         size_t idx;
-        cv::Point3f Owi;
+        mcv::Point3f Owi;
     };
     ObsItem obsItems[64];
     size_t nObs = 0;
     KeyFrame* pRefKF = nullptr;
     size_t refIdx = 0;
-    cv::Point3f pos;
+    mcv::Point3f pos;
 
     {
         unique_lock<mutex> lock1(mMutexFeatures);
@@ -457,7 +458,7 @@ void MapPoint::UpdateNormalAndDepth()
         if(mbBad || mObservations.empty())
             return;
         pRefKF = mpRefKF;
-        pos = cv::Point3f(mWorldPos.at<float>(0), mWorldPos.at<float>(1), mWorldPos.at<float>(2));
+        pos = mcv::Point3f(mWorldPos.at<float>(0), mWorldPos.at<float>(1), mWorldPos.at<float>(2));
 
         if(!pRefKF || pRefKF->isBad())
         {
@@ -484,7 +485,7 @@ void MapPoint::UpdateNormalAndDepth()
     if(nObs == 0 || !pRefKF)
         return;
 
-    cv::Mat normal = cv::Mat::zeros(3,1,CV_32F);
+    mcv::Mat normal = mcv::Mat::zeros(3,1,MCV_32F);
     for(size_t i = 0; i < nObs; ++i)
     {
         const float nx = pos.x - obsItems[i].Owi.x;
@@ -499,7 +500,7 @@ void MapPoint::UpdateNormalAndDepth()
         }
     }
 
-    cv::Point3f pRefOwi;
+    mcv::Point3f pRefOwi;
     pRefKF->GetCameraCenter(pRefOwi);
 
     const float pcx = pos.x - pRefOwi.x;
@@ -566,7 +567,7 @@ int MapPoint::PredictScale(const float &currentDist, Frame* pF)
     return PredictScaleFromMaxDist(maxDistance, currentDist, pF->mvScaleFactors, pF->mnScaleLevels);
 }
 
-void MapPoint::GetTrackingSnapshot(cv::Point3f& pos, cv::Point3f& normal, float& maxDistance)
+void MapPoint::GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance)
 {
     // isInFrustum 需要位置、法向和 mfMaxDistance：一次加锁取出
     std::unique_lock<std::mutex> lock(mMutexPos);

@@ -951,10 +951,10 @@ namespace srrg_hbst {
       ++_header.number_of_training_entries;
     }
 
-#ifdef SRRG_HBST_HAS_OPENCV
+#ifdef SRRG_HBST_HAS_MCV
 
-    // ds 從 opencv 描述子創建可匹配對象向量（指針）- 僅在構建系統中存在 OpenCV 時可用
-    static const MatchableVector getMatchables(const cv::Mat& descriptors_cv_,
+    // ds 從 mcv 描述子創建可匹配對象向量（指針）- 僅在定義 SRRG_HBST_HAS_MCV 時可用
+    static const MatchableVector getMatchables(const mcv::Mat& descriptors_cv_,
                                                const std::vector<ObjectType>& objects_,
                                                const uint64_t& identifier_tree_ = 0) {
       MatchableVector matchables(descriptors_cv_.rows);

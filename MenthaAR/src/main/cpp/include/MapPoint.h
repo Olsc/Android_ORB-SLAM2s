@@ -42,7 +42,7 @@
 #include"Map.h"
 #include"Config.h"
 
-#include<opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 #include<mutex>
 #include<unordered_map>
 #include<atomic>
@@ -59,18 +59,18 @@ class Frame;
 class MapPoint
 {
 public:
-    MapPoint(const cv::Mat &Pos, KeyFrame* pRefKF, Map* pMap);
-    MapPoint(const cv::Mat &Pos,  Map* pMap, Frame* pFrame, const int &idxF);
+    MapPoint(const mcv::Mat &Pos, KeyFrame* pRefKF, Map* pMap);
+    MapPoint(const mcv::Mat &Pos,  Map* pMap, Frame* pFrame, const int &idxF);
     // 用于加载地图点的轻量级构造函数，无观测值
-    MapPoint(const cv::Mat &Pos, Map* pMap);
+    MapPoint(const mcv::Mat &Pos, Map* pMap);
 
-    void SetWorldPos(const cv::Mat &Pos);
-    void SetWorldPos(const cv::Point3f &pos);
-    cv::Mat GetWorldPos();
-    void GetWorldPos(cv::Point3f& out);
+    void SetWorldPos(const mcv::Mat &Pos);
+    void SetWorldPos(const mcv::Point3f &pos);
+    mcv::Mat GetWorldPos();
+    void GetWorldPos(mcv::Point3f& out);
 
-    cv::Mat GetNormal();
-    void GetNormal(cv::Point3f& out);
+    mcv::Mat GetNormal();
+    void GetNormal(mcv::Point3f& out);
     KeyFrame* GetReferenceKeyFrame();
 
     KeyFrameMap<size_t> GetObservations();
@@ -108,10 +108,10 @@ public:
 
     void ComputeDistinctiveDescriptors();
 
-    cv::Mat GetDescriptor();
+    mcv::Mat GetDescriptor();
     // 把描述子拷贝到调用方缓冲。返回是否有描述子（无则 out 清零）。依赖 std::atomic_load 的原子引用计数。
     inline bool GetDescriptor(uint8_t out[32]) const {
-        std::shared_ptr<const cv::Mat> d = std::atomic_load(&mDescriptor);
+        std::shared_ptr<const mcv::Mat> d = std::atomic_load(&mDescriptor);
         if(d && !d->empty()) {
             const size_t n = (d->cols < 32) ? static_cast<size_t>(d->cols) : 32u;
             memcpy(out, d->ptr<uint8_t>(0), n);
@@ -123,13 +123,13 @@ public:
     }
     // 只判断是否已有描述子，不拷贝
     inline bool HasDescriptor() const {
-        std::shared_ptr<const cv::Mat> d = std::atomic_load(&mDescriptor);
+        std::shared_ptr<const mcv::Mat> d = std::atomic_load(&mDescriptor);
         return d && !d->empty();
     }
-    inline void SetDescriptor(const cv::Mat &desc){
+    inline void SetDescriptor(const mcv::Mat &desc){
         if(desc.empty()) return;
         std::lock_guard<std::mutex> lock(mMutexFeatures);
-        std::atomic_store(&mDescriptor, std::make_shared<const cv::Mat>(desc.clone()));
+        std::atomic_store(&mDescriptor, std::make_shared<const mcv::Mat>(desc.clone()));
     }
 
     void UpdateNormalAndDepth();
@@ -142,8 +142,8 @@ public:
     static int PredictScaleFromMaxDist(const float maxDistance, const float currentDist,
                                        const std::vector<float>& vScaleFactors, const int nLevels);
     // 一次加锁取出位置、法向与最大距离（isInFrustum 用）
-    void GetTrackingSnapshot(cv::Point3f& pos, cv::Point3f& normal, float& maxDistance);
-    inline void SetNormalAndDepth(const cv::Mat &normal, float minD, float maxD){
+    void GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance);
+    inline void SetNormalAndDepth(const mcv::Mat &normal, float minD, float maxD){
         std::lock_guard<std::mutex> lock(mMutexFeatures);
         mNormalVector = normal.clone();
         mfMinDistance = minD;
@@ -187,22 +187,22 @@ public:
     long unsigned int mnLoopPointForKF;
     long unsigned int mnCorrectedByKF;
     long unsigned int mnCorrectedReference;
-    cv::Mat mPosGBA;
+    mcv::Mat mPosGBA;
     long unsigned int mnBAGlobalForKF;
 
 protected:
 
     // 绝对坐标位置
-    cv::Mat mWorldPos;
+    mcv::Mat mWorldPos;
 
     // 观测该点的关键帧及在关键帧中的索引
     KeyFrameMap<size_t> mObservations;
 
     // 平均观测方向
-    cv::Mat mNormalVector;
+    mcv::Mat mNormalVector;
 
     // 用于快速匹配的最佳描述子
-    std::shared_ptr<const cv::Mat> mDescriptor;
+    std::shared_ptr<const mcv::Mat> mDescriptor;
 
     // 参考关键帧
     KeyFrame* mpRefKF;

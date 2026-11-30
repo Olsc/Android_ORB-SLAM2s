@@ -6,9 +6,8 @@
 #include <vector>
 
 // 如果构建系统上有 OpenCV
-#ifdef SRRG_HBST_HAS_OPENCV
-#include <opencv2/core/version.hpp>
-#include <opencv2/opencv.hpp>
+#ifdef SRRG_HBST_HAS_MCV
+#include "mcv/mat.h"
 #endif
 
 namespace srrg_hbst {
@@ -74,14 +73,14 @@ namespace srrg_hbst {
 
   // 包装构造函数：仅在构建系统有 OpenCV 时可用
   // 此方式较慢，因为需要执行 getDescriptor() 转换
-  #ifdef SRRG_HBST_HAS_OPENCV
+  #ifdef SRRG_HBST_HAS_MCV
 
-    //! @brief 带对象指针的构造函数（使用 OpenCV 描述子）
+    //! @brief 带对象指针的构造函数（使用 mcv 描述子）
     //! @param[in] object_ 关联对象
-    //! @param[in] descriptor_ OpenCV 描述子
+    //! @param[in] descriptor_ mcv 描述子
     //! @param[in] image_identifier_ 图像标识（可选）
     BinaryMatchable(ObjectType object_,
-                    const cv::Mat& descriptor_,
+                    const mcv::Mat& descriptor_,
                     const uint64_t& image_identifier_ = 0) :
       BinaryMatchable(object_, getDescriptor(descriptor_), image_identifier_) {
     }
@@ -136,13 +135,13 @@ namespace srrg_hbst {
       }
     }
 
-  #ifdef SRRG_HBST_HAS_OPENCV
-    //! @brief 描述子转换：将 OpenCV 描述子转为 HBST 格式
-    //! @param[in] descriptor_cv_ 要转换的 OpenCV 描述子
-    static inline Descriptor getDescriptor(const cv::Mat& descriptor_cv_) {
+  #ifdef SRRG_HBST_HAS_MCV
+    //! @brief 描述子转换：将 mcv 描述子转为 HBST 格式
+    //! @param[in] descriptor_cv_ 要转换的 mcv 描述子
+    static inline Descriptor getDescriptor(const mcv::Mat& descriptor_cv_) {
       Descriptor binary_descriptor;
 
-      const uchar* p = descriptor_cv_.ptr<uchar>(0);
+      const unsigned char* p = descriptor_cv_.ptr<unsigned char>(0);
 
       // 按 64 位字构造：位 i 对应第 i/8 个字节的第 i%8 位（低位在前），
       // 正好等于按小端拼接 8 个字节得到的 64 位整数。bitset(uint64) 置低 64 位，再整体左移到位。
@@ -160,7 +159,7 @@ namespace srrg_hbst {
 
       // 处理剩余零散位
       if (descriptor_size_bits_overflow > 0) {
-        const uchar b = p[raw_descriptor_size_bytes];
+        const unsigned char b = p[raw_descriptor_size_bytes];
         for (uint32_t v = 0; v < descriptor_size_bits_overflow; ++v) {
           binary_descriptor[descriptor_size_bits_in_bytes + v] =
             (b >> (8 - descriptor_size_bits_overflow + v)) & 1;

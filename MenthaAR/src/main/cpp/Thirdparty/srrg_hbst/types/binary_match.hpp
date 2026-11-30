@@ -3,8 +3,7 @@
 
 namespace srrg_hbst {
 
-  //! @class 基础匹配对象：参考 opencv cv::DMatch
-  //! (docs.opencv.org/trunk/d4/de0/classcv_1_1DMatch.html)
+  //! @class 基础匹配对象：参考 OpenCV 的 DMatch
   //! @param MatchableType_ 匹配对象类型
   //! @param real_precision_ 匹配距离精度
   template <typename BinaryMatchableType_, typename real_type_ = double>

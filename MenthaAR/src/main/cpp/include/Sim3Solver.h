@@ -35,7 +35,7 @@
 #ifndef SIM3SOLVER_H
 #define SIM3SOLVER_H
 
-#include <opencv2/opencv.hpp>
+#include "mcv/mcv.h"
 #include <vector>
 
 #include "KeyFrame.h"
@@ -53,12 +53,12 @@ public:
 
     void SetRansacParameters(double probability = 0.99, int minInliers = 6 , int maxIterations = 300);
 
-    cv::Mat find(std::vector<bool> &vbInliers12, int &nInliers);
+    mcv::Mat find(std::vector<bool> &vbInliers12, int &nInliers);
 
-    cv::Mat iterate(int nIterations, bool &bNoMore, std::vector<bool> &vbInliers, int &nInliers);
+    mcv::Mat iterate(int nIterations, bool &bNoMore, std::vector<bool> &vbInliers, int &nInliers);
 
-    cv::Mat GetEstimatedRotation();
-    cv::Mat GetEstimatedTranslation();
+    mcv::Mat GetEstimatedRotation();
+    mcv::Mat GetEstimatedTranslation();
     float GetEstimatedScale();
 
 protected:
@@ -69,9 +69,9 @@ protected:
     void CheckInliers();
 
     // Xc' = s*R*Xc + t 后投影，Zc<=0 的点写 NaN，比较恒为假即判为外点
-    static void Project(const std::vector<cv::Point3f> &vP3Dc, std::vector<cv::Point2f> &vP2D,
-                        const double R[3][3], const double s, const double t[3], const cv::Mat &K);
-    static void FromCameraToImage(const std::vector<cv::Point3f> &vP3Dc, std::vector<cv::Point2f> &vP2D, const cv::Mat &K);
+    static void Project(const std::vector<mcv::Point3f> &vP3Dc, std::vector<mcv::Point2f> &vP2D,
+                        const double R[3][3], const double s, const double t[3], const mcv::Mat &K);
+    static void FromCameraToImage(const std::vector<mcv::Point3f> &vP3Dc, std::vector<mcv::Point2f> &vP2D, const mcv::Mat &K);
 
 protected:
 
@@ -79,8 +79,8 @@ protected:
     KeyFrame* mpKF1;
     KeyFrame* mpKF2;
 
-    std::vector<cv::Point3f> mvX3Dc1;
-    std::vector<cv::Point3f> mvX3Dc2;
+    std::vector<mcv::Point3f> mvX3Dc1;
+    std::vector<mcv::Point3f> mvX3Dc2;
     std::vector<MapPoint*> mvpMapPoints1;
     std::vector<MapPoint*> mvpMapPoints2;
     std::vector<MapPoint*> mvpMatches12;
@@ -94,17 +94,17 @@ protected:
     int N;
     int mN1;
 
-    // 当前估计（double 为计算与投影检验用；float cv::Mat 为对外接口）
+    // 当前估计（double 为计算与投影检验用；float mcv::Mat 为对外接口）
     double mR12d[3][3];
     double mt12d[3];
     double ms12d;
     double mR21d[3][3]; // R12^T / s
     double mt21d[3];
-    cv::Mat mR12i;
-    cv::Mat mt12i;
+    mcv::Mat mR12i;
+    mcv::Mat mt12i;
     float ms12i;
-    cv::Mat mT12i;
-    cv::Mat mT21i;
+    mcv::Mat mT12i;
+    mcv::Mat mT21i;
     std::vector<bool> mvbInliersi;
     int mnInliersi;
 
@@ -112,19 +112,19 @@ protected:
     int mnIterations;
     std::vector<bool> mvbBestInliers;
     int mnBestInliers;
-    cv::Mat mBestT12;
-    cv::Mat mBestRotation;
-    cv::Mat mBestTranslation;
+    mcv::Mat mBestT12;
+    mcv::Mat mBestRotation;
+    mcv::Mat mBestTranslation;
     float mBestScale;
 
     // 随机选择的索引
     std::vector<size_t> mvAllIndices;
 
     // 投影（mvP2im1/mvP1im2 为 CheckInliers 复用的缓冲）
-    std::vector<cv::Point2f> mvP1im1;
-    std::vector<cv::Point2f> mvP2im2;
-    std::vector<cv::Point2f> mvP2im1;
-    std::vector<cv::Point2f> mvP1im2;
+    std::vector<mcv::Point2f> mvP1im1;
+    std::vector<mcv::Point2f> mvP2im2;
+    std::vector<mcv::Point2f> mvP2im1;
+    std::vector<mcv::Point2f> mvP1im2;
 
     // RANSAC概率
     double mRansacProb;
@@ -140,8 +140,8 @@ protected:
     float mSigma2;
 
     // 标定参数
-    cv::Mat mK1;
-    cv::Mat mK2;
+    mcv::Mat mK1;
+    mcv::Mat mK2;
 
     // 随机数生成器
     LCG mLcg;

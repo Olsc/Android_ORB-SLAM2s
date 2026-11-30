@@ -37,9 +37,8 @@
 #include <chrono>
 #include <unordered_set>
 
-#include <opencv2/core/core.hpp>
-#include <opencv2/features2d/features2d.hpp>
-#include <opencv2/imgproc.hpp>
+#include "mcv/mcv.h"
+#include "mcv/imgproc.h"
 
 #include "ORBmatcher.h"
 #include "FrameDrawer.h"
@@ -66,7 +65,7 @@
 
 // 轻量级投影工具
 static inline void ProjectPwWithRTK(const float R[9], const float t[3],
-                                    const cv::Point3f &Pw,
+                                    const mcv::Point3f &Pw,
                                     float fx, float fy, float cx, float cy,
                                     float &u, float &v, float &Z)
 {
@@ -88,12 +87,12 @@ static inline void ProjectPwWithRTK(const float R[9], const float t[3],
 }
 
 // 同步过滤：同时过滤索引映射，保持与out3d/out2d一致
-static void FilterPnPInputsSync(const std::vector<cv::Point3f> &in3d,
-                                const std::vector<cv::Point2f> &in2d,
+static void FilterPnPInputsSync(const std::vector<mcv::Point3f> &in3d,
+                                const std::vector<mcv::Point2f> &in2d,
                                 const std::vector<int> &inQIdx,
                                 const std::vector<int> &inRefIdx,
-                                std::vector<cv::Point3f> &out3d,
-                                std::vector<cv::Point2f> &out2d,
+                                std::vector<mcv::Point3f> &out3d,
+                                std::vector<mcv::Point2f> &out2d,
                                 std::vector<int> &outQIdx,
                                 std::vector<int> &outRefIdx)
 {
@@ -102,7 +101,7 @@ static void FilterPnPInputsSync(const std::vector<cv::Point3f> &in3d,
     out3d.reserve(in3d.size()); out2d.reserve(in2d.size()); outQIdx.reserve(inQIdx.size()); outRefIdx.reserve(inRefIdx.size());
     auto finite = [](float v){ return std::isfinite(v); };
     for(size_t i=0;i<in3d.size();++i){
-        const cv::Point3f &P = in3d[i]; const cv::Point2f &q = in2d[i];
+        const mcv::Point3f &P = in3d[i]; const mcv::Point2f &q = in2d[i];
         if(!finite(P.x)||!finite(P.y)||!finite(P.z)||!finite(q.x)||!finite(q.y)) continue;
         if(std::fabs(P.x)>ORB_SLAM2::PNP_LIMIT_3D||std::fabs(P.y)>ORB_SLAM2::PNP_LIMIT_3D||std::fabs(P.z)>ORB_SLAM2::PNP_LIMIT_3D) continue;
         if(std::fabs(q.x)>ORB_SLAM2::PNP_LIMIT_2D||std::fabs(q.y)>ORB_SLAM2::PNP_LIMIT_2D) continue;
@@ -110,34 +109,14 @@ static void FilterPnPInputsSync(const std::vector<cv::Point3f> &in3d,
     }
 }
 
-// OpenCV 错误回调：将断言转为错误返回，阻止进程中止
-static int SeeCvErrorCallback(int status, const char* func_name, const char* err_msg,
-                           const char* file_name, int line, void* userdata)
-{
-    LOGE("OpenCV错误: status=%d func=%s msg=> %s file=%s:%d", status, func_name?func_name:"?", err_msg?err_msg:"?", file_name?file_name:"?", line);
-    return 0; // 不中断
-}
-
-static void EnsureCvErrorRedirect()
-{
-    static std::atomic<bool> inited{false};
-    bool expected=false;
-    if(inited.compare_exchange_strong(expected, true)){
-        cv::redirectError(SeeCvErrorCallback);
-        cv::setBreakOnError(false);
-    }
-}
-
-// 统一的安全PnP：样本<6绝不调用RANSAC；5点降为4点P3P；双精度内参
-static bool SolvePnPSafe(const std::vector<cv::Point3f>& pts3d,
-                         const std::vector<cv::Point2f>& pts2d,
-                         const cv::Mat& K32, const cv::Mat& dist32,
-                         cv::Mat& rvec, cv::Mat& tvec,
+// 统一的安全PnP：样本<6绝不进入RANSAC；EPnP 最小样本为 4，输出世界到相机的旋转（double 3x3）与平移（double 3x1）
+static bool SolvePnPSafe(const std::vector<mcv::Point3f>& pts3d,
+                         const std::vector<mcv::Point2f>& pts2d,
+                         const mcv::Mat& K32,
+                         mcv::Mat& Rcw, mcv::Mat& tcw,
                          std::vector<int>& inliers)
 {
-    EnsureCvErrorRedirect();
-
-    // 点数校验：OpenCV DLT 要求至少 6 点
+    // 点数校验：RANSAC 路径要求至少 6 点
     if (pts3d.size() < ORB_SLAM2::PNP_MIN_SAMPLES_RANSAC || pts2d.size() < ORB_SLAM2::PNP_MIN_SAMPLES_RANSAC || pts3d.size() != pts2d.size())
     {
         LOGE("安全PnP求解: 点数不足或数量不匹配 3D=%d 2D=%d", (int)pts3d.size(), (int)pts2d.size());
@@ -153,28 +132,25 @@ static bool SolvePnPSafe(const std::vector<cv::Point3f>& pts3d,
         }
     }
 
-    cv::Mat Kd; K32.convertTo(Kd, CV_64F);
-    cv::Mat Dd; dist32.convertTo(Dd, CV_64F);
-
     try{
-        // 6 点及以上使用 RANSAC，EPNP 最小样本为 4，可绕开 DLT 断言
-        bool ok = cv::solvePnPRansac(pts3d, pts2d, Kd, Dd, rvec, tvec, false, ORB_SLAM2::PNP_RANSAC_ITERATIONS, ORB_SLAM2::PNP_RANSAC_ERROR, ORB_SLAM2::PNP_RANSAC_CONFIDENCE, inliers, cv::SOLVEPNP_EPNP);
-        if(ok) {
-            // 验证结果的有效性
-            if(!std::isfinite(rvec.at<double>(0)) || !std::isfinite(rvec.at<double>(1)) || !std::isfinite(rvec.at<double>(2)) ||
-               !std::isfinite(tvec.at<double>(0)) || !std::isfinite(tvec.at<double>(1)) || !std::isfinite(tvec.at<double>(2))) {
-                LOGE("安全PnP求解: RANSAC结果包含无效值");
-                inliers.clear();
-                return false;
-            }
+        ORB_SLAM2::PnPsolver solver(K32.at<float>(0,0), K32.at<float>(1,1), K32.at<float>(0,2), K32.at<float>(1,2));
+        double R[3][3], t[3];
+        const bool ok = solver.SolveEpnpRansac(pts3d, pts2d, ORB_SLAM2::PNP_RANSAC_ERROR, ORB_SLAM2::PNP_RANSAC_ITERATIONS,
+                                               ORB_SLAM2::PNP_RANSAC_CONFIDENCE, R, t, inliers);
+        if(!ok) {
+            inliers.clear();
+            return false;
         }
-        return ok;
-    } catch(const cv::Exception& e){
-        LOGE("安全PnP求解: OpenCV异常: %s", e.what());
-        inliers.clear();
-        return false;
+        Rcw = mcv::Mat(3,3,MCV_64F);
+        tcw = mcv::Mat(3,1,MCV_64F);
+        for(int i=0; i<3; ++i) {
+            tcw.at<double>(i) = t[i];
+            for(int j=0; j<3; ++j)
+                Rcw.at<double>(i,j) = R[i][j];
+        }
+        return true;
     } catch(const std::exception& e){
-        LOGE("安全PnP求解: 标准异常: %s", e.what());
+        LOGE("安全PnP求解: 异常: %s", e.what());
         inliers.clear();
         return false;
     } catch(...){
@@ -189,9 +165,9 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
 {
     std::shared_ptr<const std::vector<RefMPSnapshot>> refSnaps;
     std::shared_ptr<const std::vector<MapPoint*>> refMPs;
-    cv::Mat refDesc;
+    mcv::Mat refDesc;
     bool haveAlign = false;
-    cv::Mat T_map_slam;
+    mcv::Mat T_map_slam;
     std::vector<int> gridCandidates;
     bool useGrid = false;
     {
@@ -209,10 +185,10 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
 
         // 在锁内一并完成网格候选点提取
         if(mRefGrid.nCols > 0 && !mCurrentFrame.mTcw.empty()) {
-            cv::Mat TcwEffective = (!T_map_slam.empty()) ? (T_map_slam * mCurrentFrame.mTcw) : mCurrentFrame.mTcw;
-            cv::Mat RwcM = TcwEffective.rowRange(0,3).colRange(0,3).t();
-            cv::Mat twcM = -RwcM * TcwEffective.rowRange(0,3).col(3);
-            cv::Point3f Ow(twcM.at<float>(0), twcM.at<float>(1), twcM.at<float>(2));
+            mcv::Mat TcwEffective = (!T_map_slam.empty()) ? (T_map_slam * mCurrentFrame.mTcw) : mCurrentFrame.mTcw;
+            mcv::Mat RwcM = TcwEffective.rowRange(0,3).colRange(0,3).t();
+            mcv::Mat twcM = -RwcM * TcwEffective.rowRange(0,3).col(3);
+            mcv::Point3f Ow(twcM.at<float>(0), twcM.at<float>(1), twcM.at<float>(2));
             mRefGrid.GetCandidatesInBBox(Ow, TRACKING_GRID_SEARCH_RADIUS, gridCandidates);
             useGrid = true;
         }
@@ -237,9 +213,9 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     const float &cy = mCurrentFrame.cy;
 
     // 计算地图坐标系下的有效相机位姿与旋转平移标量
-    cv::Mat TcwEffective = (!T_map_slam.empty()) ? (T_map_slam * mCurrentFrame.mTcw) : mCurrentFrame.mTcw;
-    cv::Mat RcwM = TcwEffective.rowRange(0,3).colRange(0,3);
-    cv::Mat tcwM = TcwEffective.rowRange(0,3).col(3);
+    mcv::Mat TcwEffective = (!T_map_slam.empty()) ? (T_map_slam * mCurrentFrame.mTcw) : mCurrentFrame.mTcw;
+    mcv::Mat RcwM = TcwEffective.rowRange(0,3).colRange(0,3);
+    mcv::Mat tcwM = TcwEffective.rowRange(0,3).col(3);
     float Rcw[9] = {
         RcwM.at<float>(0,0), RcwM.at<float>(0,1), RcwM.at<float>(0,2),
         RcwM.at<float>(1,0), RcwM.at<float>(1,1), RcwM.at<float>(1,2),
@@ -292,7 +268,7 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
         {
             if (mCurrentFrame.mvpMapPoints[j])
                 continue; // 已经有绑定
-            const cv::Point2f &pt = mCurrentFrame.mvKeysUn[j].pt;
+            const mcv::Point2f &pt = mCurrentFrame.mvKeysUn[j].pt;
             float du = pt.x - u;
             float dv = pt.y - v;
             float r2 = du * du + dv * dv;
@@ -414,7 +390,7 @@ void ORB_SLAM2::Tracking::BuildLoadedRefCache()
         // 复制必要的几何信息到快照
         RefMPSnapshot snap;
         {
-            cv::Point3f Pw;
+            mcv::Point3f Pw;
             p->GetWorldPos(Pw);
             snap.Pw = Pw;
         }
@@ -429,9 +405,9 @@ void ORB_SLAM2::Tracking::BuildLoadedRefCache()
     }
 
     // 由缓冲一次性构造描述子矩阵（行数已知，整体 memcpy 一次）
-    cv::Mat newRefDesc;
+    mcv::Mat newRefDesc;
     if(rowIdx > 0) {
-        newRefDesc = cv::Mat(rowIdx, ORB_DESC_COLS, CV_8U);
+        newRefDesc = mcv::Mat(rowIdx, ORB_DESC_COLS, MCV_8U);
         memcpy(newRefDesc.data, descBuf.data(), (size_t)rowIdx * ORB_DESC_COLS);
     }
 
@@ -477,7 +453,7 @@ void ORB_SLAM2::Tracking::InvalidateRefCache()
     mCvReloc.notify_all();
 }
 
-void ORB_SLAM2::Tracking::PublishRelocAlignment(const cv::Mat &TmapFromSlam, int inliers, float conf, double ts, int mapId)
+void ORB_SLAM2::Tracking::PublishRelocAlignment(const mcv::Mat &TmapFromSlam, int inliers, float conf, double ts, int mapId)
 {
     std::unique_lock<std::mutex> lk(mMutexRelocBuf);
     mRelocSeqProduced++;
@@ -499,7 +475,7 @@ bool ORB_SLAM2::Tracking::TryConsumeRelocAlignment(RelocAlignResult &out)
 }
 
 // 平滑对齐更新：使用EMA（指数移动平均）减少单帧抖动
-void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const cv::Mat &T_new, int inliers, float confidence, double ts)
+void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, int inliers, float confidence, double ts)
 {
     // 质量检查：只接受高质量的对齐结果
     const int minInliersForUpdate = TRACKING_ALIGN_MIN_INLIERS_UPDATE;
@@ -531,7 +507,7 @@ void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const cv::Mat &T_new, int inlier
     alpha = std::max(ALIGN_EMA_MIN_ALPHA, alpha);
 
     // 直接在原矩阵上更新
-    cv::Mat& smoothed = mSmoothedT_map_from_slam;
+    mcv::Mat& smoothed = mSmoothedT_map_from_slam;
 
     // smoothed = (1-alpha)*smoothed + alpha*T_new
     // 仅更新旋转与平移部分（前 3 行 4 列）
@@ -606,23 +582,20 @@ Tracking::Tracking(System *pSys, FrameDrawer *pFrameDrawer,  Map *pMap, KeyFrame
     mCfgTopKWords(SYSTEM_RELOC_CONFIG_TOP_K), mCfgMaxCandidates(SYSTEM_RELOC_CONFIG_MAX_CANDIDATES), mCfgMatchChunk(SYSTEM_RELOC_CONFIG_MATCH_CHUNK),
     mCfgMaxBindInliers(SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS), mCfgMaxProjBinds(SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS), mConsecutiveLostFrames(0)
 {
-    // 设置OpenCV的错误处理为非致命
-    cv::redirectError(SeeCvErrorCallback);
-
     // 相机参数
     float fx = CAMERA_FX;
     float fy = CAMERA_FY;
     float cx = CAMERA_CX;
     float cy = CAMERA_CY;
 
-    cv::Mat K = cv::Mat::eye(3,3,CV_32F);
+    mcv::Mat K = mcv::Mat::eye(3,3,MCV_32F);
     K.at<float>(0,0) = fx;
     K.at<float>(1,1) = fy;
     K.at<float>(0,2) = cx;
     K.at<float>(1,2) = cy;
     K.copyTo(mK);
 
-    cv::Mat DistCoef(4,1,CV_32F);
+    mcv::Mat DistCoef(4,1,MCV_32F);
     DistCoef.at<float>(0) = CAMERA_K1;
     DistCoef.at<float>(1) = CAMERA_K2;
     DistCoef.at<float>(2) = CAMERA_P1;
@@ -673,13 +646,13 @@ void Tracking::GlobalRelocLoop(int sessionId)
     mLastBgRunTime = std::chrono::steady_clock::now();
 
     while(true){
-        cv::Mat desc;
-        std::vector<cv::KeyPoint> keys;
+        mcv::Mat desc;
+        std::vector<mcv::KeyPoint> keys;
         int N = 0;
         double ts = 0.0;
-        cv::Mat TcwSlam;
+        mcv::Mat TcwSlam;
 
-        cv::Mat refDesc;
+        mcv::Mat refDesc;
         std::shared_ptr<const std::vector<RefMPSnapshot>> refSnaps;
         std::shared_ptr<HBSTTree> pTree;
 
@@ -745,8 +718,8 @@ void Tracking::GlobalRelocLoop(int sessionId)
             continue;
         }
 
-        std::vector<cv::Point2f> pts2d;
-        std::vector<cv::Point3f> pts3d;
+        std::vector<mcv::Point2f> pts2d;
+        std::vector<mcv::Point3f> pts3d;
         std::vector<int> qIdx;
         std::vector<int> refIdx;
         std::vector<int> descDist;
@@ -813,8 +786,8 @@ void Tracking::GlobalRelocLoop(int sessionId)
                              [&](size_t a, size_t b){ return descDist[a] < descDist[b]; });
             if(keep.size() > MAX_PNP_SAMPLES) keep.resize(MAX_PNP_SAMPLES);
             // 重排到新的容器
-            std::vector<cv::Point2f> n2d; n2d.reserve(keep.size());
-            std::vector<cv::Point3f> n3d; n3d.reserve(keep.size());
+            std::vector<mcv::Point2f> n2d; n2d.reserve(keep.size());
+            std::vector<mcv::Point3f> n3d; n3d.reserve(keep.size());
             std::vector<int> nq; nq.reserve(keep.size());
             std::vector<int> nr; nr.reserve(keep.size());
             std::sort(keep.begin(), keep.end(), [&](size_t a, size_t b){ return descDist[a] < descDist[b]; });
@@ -827,32 +800,33 @@ void Tracking::GlobalRelocLoop(int sessionId)
 
         // PnP求解策略：6+ 使用RANSAC；4-5 使用P3P/EPNP并做重投影验证，严禁在<6时进入RANSAC路径
         if(pts3d.size()>=PNP_MIN_SAMPLES_P3P){
-            std::vector<cv::Point3f> f3d; std::vector<cv::Point2f> f2d; std::vector<int> fq, fr;
+            std::vector<mcv::Point3f> f3d; std::vector<mcv::Point2f> f2d; std::vector<int> fq, fr;
             FilterPnPInputsSync(pts3d, pts2d, qIdx, refIdx, f3d, f2d, fq, fr);
             if(f3d.size()<PNP_MIN_SAMPLES_P3P){
                 continue;
             }
-            cv::Mat K = mK; cv::Mat distCoeffs = cv::Mat::zeros(4,1,CV_32F);
-            cv::Mat rvec, tvec; std::vector<int> inliers; bool ok=false;
+            mcv::Mat K = mK;
+            mcv::Mat R, tvec; std::vector<int> inliers; bool ok=false;
             if(f3d.size()>=PNP_MIN_SAMPLES_RANSAC){
-                ok = SolvePnPSafe(f3d, f2d, K, distCoeffs, rvec, tvec, inliers);
+                ok = SolvePnPSafe(f3d, f2d, K, R, tvec, inliers);
                 inliersCnt = (int)inliers.size();
             } else {
-                // 4-5 点使用 P3P/EPNP 直接求解，随后校验重投影误差
+                // 4-5 点使用 EPnP 直接求解，随后校验重投影误差
                 try{
-                    cv::Mat Kd; K.convertTo(Kd, CV_64F);
-                    cv::Mat Dd; distCoeffs.convertTo(Dd, CV_64F);
-                    int method = (f3d.size()==PNP_MIN_SAMPLES_P3P? cv::SOLVEPNP_P3P : cv::SOLVEPNP_EPNP);
-                    ok = cv::solvePnP(f3d, f2d, Kd, Dd, rvec, tvec, false, method);
+                    PnPsolver solver(K.at<float>(0,0), K.at<float>(1,1), K.at<float>(0,2), K.at<float>(1,2));
+                    double Rm[3][3], tm[3];
+                    ok = solver.SolveEpnp(f3d, f2d, Rm, tm);
                     if(ok){
+                        R = mcv::Mat(3,3,MCV_64F);
+                        tvec = mcv::Mat(3,1,MCV_64F);
+                        for(int i=0;i<3;++i){ tvec.at<double>(i) = tm[i]; for(int j=0;j<3;++j) R.at<double>(i,j) = Rm[i][j]; }
                         // 计算重投影误差
-                        cv::Mat R; cv::Rodrigues(rvec, R);
                         const double r00 = R.at<double>(0,0), r01 = R.at<double>(0,1), r02 = R.at<double>(0,2);
                         const double r10 = R.at<double>(1,0), r11 = R.at<double>(1,1), r12 = R.at<double>(1,2);
                         const double r20 = R.at<double>(2,0), r21 = R.at<double>(2,1), r22 = R.at<double>(2,2);
                         const double tx = tvec.at<double>(0), ty = tvec.at<double>(1), tz = tvec.at<double>(2);
-                        const double fx_k = Kd.at<double>(0,0), fy_k = Kd.at<double>(1,1);
-                        const double cx_k = Kd.at<double>(0,2), cy_k = Kd.at<double>(1,2);
+                        const double fx_k = K.at<float>(0,0), fy_k = K.at<float>(1,1);
+                        const double cx_k = K.at<float>(0,2), cy_k = K.at<float>(1,2);
 
                         double sumErr=0.0; int cnt=(int)f3d.size();
                         for(size_t i=0;i<f3d.size();++i){
@@ -871,20 +845,18 @@ void Tracking::GlobalRelocLoop(int sessionId)
                         if(meanErr>PNP_REPROJ_ERROR_TH){ ok=false; }
                         inliers.clear(); inliersCnt = ok? cnt : 0;
                     }
-                }catch(const cv::Exception& e){ LOGE("RelocBG: PnP异常: %s", e.what()); ok=false; inliers.clear(); }
+                }catch(const std::exception& e){ LOGE("RelocBG: PnP异常: %s", e.what()); ok=false; inliers.clear(); }
             }
             // 对齐需至少 30 个内点且置信度不低于 0.5
             // Reset 后出现的少量匹配视为误匹配
             if(ok && inliersCnt>=TRACKING_RELOC_PNP_MIN_INLIERS){
-                cv::Mat R;
-                try { cv::Rodrigues(rvec, R); } catch(const cv::Exception& e){ LOGE("RelocBG: Rodrigues异常: %s", e.what()); mRelocCooldownFrames=TRACKING_RELOC_COOLDOWN_FRAMES; continue; }
-                cv::Mat Tcw_map = cv::Mat::eye(4,4,CV_32F);
+                mcv::Mat Tcw_map = mcv::Mat::eye(4,4,MCV_32F);
                 R.copyTo(Tcw_map.rowRange(0,3).colRange(0,3));
                 tvec.copyTo(Tcw_map.rowRange(0,3).col(3));
 
                 if(!TcwSlam.empty()){
-                    cv::Mat Twc_slam = TcwSlam.inv();
-                    cv::Mat T_map_from_slam = Tcw_map * Twc_slam;
+                    mcv::Mat Twc_slam = TcwSlam.inv();
+                    mcv::Mat T_map_from_slam = Tcw_map * Twc_slam;
                     float conf = std::min(1.0f, inliersCnt/RELOC_CONF_NORM_INLIERS);
 
                     // 根据内点确定地图ID
@@ -989,7 +961,7 @@ void Tracking::ClearMapAlignment()
     mLastAcceptedAlignInliers = 0;
 }
 
-cv::Mat Tracking::GetMapAlignedPose(const cv::Mat &TcwSlam)
+mcv::Mat Tracking::GetMapAlignedPose(const mcv::Mat &TcwSlam)
 {
     std::unique_lock<std::mutex> lk(mMutexReloc);
     if(!mbHaveMapAlign || mT_map_from_slam.empty()) return TcwSlam.clone();
@@ -1025,23 +997,14 @@ void Tracking::SetMap(Map *pMap)
     mpMap = pMap;
 }
 
-cv::Mat Tracking::GrabImageMonocular(const cv::Mat &im, const double &timestamp)
+mcv::Mat Tracking::GrabImageMonocular(const mcv::Mat &im, const double &timestamp)
 {
     VT_PROFILE_FUNCTION();
 
-    if(im.channels()==3)
+    if(im.channels()==3 || im.channels()==4)
     {
-        if(mbRGB)
-            cvtColor(im, mImGray, cv::COLOR_RGB2GRAY);
-        else
-            cvtColor(im, mImGray, cv::COLOR_BGR2GRAY);
-    }
-    else if(im.channels()==4)
-    {
-        if(mbRGB)
-            cvtColor(im, mImGray, cv::COLOR_RGBA2GRAY);
-        else
-            cvtColor(im, mImGray, cv::COLOR_BGRA2GRAY);
+        mImGray.create(im.rows, im.cols, MCV_8UC1);
+        mcv::ToGray8u(im.data, im.step, im.cols, im.rows, im.channels(), !mbRGB, mImGray.data, mImGray.step);
     }
     else
     {
@@ -1135,7 +1098,7 @@ void Tracking::Track()
                     bool bOKReloc = false;
                     vector<MapPoint*> vpMPsMM;
                     vector<bool> vbOutMM;
-                    cv::Mat TcwMM;
+                    mcv::Mat TcwMM;
                     bOKMM = TrackWithMotionModel();
                     if(bOKMM)
                     {
@@ -1218,10 +1181,10 @@ void Tracking::Track()
             // 更新运动模型（重定位帧刚找回位姿，不存在连续帧间相对速度，清空以防下一帧跳变）
             if(!mLastFrame.mTcw.empty() && mCurrentFrame.mnId != mnLastRelocFrameId)
             {
-                cv::Mat LastTwc = cv::Mat::eye(4,4,CV_32F);
+                mcv::Mat LastTwc = mcv::Mat::eye(4,4,MCV_32F);
                 float Rwc[9];
                 mLastFrame.GetRotationInverse(Rwc);
-                cv::Point3f Ow;
+                mcv::Point3f Ow;
                 mLastFrame.GetCameraCenter(Ow);
                 LastTwc.at<float>(0,0)=Rwc[0]; LastTwc.at<float>(0,1)=Rwc[1]; LastTwc.at<float>(0,2)=Rwc[2];
                 LastTwc.at<float>(1,0)=Rwc[3]; LastTwc.at<float>(1,1)=Rwc[4]; LastTwc.at<float>(1,2)=Rwc[5];
@@ -1231,7 +1194,7 @@ void Tracking::Track()
             }
             else
             {
-                mVelocity = cv::Mat();
+                mVelocity = mcv::Mat();
             }
 
             //mpMapDrawer->SetCurrentCameraPose(mCurrentFrame.mTcw);
@@ -1317,15 +1280,15 @@ void Tracking::Track()
         // 更新内点数供后台线程智能调度使用（TrackLocalMap 已统计 mnMatchesInliers）
         mLastTrackingInliers.store(mnMatchesInliers);
 
-        cv::Mat tempTcw = mCurrentFrame.mTcw.clone();
+        mcv::Mat tempTcw = mCurrentFrame.mTcw.clone();
         // 描述子缓冲只读，换帧时整体替换
-        cv::Mat tempDesc = mCurrentFrame.mDescriptors;
-        std::vector<cv::KeyPoint> tempKeysUn = mCurrentFrame.mvKeysUn;
+        mcv::Mat tempDesc = mCurrentFrame.mDescriptors;
+        std::vector<mcv::KeyPoint> tempKeysUn = mCurrentFrame.mvKeysUn;
 
         {
             std::unique_lock<std::mutex> lk(mMutexReloc);
-            cv::swap(mLastTcwSlam, tempTcw);
-            cv::swap(mLastDesc, tempDesc);
+            mcv::swap(mLastTcwSlam, tempTcw);
+            mcv::swap(mLastDesc, tempDesc);
             mLastKeysUn.swap(tempKeysUn);
             mLastN = mCurrentFrame.N;
             mLastTimestamp = mCurrentFrame.mTimeStamp;
@@ -1353,7 +1316,7 @@ void Tracking::Track()
             if(!pRefKF || pRefKF->isBad())
             {
                 // 如果参考关键帧无效，使用单位矩阵作为默认值
-                mlRelativeFramePoses.push_back(cv::Mat::eye(4,4,CV_32F));
+                mlRelativeFramePoses.push_back(mcv::Mat::eye(4,4,MCV_32F));
                 mlpReferences.push_back(nullptr);
             }
             else
@@ -1362,19 +1325,19 @@ void Tracking::Track()
                     // 读取逆位姿
                     float pw[16];
                     pRefKF->GetPoseInverse(pw);
-                    cv::Mat Pw(4,4,CV_32F);
+                    mcv::Mat Pw(4,4,MCV_32F);
                     memcpy(Pw.data, pw, 16*sizeof(float));
-                    cv::Mat Tcr = mCurrentFrame.mTcw*Pw;
+                    mcv::Mat Tcr = mCurrentFrame.mTcw*Pw;
                     mlRelativeFramePoses.push_back(Tcr);
                     mlpReferences.push_back(mpReferenceKF);
                 } catch (...) {
                     // 如果访问失败（例如 KeyFrame 已被销毁），使用默认值
-                    mlRelativeFramePoses.push_back(cv::Mat::eye(4,4,CV_32F));
+                    mlRelativeFramePoses.push_back(mcv::Mat::eye(4,4,MCV_32F));
                     mlpReferences.push_back(nullptr);
                 }
             }
         } else {
-            mlRelativeFramePoses.push_back(mlRelativeFramePoses.empty()?cv::Mat::eye(4,4,CV_32F):mlRelativeFramePoses.back());
+            mlRelativeFramePoses.push_back(mlRelativeFramePoses.empty()?mcv::Mat::eye(4,4,MCV_32F):mlRelativeFramePoses.back());
             mlpReferences.push_back(nullptr);
         }
         mlFrameTimes.push_back(mCurrentFrame.mTimeStamp);
@@ -1387,7 +1350,7 @@ void Tracking::Track()
         if(!mlRelativeFramePoses.empty()) {
             mlRelativeFramePoses.push_back(mlRelativeFramePoses.back());
         } else {
-            mlRelativeFramePoses.push_back(cv::Mat::eye(4,4,CV_32F));
+            mlRelativeFramePoses.push_back(mcv::Mat::eye(4,4,MCV_32F));
         }
         if(!mlpReferences.empty()) {
             mlpReferences.push_back(mlpReferences.back());
@@ -1456,8 +1419,8 @@ void Tracking::MonocularInitialization()
             int validCount = 0;
             for(size_t i=0, iend=mvIniMatches.size(); i<iend; i++) {
                 if(mvIniMatches[i]>=0) {
-                    const cv::KeyPoint &kp1 = mInitialFrame.mvKeysUn[i];
-                    const cv::KeyPoint &kp2 = mCurrentFrame.mvKeysUn[mvIniMatches[i]];
+                    const mcv::KeyPoint &kp1 = mInitialFrame.mvKeysUn[i];
+                    const mcv::KeyPoint &kp2 = mCurrentFrame.mvKeysUn[mvIniMatches[i]];
                     distSum += std::abs(kp1.pt.x - kp2.pt.x) + std::abs(kp1.pt.y - kp2.pt.y);
                     validCount++;
                 }
@@ -1480,8 +1443,8 @@ void Tracking::MonocularInitialization()
 
         mLastInitAttemptTime = mCurrentFrame.mTimeStamp;
 
-        cv::Mat Rcw; // 当前相机旋转
-        cv::Mat tcw; // 当前相机平移
+        mcv::Mat Rcw; // 当前相机旋转
+        mcv::Mat tcw; // 当前相机平移
         vector<bool> vbTriangulated; // 三角化的对应点 (mvIniMatches)
 
         if(mpInitializer->Initialize(mCurrentFrame, mvIniMatches, Rcw, tcw, mvIniP3D, vbTriangulated))
@@ -1496,8 +1459,8 @@ void Tracking::MonocularInitialization()
             }
 
             // 设置帧位姿
-            mInitialFrame.SetPose(cv::Mat::eye(4,4,CV_32F));
-            cv::Mat Tcw = cv::Mat::eye(4,4,CV_32F);
+            mInitialFrame.SetPose(mcv::Mat::eye(4,4,MCV_32F));
+            mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
             Rcw.copyTo(Tcw.rowRange(0,3).colRange(0,3));
             tcw.copyTo(Tcw.rowRange(0,3).col(3));
             mCurrentFrame.SetPose(Tcw);
@@ -1538,7 +1501,7 @@ void Tracking::CreateInitialMapMonocular()
                 continue;
 
             // 创建地图点
-            cv::Mat worldPos(mvIniP3D[i]);
+            mcv::Mat worldPos(mvIniP3D[i]);
 
             MapPoint* pMP = new MapPoint(worldPos,pKFcur,mpMap);
 
@@ -1578,7 +1541,7 @@ void Tracking::CreateInitialMapMonocular()
     }
 
     // 缩放初始基线
-    cv::Mat Tc2w = pKFcur->GetPose();
+    mcv::Mat Tc2w = pKFcur->GetPose();
     Tc2w.col(3).rowRange(0,3) = Tc2w.col(3).rowRange(0,3)*invMedianDepth;
     pKFcur->SetPose(Tc2w);
 
@@ -1590,9 +1553,9 @@ void Tracking::CreateInitialMapMonocular()
         {
             MapPoint* pMP = vpAllMapPoints[iMP];
             // 读取并就地覆写
-            cv::Point3f p3w;
+            mcv::Point3f p3w;
             pMP->GetWorldPos(p3w);
-            pMP->SetWorldPos(cv::Point3f(p3w.x*invMedianDepth,
+            pMP->SetWorldPos(mcv::Point3f(p3w.x*invMedianDepth,
                                          p3w.y*invMedianDepth,
                                          p3w.z*invMedianDepth));
             pMP->UpdateNormalAndDepth();
@@ -1695,11 +1658,11 @@ void Tracking::UpdateLastFrame()
     KeyFrame* pRef = mLastFrame.mpReferenceKF;
 
     // 确保列表非空再访问 back()
-    cv::Mat Tlr;
+    mcv::Mat Tlr;
     if(!mlRelativeFramePoses.empty()) {
         Tlr = mlRelativeFramePoses.back();
     } else {
-        Tlr = cv::Mat::eye(4,4,CV_32F);
+        Tlr = mcv::Mat::eye(4,4,MCV_32F);
     }
 
     // 确保参考关键帧有效
@@ -1713,7 +1676,7 @@ void Tracking::UpdateLastFrame()
         return;
     }
     pRef->GetPose(poseF);
-    cv::Mat T_ref_pose(4,4,CV_32F);
+    mcv::Mat T_ref_pose(4,4,MCV_32F);
     memcpy(T_ref_pose.data, poseF, 16*sizeof(float));
 
     mLastFrame.SetPose(Tlr * T_ref_pose);
@@ -1900,7 +1863,7 @@ bool Tracking::TrackLocalMap()
 
                     if(mAlignConfidence >= RELOC_STRONG_BIND_CONFIDENCE && !mCurrentFrame.mTcw.empty()){
                         // 与 BindLoadedMapPointsUsingSnapshots 统一为标量投影路径。
-                        cv::Mat Tcw_map = mT_map_from_slam * mCurrentFrame.mTcw;
+                        mcv::Mat Tcw_map = mT_map_from_slam * mCurrentFrame.mTcw;
                         float Rm[9], tm[3];
                         for(int r=0;r<3;++r){
                             Rm[r*3+0]=Tcw_map.at<float>(r,0);
@@ -1917,9 +1880,9 @@ bool Tracking::TrackLocalMap()
                         std::vector<int> alignGridCandidates;
                         bool useAlignGrid = false;
                         if(mRefGrid.nCols > 0) {
-                            cv::Mat RwcM = Tcw_map.rowRange(0,3).colRange(0,3).t();
-                            cv::Mat twcM = -RwcM * Tcw_map.rowRange(0,3).col(3);
-                            cv::Point3f Ow_map(twcM.at<float>(0), twcM.at<float>(1), twcM.at<float>(2));
+                            mcv::Mat RwcM = Tcw_map.rowRange(0,3).colRange(0,3).t();
+                            mcv::Mat twcM = -RwcM * Tcw_map.rowRange(0,3).col(3);
+                            mcv::Point3f Ow_map(twcM.at<float>(0), twcM.at<float>(1), twcM.at<float>(2));
                             mRefGrid.GetCandidatesInBBox(Ow_map, TRACKING_GRID_SEARCH_RADIUS, alignGridCandidates);
                             useAlignGrid = true;
                         }
@@ -1953,7 +1916,7 @@ bool Tracking::TrackLocalMap()
 
                             for(size_t j : vIndices){
                                 if(mCurrentFrame.mvpMapPoints[j]) continue;
-                                const cv::KeyPoint &kp = mCurrentFrame.mvKeysUn[j];
+                                const mcv::KeyPoint &kp = mCurrentFrame.mvKeysUn[j];
                                 float du = kp.pt.x - u, dv = kp.pt.y - v;
                                 float d2 = du*du+dv*dv;
                                 if(d2 < bestDist2){ bestDist2=d2; bestIdx=(int)j; }
@@ -2125,9 +2088,9 @@ bool Tracking::NeedNewKeyFrame()
     bool bEnoughMotion = true;
     if(mSensor == System::MONOCULAR && nKFs > NEW_MAP_KF_COUNT && !mCurrentFrame.mTcw.empty() && mpReferenceKF)
     {
-        cv::Point3f OwCurr;
+        mcv::Point3f OwCurr;
         mCurrentFrame.GetCameraCenter(OwCurr);
-        cv::Point3f OwRef;
+        mcv::Point3f OwRef;
         mpReferenceKF->GetCameraCenter(OwRef);
         float dx = OwCurr.x - OwRef.x;
         float dy = OwCurr.y - OwRef.y;
@@ -2141,7 +2104,7 @@ bool Tracking::NeedNewKeyFrame()
         float rotRad = 0.0f;
         if(mCurrentFrame.mTcw.rows >= 3 && mCurrentFrame.mTcw.cols >= 3)
         {
-            cv::Mat Rcw = mCurrentFrame.mTcw.rowRange(0,3).colRange(0,3);
+            mcv::Mat Rcw = mCurrentFrame.mTcw.rowRange(0,3).colRange(0,3);
             float RcwRef[9];
             mpReferenceKF->GetRotation(RcwRef);
             float r00 = Rcw.at<float>(0,0)*RcwRef[0] + Rcw.at<float>(0,1)*RcwRef[1] + Rcw.at<float>(0,2)*RcwRef[2];
@@ -2338,7 +2301,7 @@ void Tracking::SearchLocalPoints()
             for(size_t i : vIndices)
             {
                 if(mCurrentFrame.mvpMapPoints[i]) continue; // 已匹配
-                const cv::KeyPoint &kp = mCurrentFrame.mvKeysUn[i];
+                const mcv::KeyPoint &kp = mCurrentFrame.mvKeysUn[i];
 
                 const float du = kp.pt.x - u;
                 const float dv = kp.pt.y - v;
@@ -2652,7 +2615,7 @@ bool Tracking::Relocalization()
                 continue;
             }
 
-            cv::Mat Tcw = pSolver->iterate(RELOC_RANSAC_ROUND_ITERS,bNoMore,vbInliers,nInliers);
+            mcv::Mat Tcw = pSolver->iterate(RELOC_RANSAC_ROUND_ITERS,bNoMore,vbInliers,nInliers);
 
             // 如果Ransac达到最大迭代次数，则丢弃关键帧
             if(bNoMore)
@@ -2749,7 +2712,7 @@ bool Tracking::Relocalization()
         // 尝试使用已加载/扫描的参考缓存进行降级重定位
         // 检查缓存树是否可用
         std::shared_ptr<HBSTTree> pTree;
-        cv::Mat refDesc;
+        mcv::Mat refDesc;
         std::shared_ptr<const std::vector<MapPoint*>> refMPs;
         std::shared_ptr<const std::vector<RefMPSnapshot>> refSnaps;
 
@@ -2776,8 +2739,8 @@ bool Tracking::Relocalization()
 
             if(treeMatches.size() >= HBST_RELOC_MIN_MATCHES) {
                 // 收集2D-3D点对应关系
-                std::vector<cv::Point2f> pts2d; pts2d.reserve(treeMatches.size());
-                std::vector<cv::Point3f> pts3d; pts3d.reserve(treeMatches.size());
+                std::vector<mcv::Point2f> pts2d; pts2d.reserve(treeMatches.size());
+                std::vector<mcv::Point3f> pts3d; pts3d.reserve(treeMatches.size());
                 std::vector<int> qIdx; qIdx.reserve(treeMatches.size());
                 std::vector<int> refIdx; refIdx.reserve(treeMatches.size());
                 std::vector<int> descDist; descDist.reserve(treeMatches.size());
@@ -2797,21 +2760,18 @@ bool Tracking::Relocalization()
 
                 // 过滤输入并求解PnP
                 if(pts3d.size() >= PNP_MIN_SAMPLES_RANSAC) {
-                    std::vector<cv::Point3f> f3d; std::vector<cv::Point2f> f2d;
+                    std::vector<mcv::Point3f> f3d; std::vector<mcv::Point2f> f2d;
                     std::vector<int> fq, fr;
                     FilterPnPInputsSync(pts3d, pts2d, qIdx, refIdx, f3d, f2d, fq, fr);
 
                     if(f3d.size() >= PNP_MIN_SAMPLES_RANSAC) {
-                        cv::Mat K = mK;
-                        cv::Mat distCoeffs = cv::Mat::zeros(4,1,CV_32F);
-                        cv::Mat rvec, tvec;
+                        mcv::Mat K = mK;
+                        mcv::Mat R, tvec;
                         std::vector<int> inliers;
-                        bool ok = SolvePnPSafe(f3d, f2d, K, distCoeffs, rvec, tvec, inliers);
+                        bool ok = SolvePnPSafe(f3d, f2d, K, R, tvec, inliers);
 
                         if(ok && inliers.size() >= RELOC_MIN_INLIERS_FOR_ALIGN) {
-                            cv::Mat R;
-                            cv::Rodrigues(rvec, R);
-                            cv::Mat Tcw = cv::Mat::eye(4,4,CV_32F);
+                            mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
                             R.copyTo(Tcw.rowRange(0,3).colRange(0,3));
                             tvec.copyTo(Tcw.rowRange(0,3).col(3));
 
@@ -2849,8 +2809,8 @@ bool Tracking::Relocalization()
                                 {
                                     std::unique_lock<std::mutex> lk(mMutexReloc);
                                     mbHaveMapAlign = true;
-                                    mT_map_from_slam = cv::Mat::eye(4, 4, CV_32F);
-                                    mSmoothedT_map_from_slam = cv::Mat::eye(4, 4, CV_32F);
+                                    mT_map_from_slam = mcv::Mat::eye(4, 4, MCV_32F);
+                                    mSmoothedT_map_from_slam = mcv::Mat::eye(4, 4, MCV_32F);
                                     mAlignConfidence = RELOC_FALLBACK_CONFIDENCE;
                                     mLastAlignTs = mLastTimestamp;
                                     mAlignUpdateCount++;
@@ -2880,7 +2840,7 @@ bool Tracking::Relocalization()
             {
                 LOGD("重定位成功并切换子地图: ID %lu -> %lu", mpMap ? mpMap->mnId : 0, pTargetMap->mnId);
                 mLastFrame = Frame();
-                mVelocity = cv::Mat();
+                mVelocity = mcv::Mat();
                 if(mpSystem)
                 {
                     mpSystem->SwitchToMap(pTargetMap);
@@ -3157,7 +3117,7 @@ void Tracking::PrepareForNewMap()
     mnLastRelocFrameId = 0;
     mLastInitAttemptTime = 0.0;
     mlpTemporalPoints.clear();
-    mVelocity = cv::Mat();
+    mVelocity = mcv::Mat();
 
     if (mpInitializer)
     {
@@ -3362,7 +3322,7 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     }
 }
 
-void Tracking::LoadedMapGrid::GetCandidatesInBBox(const cv::Point3f& center, float radius, std::vector<int>& outIndices) const
+void Tracking::LoadedMapGrid::GetCandidatesInBBox(const mcv::Point3f& center, float radius, std::vector<int>& outIndices) const
 {
     if(cells.empty()) return;
 
@@ -3389,7 +3349,7 @@ void Tracking::LoadedMapGrid::GetCandidatesInBBox(const cv::Point3f& center, flo
     }
 }
 
-void Tracking::LoadedMapGrid::GetCandidatesInSphere(const cv::Point3f& center, float radius,
+void Tracking::LoadedMapGrid::GetCandidatesInSphere(const mcv::Point3f& center, float radius,
                                                     const std::vector<RefMPSnapshot>& snaps,
                                                     std::vector<int>& outIndices) const
 {
@@ -3423,7 +3383,7 @@ void Tracking::LoadedMapGrid::GetCandidatesInSphere(const cv::Point3f& center, f
                 // 对网格内每个点进行精确距离判断
                 for(int ptIdx : cellPoints) {
                     if(ptIdx >= 0 && ptIdx < (int)snaps.size()) {
-                        const cv::Point3f& pt = snaps[ptIdx].Pw;
+                        const mcv::Point3f& pt = snaps[ptIdx].Pw;
 
                         const float dx = pt.x - center.x;
                         const float dy = pt.y - center.y;

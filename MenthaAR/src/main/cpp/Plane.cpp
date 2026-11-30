@@ -29,9 +29,9 @@
 #include "UIUtils.h"
 
 // 3x3 矩阵乘法 C = A * B
-static cv::Mat Mat33Mul(const cv::Mat& A, const cv::Mat& B)
+static mcv::Mat Mat33Mul(const mcv::Mat& A, const mcv::Mat& B)
 {
-    cv::Mat C(3, 3, CV_32F);
+    mcv::Mat C(3, 3, MCV_32F);
     const float* a = A.ptr<float>();
     const float* b = B.ptr<float>();
     float* c = C.ptr<float>();
@@ -49,9 +49,9 @@ static cv::Mat Mat33Mul(const cv::Mat& A, const cv::Mat& B)
 
 // SO(3) 李代数指数映射：闭式 Rodrigues 公式直接填充 3x3 矩阵，不分配堆对象
 // exp(skew(w)) = I*cos(theta) + (1-cos(theta))*k*k^T + skew(k)*sin(theta)，其中 theta=||w||、k=w/theta
-cv::Mat Plane::ExpSO3(const float& x, const float& y, const float& z)
+mcv::Mat Plane::ExpSO3(const float& x, const float& y, const float& z)
 {
-    cv::Mat R(3, 3, CV_32F);
+    mcv::Mat R(3, 3, MCV_32F);
     float* r = R.ptr<float>();
     const float d2 = x * x + y * y + z * z;
     const float d = std::sqrt(d2);
@@ -93,13 +93,13 @@ cv::Mat Plane::ExpSO3(const float& x, const float& y, const float& z)
 }
 
 // SO(3)李代数指数映射的向量版本
-cv::Mat Plane::ExpSO3(const cv::Mat& v)
+mcv::Mat Plane::ExpSO3(const mcv::Mat& v)
 {
     return ExpSO3(v.at<float>(0), v.at<float>(1), v.at<float>(2));
 }
 
 // 从地图点集合构造平面，初始化平面参数并计算变换矩阵
-Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const cv::Mat& Tcw) :
+Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const mcv::Mat& Tcw) :
     mvMPs(vMPs), mTcw(Tcw.clone())
 {
     // 随机初始化平面绕法向量的旋转角度（-pi/2 到 pi/2）
@@ -111,7 +111,7 @@ Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const cv::Mat& Tcw) 
 }
 
 // 带重力先验构造：法向固定为重力反方向
-Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const cv::Mat& Tcw, const cv::Mat& upWorld) :
+Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const mcv::Mat& Tcw, const mcv::Mat& upWorld) :
     mvMPs(vMPs), mTcw(Tcw.clone()), gUp(upWorld.clone())
 {
     rang = -3.14159265358979323846f / 2 +
@@ -127,8 +127,8 @@ Plane::Plane(const float& nx, const float& ny, const float& nz,
              const float& rang_)
 {
     // 设置平面法向量和原点
-    n = (cv::Mat_<float>(3, 1) << nx, ny, nz);
-    o = (cv::Mat_<float>(3, 1) << ox, oy, oz);
+    n = (mcv::Mat_<float>(3, 1) << nx, ny, nz);
+    o = (mcv::Mat_<float>(3, 1) << ox, oy, oz);
     rang = rang_;
     mYawInitialized = true;
 
@@ -139,15 +139,15 @@ Plane::Plane(const float& nx, const float& ny, const float& nz,
     const float ca = ny; // cos(angle) = up.dot(n)
     const float ang = std::atan2(sa, ca); // 旋转角度
 
-    Tpw = cv::Mat::eye(4, 4, CV_32F);
+    Tpw = mcv::Mat::eye(4, 4, MCV_32F);
 
     if (sa > 1e-6f)
     {
         // 法向量不平行于up向量
         // 组合两个旋转：先旋转到up方向，再绕法向量旋转rang角度
         const float factor = ang / sa;
-        cv::Mat R1 = ExpSO3(vx * factor, vy * factor, vz * factor);
-        cv::Mat R2 = ExpSO3(0.0f, rang, 0.0f);
+        mcv::Mat R1 = ExpSO3(vx * factor, vy * factor, vz * factor);
+        mcv::Mat R2 = ExpSO3(0.0f, rang, 0.0f);
         Mat33Mul(R1, R2).copyTo(Tpw.rowRange(0, 3).colRange(0, 3)); // 对子矩阵头赋值只会替换临时头，必须 copyTo 才写进 Tpw
     }
     else
@@ -168,7 +168,7 @@ void Plane::Recompute()
     const int N = static_cast<int>(mvMPs.size());
 
     // 收集有效点并单次遍历计算质心
-    std::vector<cv::Point3f> validPoints;
+    std::vector<mcv::Point3f> validPoints;
     validPoints.reserve(N);
     // 质心与协方差在 double 中累加：N 项 float 求和的误差按 O(N·ε) 增长
     double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
@@ -178,7 +178,7 @@ void Plane::Recompute()
         ORB_SLAM2::MapPoint* pMP = mvMPs[i];
         if (pMP && !pMP->isBad())
         {
-            cv::Point3f Xw;
+            mcv::Point3f Xw;
             pMP->GetWorldPos(Xw);
             sumX += Xw.x;
             sumY += Xw.y;
@@ -198,7 +198,7 @@ void Plane::Recompute()
     const float meanY = (float)meanYd;
     const float meanZ = (float)meanZd;
 
-    o = (cv::Mat_<float>(3, 1) << meanX, meanY, meanZ);
+    o = (mcv::Mat_<float>(3, 1) << meanX, meanY, meanZ);
 
     // 闭式 PCA：累加 3x3 协方差矩阵（两遍法，先减质心）
     double cxx = 0.0, cxy = 0.0, cxz = 0.0;
@@ -212,12 +212,12 @@ void Plane::Recompute()
         cyy += dy * dy; cyz += dy * dz; czz += dz * dz;
     }
 
-    cv::Mat Cov = (cv::Mat_<double>(3, 3) << cxx, cxy, cxz,
+    mcv::Mat Cov = (mcv::Mat_<double>(3, 3) << cxx, cxy, cxz,
                                              cxy, cyy, cyz,
                                              cxz, cyz, czz);
-    cv::Mat eval, evec;
-    // cv::eigen 按特征值降序返回，平面法向量严格等于最小特征值对应特征向量 (第2行)
-    cv::eigen(Cov, eval, evec);
+    mcv::Mat eval, evec;
+    // mcv::eigen 按特征值降序返回，平面法向量严格等于最小特征值对应特征向量 (第2行)
+    mcv::eigen(Cov, eval, evec);
 
     float a = (float)evec.at<double>(2, 0);
     float b = (float)evec.at<double>(2, 1);
@@ -255,7 +255,7 @@ void Plane::Recompute()
         const float ocY = -(r01 * t0 + r11 * t1 + r21 * t2);
         const float ocZ = -(r02 * t0 + r12 * t1 + r22 * t2);
 
-        XC = (cv::Mat_<float>(3, 1) << ocX - meanX, ocY - meanY, ocZ - meanZ);
+        XC = (mcv::Mat_<float>(3, 1) << ocX - meanX, ocY - meanY, ocZ - meanZ);
     }
 
     // 确保法向量指向相机侧（点积>0则反向）
@@ -271,7 +271,7 @@ void Plane::Recompute()
     const float ny = b * f;
     const float nz = c * f;
 
-    n = (cv::Mat_<float>(3, 1) << nx, ny, nz);
+    n = (mcv::Mat_<float>(3, 1) << nx, ny, nz);
 
     // 计算从世界坐标系到平面坐标系的变换矩阵，使平面 Y 轴与 up=[0,1,0]^T 对齐
     // v = up.cross(n) = [nz, 0, -nx]^T
@@ -280,10 +280,10 @@ void Plane::Recompute()
     const float ca = ny; // cos(angle) = up.dot(n)
     const float ang = std::atan2(sa, ca); // 旋转角度
 
-    Tpw = cv::Mat::eye(4, 4, CV_32F);
+    Tpw = mcv::Mat::eye(4, 4, MCV_32F);
 
     // 组合旋转：先把局部 Y 轴转到法向量 n(物体"上"方向垂直于平面)，再绕法向量旋转 rang
-    cv::Mat R1;
+    mcv::Mat R1;
     if (sa > 1e-6f)
     {  // 法向量不平行于up向量
         const float factor = ang / sa;
@@ -291,11 +291,11 @@ void Plane::Recompute()
     }
     else if (ny >= 0.0f)
     {  // 法向量与 up 同向，无需旋转
-        R1 = cv::Mat::eye(3, 3, CV_32F);
+        R1 = mcv::Mat::eye(3, 3, MCV_32F);
     }
     else
     {  // 法向量与 up 反向：绕 X 轴转 180 度，Y 轴翻到 -Y，使物体保持正立
-        R1 = cv::Mat::eye(3, 3, CV_32F);
+        R1 = mcv::Mat::eye(3, 3, MCV_32F);
         R1.at<float>(1, 1) = -1.0f;
         R1.at<float>(2, 2) = -1.0f;
     }
@@ -322,7 +322,7 @@ void Plane::Recompute()
         mYawInitialized = true;
     }
 
-    cv::Mat R2 = ExpSO3(0.0f, rang, 0.0f);
+    mcv::Mat R2 = ExpSO3(0.0f, rang, 0.0f);
     Mat33Mul(R1, R2).copyTo(Tpw.rowRange(0, 3).colRange(0, 3)); // 对子矩阵头赋值只会替换临时头，必须 copyTo 才写进 Tpw
     o.copyTo(Tpw.col(3).rowRange(0, 3)); // 设置平移部分
 
@@ -331,7 +331,7 @@ void Plane::Recompute()
     getColMajorMatrixFromMat(glTpw, Tpw);
 }
 // 把近似水平的平面吸附到重力方向：消除纯视觉拟合的倾斜误差
-bool Plane::SnapToGravity(const cv::Mat& upWorld, float maxAngleDeg, float* outAngleDeg)
+bool Plane::SnapToGravity(const mcv::Mat& upWorld, float maxAngleDeg, float* outAngleDeg)
 {
     if (upWorld.empty() || n.empty()) return false;
 

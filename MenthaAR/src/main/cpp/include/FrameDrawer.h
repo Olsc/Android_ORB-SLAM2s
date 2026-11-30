@@ -39,8 +39,7 @@
 #include "MapPoint.h"
 #include "Map.h"
 
-#include<opencv2/core/core.hpp>
-#include<opencv2/features2d/features2d.hpp>
+#include "mcv/mcv.h"
 
 #include<mutex>
 
@@ -62,10 +61,10 @@ public:
 protected:
     // 最近一帧的状态快照（绘制数据已无消费者）
     int N;
-    std::vector<cv::KeyPoint> mvCurrentKeys;
+    std::vector<mcv::KeyPoint> mvCurrentKeys;
     std::vector<bool> mvbMap, mvbVO;
     bool mbOnlyTracking;
-    std::vector<cv::KeyPoint> mvIniKeys;
+    std::vector<mcv::KeyPoint> mvIniKeys;
     std::vector<int> mvIniMatches;
     int mState;
 

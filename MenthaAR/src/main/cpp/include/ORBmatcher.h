@@ -36,18 +36,18 @@
 #define ORBMATCHER_H
 
 #include<vector>
-#include<opencv2/core/core.hpp>
+#include <utility>
+#include "mcv/mcv.h"
 
 #include"MapPoint.h"
 #include"KeyFrame.h"
 #include"Frame.h"
 #include"Config.h"
 
+#include "HBSTTypes.h"
+
 namespace ORB_SLAM2
 {
-
-#include "HBSTTypes.h"
-#include <utility>
 
 using namespace std;
 
@@ -67,7 +67,7 @@ public:
     int SearchByHBST(KeyFrame *pKF, Frame &F, std::vector<MapPoint*> &vpMapPointMatches);
 
     // 从特征点描述子构造 HBST 的 Matchable 格式
-    static HBSTTree::MatchableVector getMatchables(const cv::Mat &descriptors, const std::vector<size_t>& objects);
+    static HBSTTree::MatchableVector getMatchables(const mcv::Mat &descriptors, const std::vector<size_t>& objects);
 
     // 在帧关键点和投影地图点之间搜索匹配，返回匹配数量
     // 用于跟踪局部地图
@@ -83,23 +83,23 @@ public:
 
     // 使用相似变换投影地图点并搜索匹配
     // 用于回环检测
-    int SearchByProjection(KeyFrame* pKF, cv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, int th);
+    int SearchByProjection(KeyFrame* pKF, mcv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, int th);
 
     // 地图初始化的匹配(仅用于单目情况)
-    int SearchForInitialization(Frame &F1, Frame &F2, std::vector<cv::Point2f> &vbPrevMatched, std::vector<int> &vnMatches12, int windowSize=ORB_MATCHER_INIT_WINDOW);
+    int SearchForInitialization(Frame &F1, Frame &F2, std::vector<mcv::Point2f> &vbPrevMatched, std::vector<int> &vnMatches12, int windowSize=ORB_MATCHER_INIT_WINDOW);
 
     // 匹配以三角化新的地图点，检查对极约束
-    int SearchForTriangulation(KeyFrame *pKF1, KeyFrame* pKF2, cv::Mat F12,
+    int SearchForTriangulation(KeyFrame *pKF1, KeyFrame* pKF2, mcv::Mat F12,
                                std::vector<pair<size_t, size_t> > &vMatchedPairs, const bool bOnlyStereo);
 
     // 在KF1和KF2之间搜索地图点匹配，通过Sim3变换[s12*R12|t12]
-    int SearchBySim3(KeyFrame* pKF1, KeyFrame* pKF2, std::vector<MapPoint *> &vpMatches12, const float &s12, const cv::Mat &R12, const cv::Mat &t12, const float th);
+    int SearchBySim3(KeyFrame* pKF1, KeyFrame* pKF2, std::vector<MapPoint *> &vpMatches12, const float &s12, const mcv::Mat &R12, const mcv::Mat &t12, const float th);
 
     // 将地图点投影到关键帧并搜索重复的地图点
     int Fuse(KeyFrame* pKF, const vector<MapPoint *> &vpMapPoints, const float th=ORB_MATCHER_DEFAULT_FUSE_TH, std::vector<MapPoint*>* vpModifiedMPs = nullptr);
 
     // 使用给定的Sim3将地图点投影到关键帧并搜索重复的地图点
-    int Fuse(KeyFrame* pKF, cv::Mat Scw, const std::vector<MapPoint*> &vpPoints, float th, vector<MapPoint *> &vpReplacePoint);
+    int Fuse(KeyFrame* pKF, mcv::Mat Scw, const std::vector<MapPoint*> &vpPoints, float th, vector<MapPoint *> &vpReplacePoint);
 
 public:
 

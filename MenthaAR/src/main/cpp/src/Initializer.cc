@@ -60,8 +60,8 @@ Initializer::Initializer(const Frame &ReferenceFrame, float sigma, int iteration
     mMaxIterations = iterations;
 }
 
-bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatches12, cv::Mat &R21, cv::Mat &t21,
-                             vector<cv::Point3f> &vP3D, vector<bool> &vbTriangulated)
+bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatches12, mcv::Mat &R21, mcv::Mat &t21,
+                             vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated)
 {
     // 填充包含当前关键点和参考帧匹配的结构
     // 参考帧：1，当前帧：2
@@ -107,7 +107,7 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
     // 依次计算单应性矩阵和基础矩阵（两者只读共享的采样集，互不依赖）
     vector<bool> vbMatchesInliersH, vbMatchesInliersF;
     float SH, SF;
-    cv::Mat H, F;
+    mcv::Mat H, F;
 
     FindHomography(vbMatchesInliersH, SH, H);
     FindFundamental(vbMatchesInliersF, SF, F);
@@ -124,24 +124,24 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
     return false;
 }
 
-void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, cv::Mat &H21)
+void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, mcv::Mat &H21)
 {
     const int N = mvMatches12.size();
 
     // 归一化坐标（Initialize 中已算好，两线程共享只读）
-    const vector<cv::Point2f>& vPn1 = mvPn1;
-    const vector<cv::Point2f>& vPn2 = mvPn2;
-    const cv::Mat& T1 = mT1;
-    cv::Mat T2inv = mT2.inv();
+    const vector<mcv::Point2f>& vPn1 = mvPn1;
+    const vector<mcv::Point2f>& vPn2 = mvPn2;
+    const mcv::Mat& T1 = mT1;
+    mcv::Mat T2inv = mT2.inv();
 
     // 最佳结果变量
     score = 0.0;
     vbMatchesInliers = vector<bool>(N,false);
 
     // 迭代变量
-    vector<cv::Point2f> vPn1i(INITIALIZER_RANSAC_MIN_SET);
-    vector<cv::Point2f> vPn2i(INITIALIZER_RANSAC_MIN_SET);
-    cv::Mat H21i, H12i;
+    vector<mcv::Point2f> vPn1i(INITIALIZER_RANSAC_MIN_SET);
+    vector<mcv::Point2f> vPn2i(INITIALIZER_RANSAC_MIN_SET);
+    mcv::Mat H21i, H12i;
     vector<bool> vbCurrentInliers(N,false);
     float currentScore;
 
@@ -162,7 +162,7 @@ void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, c
             vPn2i[j] = vPn2[mvMatches12[idx].second];
         }
 
-        cv::Mat Hn = ComputeH21(vPn1i,vPn2i);
+        mcv::Mat Hn = ComputeH21(vPn1i,vPn2i);
         H21i = T2inv*Hn*T1;
         H12i = H21i.inv();
 
@@ -193,25 +193,25 @@ void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, c
     }
 }
 
-void Initializer::FindFundamental(vector<bool> &vbMatchesInliers, float &score, cv::Mat &F21)
+void Initializer::FindFundamental(vector<bool> &vbMatchesInliers, float &score, mcv::Mat &F21)
 {
     // 传入的 vbMatchesInliers 是空向量
     const int N = mvMatches12.size();
 
     // 归一化坐标（Initialize 中已算好，两线程共享只读）
-    const vector<cv::Point2f>& vPn1 = mvPn1;
-    const vector<cv::Point2f>& vPn2 = mvPn2;
-    const cv::Mat& T1 = mT1;
-    cv::Mat T2t = mT2.t();
+    const vector<mcv::Point2f>& vPn1 = mvPn1;
+    const vector<mcv::Point2f>& vPn2 = mvPn2;
+    const mcv::Mat& T1 = mT1;
+    mcv::Mat T2t = mT2.t();
 
     // 最佳结果变量
     score = 0.0;
     vbMatchesInliers = vector<bool>(N,false);
 
     // 迭代变量
-    vector<cv::Point2f> vPn1i(INITIALIZER_RANSAC_MIN_SET);
-    vector<cv::Point2f> vPn2i(INITIALIZER_RANSAC_MIN_SET);
-    cv::Mat F21i;
+    vector<mcv::Point2f> vPn1i(INITIALIZER_RANSAC_MIN_SET);
+    vector<mcv::Point2f> vPn2i(INITIALIZER_RANSAC_MIN_SET);
+    mcv::Mat F21i;
     vector<bool> vbCurrentInliers(N,false);
     float currentScore;
 
@@ -232,7 +232,7 @@ void Initializer::FindFundamental(vector<bool> &vbMatchesInliers, float &score, 
             vPn2i[j] = vPn2[mvMatches12[idx].second];
         }
 
-        cv::Mat Fn = ComputeF21(vPn1i,vPn2i);
+        mcv::Mat Fn = ComputeF21(vPn1i,vPn2i);
 
         F21i = T2t*Fn*T1;
 
@@ -262,11 +262,11 @@ void Initializer::FindFundamental(vector<bool> &vbMatchesInliers, float &score, 
     }
 }
 
-cv::Mat Initializer::ComputeH21(const vector<cv::Point2f> &vP1, const vector<cv::Point2f> &vP2)
+mcv::Mat Initializer::ComputeH21(const vector<mcv::Point2f> &vP1, const vector<mcv::Point2f> &vP2)
 {
     const int N = vP1.size();
 
-    cv::Mat A(2*N, 9, CV_32F);
+    mcv::Mat A(2*N, 9, MCV_32F);
 
     for(int i=0; i<N; i++)
     {
@@ -296,18 +296,18 @@ cv::Mat Initializer::ComputeH21(const vector<cv::Point2f> &vP1, const vector<cv:
         A.at<float>(2*i+1,8) = -u2;
     }
 
-    cv::Mat u, w, vt;
+    mcv::Mat u, w, vt;
     // vt 已是完整 9x9，无需 FULL_UV
-    cv::SVD::compute(A, w, u, vt, cv::SVD::MODIFY_A);
+    mcv::SVD::compute(A, w, u, vt, mcv::SVD::MODIFY_A);
 
     return vt.row(8).reshape(0, 3).clone();
 }
 
-cv::Mat Initializer::ComputeF21(const vector<cv::Point2f> &vP1,const vector<cv::Point2f> &vP2)
+mcv::Mat Initializer::ComputeF21(const vector<mcv::Point2f> &vP1,const vector<mcv::Point2f> &vP2)
 {
     const int N = vP1.size();
 
-    cv::Mat A(N, 9, CV_32F);
+    mcv::Mat A(N, 9, MCV_32F);
 
     for(int i=0; i<N; i++)
     {
@@ -327,19 +327,19 @@ cv::Mat Initializer::ComputeF21(const vector<cv::Point2f> &vP1,const vector<cv::
         A.at<float>(i,8) = 1.0f;
     }
 
-    cv::Mat u, w, vt;
-    cv::SVD::compute(A, w, u, vt, cv::SVD::MODIFY_A | cv::SVD::FULL_UV);
+    mcv::Mat u, w, vt;
+    mcv::SVD::compute(A, w, u, vt, mcv::SVD::MODIFY_A | mcv::SVD::FULL_UV);
 
-    cv::Mat Fpre = vt.row(8).reshape(0, 3);
+    mcv::Mat Fpre = vt.row(8).reshape(0, 3);
 
-    cv::SVDecomp(Fpre, w, u, vt, cv::SVD::MODIFY_A | cv::SVD::FULL_UV);
+    mcv::SVDecomp(Fpre, w, u, vt, mcv::SVD::MODIFY_A | mcv::SVD::FULL_UV);
 
     w.at<float>(2) = 0.0f;
 
-    return u * cv::Mat::diag(w) * vt;
+    return u * mcv::Mat::diag(w) * vt;
 }
 
-float Initializer::CheckHomography(const cv::Mat &H21, const cv::Mat &H12, vector<bool> &vbMatchesInliers, float sigma, int &nInliers)
+float Initializer::CheckHomography(const mcv::Mat &H21, const mcv::Mat &H12, vector<bool> &vbMatchesInliers, float sigma, int &nInliers)
 {
     const int N = mvMatches12.size();
     nInliers = 0;
@@ -376,8 +376,8 @@ float Initializer::CheckHomography(const cv::Mat &H21, const cv::Mat &H12, vecto
     {
         bool bIn = true;
 
-        const cv::KeyPoint &kp1 = mvKeys1[mvMatches12[i].first];
-        const cv::KeyPoint &kp2 = mvKeys2[mvMatches12[i].second];
+        const mcv::KeyPoint &kp1 = mvKeys1[mvMatches12[i].first];
+        const mcv::KeyPoint &kp2 = mvKeys2[mvMatches12[i].second];
 
         const float u1 = kp1.pt.x;
         const float v1 = kp1.pt.y;
@@ -438,7 +438,7 @@ float Initializer::CheckHomography(const cv::Mat &H21, const cv::Mat &H12, vecto
     return score;
 }
 
-float Initializer::CheckFundamental(const cv::Mat &F21, vector<bool> &vbMatchesInliers, float sigma, int &nInliers)
+float Initializer::CheckFundamental(const mcv::Mat &F21, vector<bool> &vbMatchesInliers, float sigma, int &nInliers)
 {
     const int N = mvMatches12.size();
     nInliers = 0;
@@ -465,8 +465,8 @@ float Initializer::CheckFundamental(const cv::Mat &F21, vector<bool> &vbMatchesI
 
     for(int i=0; i<N; i++)
     {
-        const cv::KeyPoint &kp1 = mvKeys1[mvMatches12[i].first];
-        const cv::KeyPoint &kp2 = mvKeys2[mvMatches12[i].second];
+        const mcv::KeyPoint &kp1 = mvKeys1[mvMatches12[i].first];
+        const mcv::KeyPoint &kp2 = mvKeys2[mvMatches12[i].second];
 
         const float u1 = kp1.pt.x;
         const float v1 = kp1.pt.y;
@@ -524,8 +524,8 @@ float Initializer::CheckFundamental(const cv::Mat &F21, vector<bool> &vbMatchesI
     return score;
 }
 
-bool Initializer::ReconstructF(vector<bool> &vbMatchesInliers, cv::Mat &F21, cv::Mat &K,
-                            cv::Mat &R21, cv::Mat &t21, vector<cv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated)
+bool Initializer::ReconstructF(vector<bool> &vbMatchesInliers, mcv::Mat &F21, mcv::Mat &K,
+                            mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated)
 {
     int N=0;
     for(size_t i=0, iend = vbMatchesInliers.size() ; i<iend; i++)
@@ -536,18 +536,18 @@ bool Initializer::ReconstructF(vector<bool> &vbMatchesInliers, cv::Mat &F21, cv:
     const int minTri = std::min(minTriangulated, std::max(INITIALIZER_MIN_TRI_HARD, N/2));
 
     // 从基础矩阵计算本质矩阵
-    cv::Mat E21 = K.t()*F21*K;
+    mcv::Mat E21 = K.t()*F21*K;
 
-    cv::Mat R1, R2, t;
+    mcv::Mat R1, R2, t;
 
     // 恢复4种运动假设
     DecomposeE(E21,R1,R2,t);
 
-    cv::Mat t1=t;
-    cv::Mat t2=-t;
+    mcv::Mat t1=t;
+    mcv::Mat t2=-t;
 
     // 使用4种假设重构并检查
-    vector<cv::Point3f> vP3D1, vP3D2, vP3D3, vP3D4;
+    vector<mcv::Point3f> vP3D1, vP3D2, vP3D3, vP3D4;
     vector<bool> vbTriangulated1,vbTriangulated2,vbTriangulated3, vbTriangulated4;
     float parallax1,parallax2, parallax3, parallax4;
 
@@ -558,8 +558,8 @@ bool Initializer::ReconstructF(vector<bool> &vbMatchesInliers, cv::Mat &F21, cv:
 
     int maxGood = max(nGood1,max(nGood2,max(nGood3,nGood4)));
 
-    R21 = cv::Mat();
-    t21 = cv::Mat();
+    R21 = mcv::Mat();
+    t21 = mcv::Mat();
 
     int nMinGood = max(static_cast<int>(minGoodRatio*N),minTri);
 
@@ -629,8 +629,8 @@ bool Initializer::ReconstructF(vector<bool> &vbMatchesInliers, cv::Mat &F21, cv:
     return false;
 }
 
-bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv::Mat &K,
-                      cv::Mat &R21, cv::Mat &t21, vector<cv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated)
+bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mcv::Mat &K,
+                      mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated)
 {
     int N=0;
     for(size_t i=0, iend = vbMatchesInliers.size() ; i<iend; i++)
@@ -642,14 +642,14 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv:
 
     // 使用Faugeras (1988) 平面场景方法恢复8种运动假设
 
-    cv::Mat invK = K.inv();
-    cv::Mat A = invK*H21*K;
+    mcv::Mat invK = K.inv();
+    mcv::Mat A = invK*H21*K;
 
-    cv::Mat U,w,Vt,V;
-    cv::SVD::compute(A,w,U,Vt,cv::SVD::FULL_UV);
+    mcv::Mat U,w,Vt,V;
+    mcv::SVD::compute(A,w,U,Vt,mcv::SVD::FULL_UV);
     V=Vt.t();
 
-    float s = cv::determinant(U)*cv::determinant(Vt);
+    float s = mcv::determinant(U)*mcv::determinant(Vt);
 
     float d1 = w.at<float>(0);
     float d2 = w.at<float>(1);
@@ -666,7 +666,7 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv:
     const float d3sq = d3*d3;
     const float d1sq_m_d3sq = d1sq - d3sq; // d1²-d3² 在多处使用
 
-    vector<cv::Mat> vR, vt, vn;
+    vector<mcv::Mat> vR, vt, vn;
     vR.reserve(8);
     vt.reserve(8);
     vn.reserve(8);
@@ -685,30 +685,30 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv:
 
     for(int i=0; i<4; i++)
     {
-        cv::Mat Rp=cv::Mat::eye(3,3,CV_32F);
+        mcv::Mat Rp=mcv::Mat::eye(3,3,MCV_32F);
         Rp.at<float>(0,0)=ctheta;
         Rp.at<float>(0,2)=-stheta[i];
         Rp.at<float>(2,0)=stheta[i];
         Rp.at<float>(2,2)=ctheta;
 
-        cv::Mat R = s*U*Rp*Vt;
+        mcv::Mat R = s*U*Rp*Vt;
         vR.push_back(R);
 
-        cv::Mat tp(3,1,CV_32F);
+        mcv::Mat tp(3,1,MCV_32F);
         tp.at<float>(0)=x1[i];
         tp.at<float>(1)=0;
         tp.at<float>(2)=-x3[i];
         tp*=d1-d3;
 
-        cv::Mat t = U*tp;
-        vt.push_back(t/cv::norm(t));
+        mcv::Mat t = U*tp;
+        vt.push_back(t/mcv::norm(t));
 
-        cv::Mat np(3,1,CV_32F);
+        mcv::Mat np(3,1,MCV_32F);
         np.at<float>(0)=x1[i];
         np.at<float>(1)=0;
         np.at<float>(2)=x3[i];
 
-        cv::Mat n = V*np;
+        mcv::Mat n = V*np;
         if(n.at<float>(2)<0)
             n=-n;
         vn.push_back(n);
@@ -722,31 +722,31 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv:
 
     for(int i=0; i<4; i++)
     {
-        cv::Mat Rp=cv::Mat::eye(3,3,CV_32F);
+        mcv::Mat Rp=mcv::Mat::eye(3,3,MCV_32F);
         Rp.at<float>(0,0)=cphi;
         Rp.at<float>(0,2)=sphi[i];
         Rp.at<float>(1,1)=-1;
         Rp.at<float>(2,0)=sphi[i];
         Rp.at<float>(2,2)=-cphi;
 
-        cv::Mat R = s*U*Rp*Vt;
+        mcv::Mat R = s*U*Rp*Vt;
         vR.push_back(R);
 
-        cv::Mat tp(3,1,CV_32F);
+        mcv::Mat tp(3,1,MCV_32F);
         tp.at<float>(0)=x1[i];
         tp.at<float>(1)=0;
         tp.at<float>(2)=x3[i];
         tp*=d1+d3;
 
-        cv::Mat t = U*tp;
-        vt.push_back(t/cv::norm(t));
+        mcv::Mat t = U*tp;
+        vt.push_back(t/mcv::norm(t));
 
-        cv::Mat np(3,1,CV_32F);
+        mcv::Mat np(3,1,MCV_32F);
         np.at<float>(0)=x1[i];
         np.at<float>(1)=0;
         np.at<float>(2)=x3[i];
 
-        cv::Mat n = V*np;
+        mcv::Mat n = V*np;
         if(n.at<float>(2)<0)
             n=-n;
         vn.push_back(n);
@@ -756,14 +756,14 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv:
     int secondBestGood = 0;
     int bestSolutionIdx = -1;
     float bestParallax = -1;
-    vector<cv::Point3f> bestP3D;
+    vector<mcv::Point3f> bestP3D;
     vector<bool> bestTriangulated;
 
     // 通过三角化点与视差校验全部假设，不采用 Faugeras 论文的可见性约束
     for(size_t i=0; i<8; i++)
     {
         float parallaxi;
-        vector<cv::Point3f> vP3Di;
+        vector<mcv::Point3f> vP3Di;
         vector<bool> vbTriangulatedi;
         int nGood = CheckRT(vR[i],vt[i],mvKeys1,mvKeys2,mvMatches12,vbMatchesInliers,K,vP3Di, INITIALIZER_REPROJ_TH_FACTOR*mSigma2, vbTriangulatedi, parallaxi);
 
@@ -795,18 +795,18 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv:
     return false;
 }
 
-void Initializer::Triangulate(const cv::KeyPoint &kp1, const cv::KeyPoint &kp2, const cv::Mat &P1, const cv::Mat &P2, cv::Mat &x3D)
+void Initializer::Triangulate(const mcv::KeyPoint &kp1, const mcv::KeyPoint &kp2, const mcv::Mat &P1, const mcv::Mat &P2, mcv::Mat &x3D)
 {
     // 线性三角化（公共 DLT 实现，见 Converter::TriangulateDLT）
     if (!Converter::TriangulateDLT(P1, P2, kp1.pt.x, kp1.pt.y, kp2.pt.x, kp2.pt.y, x3D))
     {
         // w==0 退化时填充 inf，由 CheckRT 的 isfinite 检查兜底拒绝该点。
         const float inf = std::numeric_limits<float>::infinity();
-        x3D = (cv::Mat_<float>(3,1) << inf, inf, inf);
+        x3D = (mcv::Mat_<float>(3,1) << inf, inf, inf);
     }
 }
 
-void Initializer::Normalize(const vector<cv::KeyPoint> &vKeys, vector<cv::Point2f> &vNormalizedPoints, cv::Mat &T)
+void Initializer::Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T)
 {
     float meanX = 0;
     float meanY = 0;
@@ -851,16 +851,16 @@ void Initializer::Normalize(const vector<cv::KeyPoint> &vKeys, vector<cv::Point2
         vNormalizedPoints[i].y *= sY;
     }
 
-    T = cv::Mat::eye(3,3,CV_32F);
+    T = mcv::Mat::eye(3,3,MCV_32F);
     T.at<float>(0,0) = sX;
     T.at<float>(1,1) = sY;
     T.at<float>(0,2) = -meanX*sX;
     T.at<float>(1,2) = -meanY*sY;
 }
 
-int Initializer::CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::KeyPoint> &vKeys1, const vector<cv::KeyPoint> &vKeys2,
+int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv::KeyPoint> &vKeys1, const vector<mcv::KeyPoint> &vKeys2,
                        const vector<Match> &vMatches12, vector<bool> &vbMatchesInliers,
-                       const cv::Mat &K, vector<cv::Point3f> &vP3D, float th2, vector<bool> &vbGood, float &parallax)
+                       const mcv::Mat &K, vector<mcv::Point3f> &vP3D, float th2, vector<bool> &vbGood, float &parallax)
 {
     // 校准参数
     const float fx = K.at<float>(0,0);
@@ -875,16 +875,16 @@ int Initializer::CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::Ke
     vCosParallax.reserve(vKeys1.size());
 
     // 相机1投影矩阵K[I|0]
-    cv::Mat P1(3,4,CV_32F,cv::Scalar(0));
+    mcv::Mat P1(3,4,MCV_32F,mcv::Scalar(0));
     K.copyTo(P1.rowRange(0,3).colRange(0,3));
 
     // 相机2投影矩阵K[R|t]
-    cv::Mat P2(3,4,CV_32F);
+    mcv::Mat P2(3,4,MCV_32F);
     R.copyTo(P2.rowRange(0,3).colRange(0,3));
     t.copyTo(P2.rowRange(0,3).col(3));
     P2 = K*P2;
 
-    cv::Mat O2 = -R.t()*t;
+    mcv::Mat O2 = -R.t()*t;
     const float Q1[3] = {0.0f, 0.0f, 0.0f};
     const float Q2[3] = {O2.at<float>(0), O2.at<float>(1), O2.at<float>(2)};
     const double O2x = Q2[0], O2y = Q2[1], O2z = Q2[2];
@@ -901,8 +901,8 @@ int Initializer::CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::Ke
         if(!vbMatchesInliers[i])
             continue;
 
-        const cv::KeyPoint &kp1 = vKeys1[vMatches12[i].first];
-        const cv::KeyPoint &kp2 = vKeys2[vMatches12[i].second];
+        const mcv::KeyPoint &kp1 = vKeys1[vMatches12[i].first];
+        const mcv::KeyPoint &kp2 = vKeys2[vMatches12[i].second];
         float p3dC1[3];
 
         // 闭式三角化（double 法方程）：复用外层预计算的相机光心
@@ -961,7 +961,7 @@ int Initializer::CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::Ke
             continue;
 
         vCosParallax.push_back(cosParallax);
-        vP3D[vMatches12[i].first] = cv::Point3f(p3dC1[0],p3dC1[1],p3dC1[2]);
+        vP3D[vMatches12[i].first] = mcv::Point3f(p3dC1[0],p3dC1[1],p3dC1[2]);
         nGood++;
 
         if(cosParallax<INITIALIZER_PARALLAX_COS_TH)
@@ -973,7 +973,7 @@ int Initializer::CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::Ke
         sort(vCosParallax.begin(),vCosParallax.end());
 
         size_t idx = min(INITIALIZER_PARALLAX_PERCENTILE,int(vCosParallax.size()-1));
-        parallax = acos(vCosParallax[idx])*180/CV_PI;
+        parallax = acos(vCosParallax[idx])*180/MCV_PI;
     }
     else
         parallax=0;
@@ -981,25 +981,25 @@ int Initializer::CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::Ke
     return nGood;
 }
 
-void Initializer::DecomposeE(const cv::Mat &E, cv::Mat &R1, cv::Mat &R2, cv::Mat &t)
+void Initializer::DecomposeE(const mcv::Mat &E, mcv::Mat &R1, mcv::Mat &R2, mcv::Mat &t)
 {
-    cv::Mat u,w,vt;
-    cv::SVD::compute(E,w,u,vt);
+    mcv::Mat u,w,vt;
+    mcv::SVD::compute(E,w,u,vt);
 
     u.col(2).copyTo(t);
-    t=t/cv::norm(t);
+    t=t/mcv::norm(t);
 
-    cv::Mat W(3,3,CV_32F,cv::Scalar(0));
+    mcv::Mat W(3,3,MCV_32F,mcv::Scalar(0));
     W.at<float>(0,1)=-1;
     W.at<float>(1,0)=1;
     W.at<float>(2,2)=1;
 
     R1 = u*W*vt;
-    if(cv::determinant(R1)<0)
+    if(mcv::determinant(R1)<0)
         R1=-R1;
 
     R2 = u*W.t()*vt;
-    if(cv::determinant(R2)<0)
+    if(mcv::determinant(R2)<0)
         R2=-R2;
 }
 

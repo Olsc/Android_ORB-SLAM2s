@@ -753,7 +753,7 @@ const uint32_t AR_INFO_FILE_VERSION = 1;
 // 最大绘制点数（性能保护）
 const int UI_MAX_DRAWN_POINTS = 5000;
 
-// 新建点颜色 BGR(31,188,210) 与已加载点颜色 BGR(0,255,0)（cv::Scalar 参数顺序 B,G,R）
+// 新建点颜色 BGR(31,188,210) 与已加载点颜色 BGR(0,255,0)（mcv::Scalar 参数顺序 B,G,R）
 const int UI_COLOR_NEW_POINT_B = 31;
 const int UI_COLOR_NEW_POINT_G = 188;
 const int UI_COLOR_NEW_POINT_R = 210;

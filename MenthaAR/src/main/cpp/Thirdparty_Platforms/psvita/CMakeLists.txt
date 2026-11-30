@@ -16,21 +16,7 @@ include("${VITASDK}/share/vita.cmake" REQUIRED)
 
 # 路径。
 set(CPP_ROOT   "${CMAKE_CURRENT_SOURCE_DIR}/../..")                 # .../src/main/cpp
-set(VITA_OCV   "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/libopencv4/vitasdk/arm-vita-eabi")
 set(COMPAT     "${CMAKE_CURRENT_SOURCE_DIR}/compat")
-
-# OpenCV 头文件影子副本：保持子模块干净。
-if(NOT EXISTS "${VITA_OCV}/include/opencv2/core/saturate.hpp")
-  message(FATAL_ERROR
-    "libopencv4 submodule is missing. Run:\n"
-    "  git submodule update --init --recursive")
-endif()
-set(OCV_SHIM_DIR "${CMAKE_CURRENT_BINARY_DIR}/opencv_shim")
-file(MAKE_DIRECTORY "${OCV_SHIM_DIR}/opencv2/core")
-file(READ "${VITA_OCV}/include/opencv2/core/saturate.hpp" VITA_OCV_SATURATE)
-string(REGEX REPLACE "[^\n]*saturate_cast[^\n]*int32_t[^\n]*\n" "" VITA_OCV_SATURATE "${VITA_OCV_SATURATE}")
-string(REGEX REPLACE "[^\n]*saturate_cast[^\n]*uint32_t[^\n]*\n" "" VITA_OCV_SATURATE "${VITA_OCV_SATURATE}")
-file(WRITE "${OCV_SHIM_DIR}/opencv2/core/saturate.hpp" "${VITA_OCV_SATURATE}")
 
 # LiveArea 气泡元数据。
 set(VITA_APP_NAME "MenthaAR PSVita")
@@ -44,14 +30,12 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -O2 -w -DEIGEN_DONT_VECTORIZE
 include_directories(
   src
   ${COMPAT}
-  ${OCV_SHIM_DIR}
   ${CPP_ROOT}
   ${CPP_ROOT}/include
   ${CPP_ROOT}/Thirdparty
   ${CPP_ROOT}/Thirdparty/g2o
   ${CPP_ROOT}/Thirdparty/srrg_hbst
   ${CPP_ROOT}/profiler
-  ${VITA_OCV}/include
 )
 
 # g2o 优化库（从自带源码编译）。
@@ -108,18 +92,24 @@ add_library(MenthaAR_Engine STATIC
   ${CPP_ROOT}/src/Sim3Solver.cc
   ${CPP_ROOT}/src/System.cc
   ${CPP_ROOT}/src/Tracking.cc
+  ${CPP_ROOT}/mcv/fast.cc
+  ${CPP_ROOT}/mcv/imgproc.cc
+  ${CPP_ROOT}/mcv/mat.cc
+  ${CPP_ROOT}/mcv/decomp.cc
 )
-# mini OpenCV 无 calib3d，兼容头文件补充 undistortPoints / Rodrigues / solvePnP(PRansac)。
-target_compile_options(MenthaAR_Engine PRIVATE -include opencv_calib3d_compat.h)
+# mcv 数值文件关闭浮点乘加融合，使矩阵与分解的结果在各平台一致。
+set_source_files_properties(
+  ${CPP_ROOT}/mcv/mat.cc
+  ${CPP_ROOT}/mcv/decomp.cc
+  PROPERTIES COMPILE_FLAGS "-ffp-contract=off")
 
-# Vita 前端与 calib3d / vasprintf 兼容实现。
+# Vita 前端与 vasprintf 兼容实现。
 add_executable(${PROJECT_NAME}
   src/main.cpp
   src/camera.cpp
   src/renderer.cpp
   src/pointcloud.cpp
   src/font_data.c
-  compat/opencv_calib3d_compat.cpp
   compat/vasprintf_compat.cpp
 )
 
@@ -127,10 +117,6 @@ target_link_libraries(${PROJECT_NAME}
   -Wl,--start-group
     MenthaAR_Engine
     g2o
-    ${VITA_OCV}/lib/libopencv_core.a
-    ${VITA_OCV}/lib/libopencv_imgproc.a
-    ${VITA_OCV}/lib/libopencv_features2d.a
-    ${VITA_OCV}/lib/libopencv_imgcodecs.a
   -Wl,--end-group
   vita2d
   z

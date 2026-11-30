@@ -43,7 +43,7 @@
 #include "ORBextractor.h"
 #include "Config.h"
 
-#include <opencv2/opencv.hpp>
+#include "mcv/mcv.h"
 
 namespace ORB_SLAM2
 {
@@ -67,31 +67,31 @@ public:
     Frame& operator=(const Frame &frame) = default;
 
     // 由灰度图像构造单目帧
-    Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth = 0.0f);
+    Frame(const mcv::Mat &imGray, const double &timeStamp, ORBextractor* extractor, mcv::Mat &K, mcv::Mat &distCoef, const float &bf, const float &thDepth = 0.0f);
 
     // 在图像上提取ORB。0表示左图像，1表示右图像。
-    void ExtractORB(int flag, const cv::Mat &im);
+    void ExtractORB(int flag, const mcv::Mat &im);
 
     // 设置相机位姿。
-    void SetPose(cv::Mat Tcw);
+    void SetPose(mcv::Mat Tcw);
 
     // 从相机位姿计算旋转、平移和相机中心矩阵。
     void UpdatePoseMatrices();
 
     // 返回相机中心。
-    inline cv::Mat GetCameraCenter(){
+    inline mcv::Mat GetCameraCenter(){
         return mOw.clone();
     }
 
     // 读取相机中心到栈上
-    inline void GetCameraCenter(cv::Point3f& out) const {
+    inline void GetCameraCenter(mcv::Point3f& out) const {
         out.x = mOw.at<float>(0);
         out.y = mOw.at<float>(1);
         out.z = mOw.at<float>(2);
     }
 
     // 返回旋转的逆
-    inline cv::Mat GetRotationInverse(){
+    inline mcv::Mat GetRotationInverse(){
         return mRwc.clone();
     }
 
@@ -107,7 +107,7 @@ public:
     bool isInFrustum(MapPoint* pMP, float viewingCosLimit);
 
     // 计算关键点的单元格（如果在网格外则返回false）
-    bool PosInGrid(const cv::KeyPoint &kp, int &posX, int &posY);
+    bool PosInGrid(const mcv::KeyPoint &kp, int &posX, int &posY);
 
     std::vector<size_t> GetFeaturesInArea(const float &x, const float  &y, const float  &r, const int minLevel=-1, const int maxLevel=-1) const;
 
@@ -125,14 +125,14 @@ public:
     double mTimeStamp;
 
     // 校准矩阵和OpenCV失真参数。
-    cv::Mat mK;
+    mcv::Mat mK;
     static float fx;
     static float fy;
     static float cx;
     static float cy;
     static float invfx;
     static float invfy;
-    cv::Mat mDistCoef;
+    mcv::Mat mDistCoef;
 
     // 立体基线乘以fx。
     float mbf;
@@ -144,11 +144,11 @@ public:
     int N;
 
     // 关键点向量（原始用于可视化）和去失真（实际由系统使用）。
-    std::vector<cv::KeyPoint> mvKeys;
-    std::vector<cv::KeyPoint> mvKeysUn;
+    std::vector<mcv::KeyPoint> mvKeys;
+    std::vector<mcv::KeyPoint> mvKeysUn;
 
     // ORB描述符，每行与一个关键点关联。
-    cv::Mat mDescriptors;
+    mcv::Mat mDescriptors;
 
     // HBST树缓存，用于快速匹配
     std::shared_ptr<HBSTTree> mpTree;
@@ -168,7 +168,7 @@ public:
     std::vector<std::size_t> mGridIdx;
 
     // 相机位姿。
-    cv::Mat mTcw;
+    mcv::Mat mTcw;
 
     // 当前和下一帧id。
     static long unsigned int nNextId;
@@ -197,16 +197,16 @@ public:
 private:
 
     // 计算去失真图像的边界（在构造函数中调用）。
-    void ComputeImageBounds(const cv::Mat &imLeft);
+    void ComputeImageBounds(const mcv::Mat &imLeft);
 
     // 将关键点分配给网格以加速特征匹配（在构造函数中调用）。
     void AssignFeaturesToGrid();
 
     // 旋转、平移和相机中心
-    cv::Mat mRcw;
-    cv::Mat mtcw;
-    cv::Mat mRwc;
-    cv::Mat mOw; //==mtwc
+    mcv::Mat mRcw;
+    mcv::Mat mtcw;
+    mcv::Mat mRwc;
+    mcv::Mat mOw; //==mtwc
 
     // 连续紧凑平坦浮点数组缓存
     float mRcw_arr[9];

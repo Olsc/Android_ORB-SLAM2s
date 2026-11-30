@@ -361,7 +361,7 @@ bool LoopClosing::ComputeSim3()
             bool bNoMore;
 
             Sim3Solver* pSolver = vpSim3Solvers[i];
-            cv::Mat Scm  = pSolver->iterate(SIM3_RANSAC_ITER_PER_PASS,bNoMore,vbInliers,nInliers);
+            mcv::Mat Scm  = pSolver->iterate(SIM3_RANSAC_ITER_PER_PASS,bNoMore,vbInliers,nInliers);
 
             // 如果 Ransac 达到最大迭代次数，则丢弃关键帧
             if(bNoMore)
@@ -380,8 +380,8 @@ bool LoopClosing::ComputeSim3()
                        vpMapPointMatches[j]=vvpMapPointMatches[i][j];
                 }
 
-                cv::Mat R = pSolver->GetEstimatedRotation();
-                cv::Mat t = pSolver->GetEstimatedTranslation();
+                mcv::Mat R = pSolver->GetEstimatedRotation();
+                mcv::Mat t = pSolver->GetEstimatedTranslation();
                 const float s = pSolver->GetEstimatedScale();
                 matcher.SearchBySim3(mpCurrentKF,pKF,vpMapPointMatches,s,R,t,LOOP_SEARCH_RADIUS_SIM3);
 
@@ -487,7 +487,7 @@ void LoopClosing::CorrectLoop()
     // 读取位姿
     float TwcF[16];
     mpCurrentKF->GetPoseInverse(TwcF);
-    cv::Mat Twc(4,4,CV_32F);
+    mcv::Mat Twc(4,4,MCV_32F);
     memcpy(Twc.data, TwcF, 16*sizeof(float));
 
     // 1. 锁外计算位姿与校正 Sim3 矩阵
@@ -496,27 +496,27 @@ void LoopClosing::CorrectLoop()
         KeyFrame* pKFi = *vit;
         float TiwF[16];
         pKFi->GetPose(TiwF);
-        cv::Mat Tiw(4,4,CV_32F);
+        mcv::Mat Tiw(4,4,MCV_32F);
         memcpy(Tiw.data, TiwF, 16*sizeof(float));
 
         if(pKFi!=mpCurrentKF)
         {
-            cv::Mat Tic = Tiw*Twc;
-            cv::Mat Ric = Tic.rowRange(0,3).colRange(0,3);
-            cv::Mat tic = Tic.rowRange(0,3).col(3);
+            mcv::Mat Tic = Tiw*Twc;
+            mcv::Mat Ric = Tic.rowRange(0,3).colRange(0,3);
+            mcv::Mat tic = Tic.rowRange(0,3).col(3);
             g2o::Sim3 g2oSic(Converter::toMatrix3d(Ric),Converter::toVector3d(tic),1.0);
             g2o::Sim3 g2oCorrectedSiw = g2oSic*mg2oScw;
             CorrectedSim3[pKFi]=g2oCorrectedSiw;
         }
 
-        cv::Mat Riw = Tiw.rowRange(0,3).colRange(0,3);
-        cv::Mat tiw = Tiw.rowRange(0,3).col(3);
+        mcv::Mat Riw = Tiw.rowRange(0,3).colRange(0,3);
+        mcv::Mat tiw = Tiw.rowRange(0,3).col(3);
         g2o::Sim3 g2oSiw(Converter::toMatrix3d(Riw),Converter::toVector3d(tiw),1.0);
         NonCorrectedSim3[pKFi]=g2oSiw;
     }
 
     // 2. 锁外预计算 SE3 矩阵
-    KeyFrameMap<cv::Mat> mapCorrectedPoses;
+    KeyFrameMap<mcv::Mat> mapCorrectedPoses;
     for(vector<KeyFrame*>::iterator vit=mvpCurrentConnectedKFs.begin(), vend=mvpCurrentConnectedKFs.end(); vit!=vend; vit++)
     {
         KeyFrame* pKFi = *vit;
@@ -550,7 +550,7 @@ void LoopClosing::CorrectLoop()
                     continue;
 
                 // 使用未校正的位姿投影，并使用校正后的位姿反向投影
-                cv::Mat P3Dw = pMPi->GetWorldPos();
+                mcv::Mat P3Dw = pMPi->GetWorldPos();
                 Eigen::Matrix<double,3,1> eigP3Dw = Converter::toVector3d(P3Dw);
                 Eigen::Matrix<double,3,1> eigCorrectedP3Dw = g2oTsc.map(eigP3Dw);
 
@@ -641,7 +641,7 @@ void LoopClosing::SearchAndFuse(const KeyFrameAndPose &CorrectedPosesMap)
         KeyFrame* pKF = mit->first;
 
         g2o::Sim3 g2oScw = mit->second;
-        cv::Mat cvScw = Converter::toCvMat(g2oScw);
+        mcv::Mat cvScw = Converter::toCvMat(g2oScw);
 
         vector<MapPoint*> vpReplacePoints(mvpLoopMapPoints.size(),nullptr);
         matcher.Fuse(pKF,cvScw,mvpLoopMapPoints,LOOP_FUSE_SEARCH_TH,vpReplacePoints);
@@ -822,7 +822,7 @@ void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
                     }
 
                     const KeyFrameSet sChilds = pKF->GetChilds();
-                    cv::Mat Twc = pKF->GetPoseInverse();
+                    mcv::Mat Twc = pKF->GetPoseInverse();
                     for(KeyFrameSet::const_iterator sit=sChilds.begin();sit!=sChilds.end();sit++)
                     {
                         KeyFrame* pChild = *sit;
@@ -830,7 +830,7 @@ void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
                             continue;
                         if(pChild->mnBAGlobalForKF!=nLoopKF)
                         {
-                            cv::Mat Tchildc = pChild->GetPose()*Twc;
+                            mcv::Mat Tchildc = pChild->GetPose()*Twc;
                             if(!Tchildc.empty() && !pKF->mTcwGBA.empty() && Tchildc.cols == pKF->mTcwGBA.rows)
                             {
                                 pChild->mTcwGBA = Tchildc*pKF->mTcwGBA;
@@ -875,14 +875,14 @@ void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
                         if(pRefKF && !pRefKF->isBad() && pRefKF->mnBAGlobalForKF==nLoopKF && !pRefKF->mTcwBefGBA.empty())
                         {
                             // 映射到未校正的相机
-                            cv::Mat Rcw = pRefKF->mTcwBefGBA.rowRange(0,3).colRange(0,3);
-                            cv::Mat tcw = pRefKF->mTcwBefGBA.rowRange(0,3).col(3);
-                            cv::Mat Xc = Rcw*pMP->GetWorldPos()+tcw;
+                            mcv::Mat Rcw = pRefKF->mTcwBefGBA.rowRange(0,3).colRange(0,3);
+                            mcv::Mat tcw = pRefKF->mTcwBefGBA.rowRange(0,3).col(3);
+                            mcv::Mat Xc = Rcw*pMP->GetWorldPos()+tcw;
 
                             // 使用校正后的相机反向投影
-                            cv::Mat Twc = pRefKF->GetPoseInverse();
-                            cv::Mat Rwc = Twc.rowRange(0,3).colRange(0,3);
-                            cv::Mat twc = Twc.rowRange(0,3).col(3);
+                            mcv::Mat Twc = pRefKF->GetPoseInverse();
+                            mcv::Mat Rwc = Twc.rowRange(0,3).colRange(0,3);
+                            mcv::Mat twc = Twc.rowRange(0,3).col(3);
 
                             pMP->SetWorldPos(Rwc*Xc+twc);
                         }
