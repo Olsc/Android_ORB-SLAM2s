@@ -15,18 +15,35 @@ get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../.."
 message(STATUS "[CMake] 检测到的项目根目录路径: ${REPO_ROOT}")
 
 # ----------------------------------------------------------------------------
-# 2. 内置 OpenCV 源码集成配置 (使用 Thirdparty/opencv 源码构建静态库)
+# 2. 演示程序的 OpenCV（视频采集与界面）：自动获取源码并构建静态库
 # ----------------------------------------------------------------------------
 find_package(Threads REQUIRED)
 
-set(OPENCV_SRC_DIR "${REPO_ROOT}/MenthaAR/src/main/cpp/Thirdparty/opencv")
-message(STATUS "[CMake] 使用内置 OpenCV 源码目录: ${OPENCV_SRC_DIR}")
+# SLAM 引擎自身不依赖 OpenCV；本演示程序仅用它做视频采集与界面。
+# 可用 -DMENTHA_OPENCV_SRC_DIR=<OpenCV 源码目录> 指定已有源码，否则配置时自动下载固定版本的 OpenCV 源码并静态编译
+set(MENTHA_OPENCV_SRC_DIR "" CACHE PATH "已有的 OpenCV 源码目录（留空则自动下载）")
+if(MENTHA_OPENCV_SRC_DIR)
+    set(OPENCV_SRC_DIR "${MENTHA_OPENCV_SRC_DIR}")
+else()
+    include(FetchContent)
+    FetchContent_Declare(mentha_opencv
+        URL https://github.com/opencv/opencv/archive/08da8bc27a49ee819ff0c1e26981e36b449eefa6.tar.gz)
+    FetchContent_GetProperties(mentha_opencv)
+    if(NOT mentha_opencv_POPULATED)
+        if(POLICY CMP0169)
+            cmake_policy(SET CMP0169 OLD)
+        endif()
+        FetchContent_Populate(mentha_opencv)
+    endif()
+    set(OPENCV_SRC_DIR "${mentha_opencv_SOURCE_DIR}")
+endif()
+message(STATUS "[CMake] OpenCV 源码目录: ${OPENCV_SRC_DIR}")
 
-# 强制配置 OpenCV 编译参数，仅构建 SLAM 所需的核心模块 (core, imgproc, features2d, flann, calib3d)
+# 强制配置 OpenCV 编译参数，仅构建 SLAM 所需的核心模块 (core, imgproc；SLAM 引擎自身不依赖 OpenCV，这些模块仅供演示程序的视频与界面使用)
 # Ubuntu 桌面版本额外需要 videoio, imgcodecs, highgui 模块用于相机/视频捕获和 GUI 显示
 # Windows 平台由 videoio 内置 MSMF 后端与 highgui 内置 Win32 UI 提供同等能力，无需 GTK/FFmpeg
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
-set(BUILD_LIST "core,imgproc,features2d,flann,calib3d,videoio,imgcodecs,highgui" CACHE STRING "List of modules to build" FORCE)
+set(BUILD_LIST "core,imgproc,videoio,imgcodecs,highgui" CACHE STRING "List of modules to build" FORCE)
 set(BUILD_opencv_apps OFF CACHE BOOL "Build apps" FORCE)
 set(BUILD_opencv_js OFF CACHE BOOL "Build js" FORCE)
 set(BUILD_ANDROID_PROJECTS OFF CACHE BOOL "Build Android projects" FORCE)
@@ -248,6 +265,10 @@ add_library(MenthaAR_Engine STATIC
     ${REPO_ROOT}/MenthaAR/src/main/cpp/src/KeyFrameDatabase.cc
     ${REPO_ROOT}/MenthaAR/src/main/cpp/src/Sim3Solver.cc
     ${REPO_ROOT}/MenthaAR/src/main/cpp/src/Initializer.cc
+    ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/fast.cc
+    ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/imgproc.cc
+    ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/mat.cc
+    ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/decomp.cc
 
     # 底层通用实用组件
     ${REPO_ROOT}/MenthaAR/src/main/cpp/UIUtils.cpp
@@ -255,6 +276,12 @@ add_library(MenthaAR_Engine STATIC
     ${REPO_ROOT}/MenthaAR/src/main/cpp/Matrix.cpp
     ${REPO_ROOT}/MenthaAR/src/main/cpp/profiler/MenthaProfiler.cpp
 )
+
+# mcv 数值文件关闭浮点乘加融合，使矩阵与分解的结果在各平台一致
+set_source_files_properties(
+    ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/mat.cc
+    ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/decomp.cc
+    PROPERTIES COMPILE_FLAGS "-ffp-contract=off")
 
 # ----------------------------------------------------------------------------
 # CPU 指令集自动探测与优化配置 (兼顾极致性能与老旧 CPU / 虚拟机兼容性)
@@ -307,9 +334,6 @@ target_link_libraries(MenthaAR_Windows
     g2o
     opencv_core
     opencv_imgproc
-    opencv_features2d
-    opencv_flann
-    opencv_calib3d
     opencv_videoio
     opencv_imgcodecs
     opencv_highgui
@@ -330,9 +354,6 @@ target_link_libraries(MenthaAR_Benchmark
     g2o
     opencv_core
     opencv_imgproc
-    opencv_features2d
-    opencv_flann
-    opencv_calib3d
     opencv_videoio
     opencv_imgcodecs
     opencv_highgui

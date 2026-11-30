@@ -67,9 +67,12 @@
 
 #include "PnPsolver.h"
 
+#include "mcv/linalg.h"
+#include "mcv/types.h"
+
 #include <vector>
 #include <cmath>
-#include <opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 #include "Thirdparty/DBoW2/DUtils/Random.h"
 #include <algorithm>
 
@@ -77,6 +80,29 @@ using namespace std;
 
 namespace ORB_SLAM2
 {
+
+namespace
+{
+
+inline double dmGet(const DMat* M, int i, int j) { return M->db[i * M->cols + j]; }
+inline void dmSet(DMat* M, int i, int j, double v) { M->db[i * M->cols + j] = v; }
+
+// n x n 方阵的 SVD：w 为奇异值，ut 输出 U 的转置（每行一个左奇异向量），vt（可空）输出 Vt
+void SvdSquare(const double* a, int n, double* w, double* ut, double* vt)
+{
+    std::vector<double> mw, mu, mvt;
+    mcv::linalg::Svd<double>(a, n, n, 0, mw, mu, mvt);
+    for(int i = 0; i < n; i++) {
+        w[i] = mw[i];
+        for(int j = 0; j < n; j++) {
+            ut[n * i + j] = mu[n * j + i];
+            if(vt)
+                vt[n * i + j] = mvt[n * i + j];
+        }
+    }
+}
+
+}
 
 PnPsolver::PnPsolver(const Frame &F, const vector<MapPoint*> &vpMapPointMatches):
     pws(0), us(0), alphas(0), pcs(0), maximum_number_of_correspondences(0), number_of_correspondences(0), mnInliersi(0),
@@ -98,12 +124,12 @@ PnPsolver::PnPsolver(const Frame &F, const vector<MapPoint*> &vpMapPointMatches)
         {
             if(!pMP->isBad())
             {
-                const cv::KeyPoint &kp = F.mvKeysUn[i];
+                const mcv::KeyPoint &kp = F.mvKeysUn[i];
 
                 mvP2D.push_back(kp.pt);
                 mvSigma2.push_back(F.mvLevelSigma2[kp.octave]);
 
-                cv::Point3f Pw;
+                mcv::Point3f Pw;
                 pMP->GetWorldPos(Pw);
                 mvP3Dw.push_back(Pw);
 
@@ -122,6 +148,16 @@ PnPsolver::PnPsolver(const Frame &F, const vector<MapPoint*> &vpMapPointMatches)
     vc = F.cy;
 
     SetRansacParameters();
+}
+
+PnPsolver::PnPsolver(double _fu, double _fv, double _uc, double _vc):
+    pws(0), us(0), alphas(0), pcs(0), maximum_number_of_correspondences(0), number_of_correspondences(0), mnInliersi(0),
+    mnIterations(0), mnBestInliers(0), N(0), mLcg(0)
+{
+    fu = _fu;
+    fv = _fv;
+    uc = _uc;
+    vc = _vc;
 }
 
 PnPsolver::~PnPsolver()
@@ -171,13 +207,13 @@ void PnPsolver::SetRansacParameters(double probability, int minInliers, int maxI
         mvMaxError[i] = mvSigma2[i]*th2;
 }
 
-cv::Mat PnPsolver::find(vector<bool> &vbInliers, int &nInliers)
+mcv::Mat PnPsolver::find(vector<bool> &vbInliers, int &nInliers)
 {
     bool bFlag;
     return iterate(mRansacMaxIts,bFlag,vbInliers,nInliers);
 }
 
-cv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInliers, int &nInliers)
+mcv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInliers, int &nInliers)
 {
     try {
         bNoMore = false;
@@ -189,7 +225,7 @@ cv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInlie
         if(N<mRansacMinInliers)
         {
             bNoMore = true;
-            return cv::Mat();
+            return mcv::Mat();
         }
 
         // 采样去重使用 used 位图
@@ -234,11 +270,11 @@ cv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInlie
                     if((int)mvbInliersi.size()!=N) mvbInliersi.resize(N);
                     mnBestInliers = mnInliersi;
 
-                    cv::Mat Rcw(3,3,CV_64F,mRi);
-                    cv::Mat tcw(3,1,CV_64F,mti);
-                    Rcw.convertTo(Rcw,CV_32F);
-                    tcw.convertTo(tcw,CV_32F);
-                    mBestTcw = cv::Mat::eye(4,4,CV_32F);
+                    mcv::Mat Rcw(3,3,MCV_64F,mRi);
+                    mcv::Mat tcw(3,1,MCV_64F,mti);
+                    Rcw.convertTo(Rcw,MCV_32F);
+                    tcw.convertTo(tcw,MCV_32F);
+                    mBestTcw = mcv::Mat::eye(4,4,MCV_32F);
                     Rcw.copyTo(mBestTcw.rowRange(0,3).colRange(0,3));
                     tcw.copyTo(mBestTcw.rowRange(0,3).col(3));
 
@@ -293,16 +329,16 @@ cv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInlie
             }
         }
 
-        return cv::Mat();
-    } catch(const cv::Exception& e) {
+        return mcv::Mat();
+    } catch(const mcv::Exception& e) {
         LOGE("PnP求解器::OpenCV异常: %s", e.what());
-        return cv::Mat();
+        return mcv::Mat();
     } catch(const std::exception& e) {
         LOGE("PnP求解器::标准异常: %s", e.what());
-        return cv::Mat();
+        return mcv::Mat();
     } catch(...) {
         LOGE("PnP求解器::未知异常");
-        return cv::Mat();
+        return mcv::Mat();
     }
 }
 
@@ -340,11 +376,11 @@ bool PnPsolver::Refine()
 
     if(mnInliersi>mRansacMinInliers)
     {
-        cv::Mat Rcw(3,3,CV_64F,mRi);
-        cv::Mat tcw(3,1,CV_64F,mti);
-        Rcw.convertTo(Rcw,CV_32F);
-        tcw.convertTo(tcw,CV_32F);
-        mRefinedTcw = cv::Mat::eye(4,4,CV_32F);
+        mcv::Mat Rcw(3,3,MCV_64F,mRi);
+        mcv::Mat tcw(3,1,MCV_64F,mti);
+        Rcw.convertTo(Rcw,MCV_32F);
+        tcw.convertTo(tcw,MCV_32F);
+        mRefinedTcw = mcv::Mat::eye(4,4,MCV_32F);
         Rcw.copyTo(mRefinedTcw.rowRange(0,3).colRange(0,3));
         tcw.copyTo(mRefinedTcw.rowRange(0,3).col(3));
         return true;
@@ -361,8 +397,8 @@ void PnPsolver::CheckInliers()
     // ((u-uc)*Zc-fu*Xc)^2 + ((v-vc)*Zc-fv*Yc)^2 < e^2*Zc^2
     for(int i=0; i<N; i++)
     {
-        const cv::Point3f &P3Dw = mvP3Dw[i];
-        const cv::Point2f &P2D = mvP2D[i];
+        const mcv::Point3f &P3Dw = mvP3Dw[i];
+        const mcv::Point2f &P2D = mvP2D[i];
 
         const double Xc = mRi[0][0]*P3Dw.x+mRi[0][1]*P3Dw.y+mRi[0][2]*P3Dw.z+mti[0];
         const double Yc = mRi[1][0]*P3Dw.x+mRi[1][1]*P3Dw.y+mRi[1][2]*P3Dw.z+mti[1];
@@ -437,19 +473,19 @@ void PnPsolver::choose_control_points(void)
 
   // 从参考点的PCA中获取C1、C2和C3：
   m_PW0_buffer.resize(number_of_correspondences * 3);
-  CvMat PW0 = cvMat(number_of_correspondences, 3, CV_64F, m_PW0_buffer.data());
+  DMat PW0 = {number_of_correspondences, 3, m_PW0_buffer.data()};
 
   double pw0tpw0[3 * 3], dc[3], uct[3 * 3];
-  CvMat PW0tPW0 = cvMat(3, 3, CV_64F, pw0tpw0);
-  CvMat DC      = cvMat(3, 1, CV_64F, dc);
-  CvMat UCt     = cvMat(3, 3, CV_64F, uct);
+  DMat PW0tPW0 = {3, 3, pw0tpw0};
+  DMat DC = {3, 1, dc};
+  DMat UCt = {3, 3, uct};
 
   for(int i = 0; i < number_of_correspondences; i++)
     for(int j = 0; j < 3; j++)
-      PW0.data.db[3 * i + j] = pws[3 * i + j] - cws[0][j];
+      PW0.db[3 * i + j] = pws[3 * i + j] - cws[0][j];
 
-  cvMulTransposed(&PW0, &PW0tPW0, 1);
-  cvSVD(&PW0tPW0, &DC, &UCt, 0, CV_SVD_MODIFY_A | CV_SVD_U_T);
+  mcv::linalg::MulTransposedAtA(PW0.db, number_of_correspondences, 3, pw0tpw0);
+  SvdSquare(pw0tpw0, 3, dc, uct, 0);
 
   for(int i = 1; i < 4; i++) {
     double k = sqrt(dc[i - 1] / number_of_correspondences);
@@ -489,9 +525,9 @@ void PnPsolver::compute_barycentric_coordinates(void)
     cc_inv[6] = c20 * invDet; cc_inv[7] = c21 * invDet; cc_inv[8] = c22 * invDet;
   } else {
     // 退化奇异情况兜底
-    CvMat CC     = cvMat(3, 3, CV_64F, cc);
-    CvMat CC_inv = cvMat(3, 3, CV_64F, cc_inv);
-    cvInvert(&CC, &CC_inv, CV_SVD);
+    DMat CC = {3, 3, cc};
+    DMat CC_inv = {3, 3, cc_inv};
+    mcv::linalg::InvertSVD<double>(cc, 3, 3, cc_inv);
   }
 
   double * ci = cc_inv;
@@ -508,10 +544,10 @@ void PnPsolver::compute_barycentric_coordinates(void)
   }
 }
 
-void PnPsolver::fill_M(CvMat * M,
+void PnPsolver::fill_M(DMat * M,
           const int row, const double * as, const double u, const double v)
 {
-  double * M1 = M->data.db + row * 12;
+  double * M1 = M->db + row * 12;
   double * M2 = M1 + 12;
 
   for(int i = 0; i < 4; i++) {
@@ -591,15 +627,15 @@ double PnPsolver::compute_pose(double R[3][3], double t[3])
   }
 
   double d[12], ut[12 * 12];
-  CvMat MtM = cvMat(12, 12, CV_64F, mtm);
-  CvMat D   = cvMat(12,  1, CV_64F, d);
-  CvMat Ut  = cvMat(12, 12, CV_64F, ut);
+  DMat MtM = {12, 12, mtm};
+  DMat D = {12, 1, d};
+  DMat Ut = {12, 12, ut};
 
-  cvSVD(&MtM, &D, &Ut, 0, CV_SVD_MODIFY_A | CV_SVD_U_T);
+  SvdSquare(mtm, 12, d, ut, 0);
 
   double l_6x10[6 * 10], rho[6];
-  CvMat L_6x10 = cvMat(6, 10, CV_64F, l_6x10);
-  CvMat Rho    = cvMat(6,  1, CV_64F, rho);
+  DMat L_6x10 = {6, 10, l_6x10};
+  DMat Rho = {6, 1, rho};
 
   compute_L_6x10(ut, l_6x10);
   compute_rho(rho);
@@ -692,12 +728,8 @@ void PnPsolver::estimate_R_and_t(double R[3][3], double t[3])
   }
 
   double abt[3 * 3], abt_d[3], abt_u[3 * 3], abt_v[3 * 3];
-  CvMat ABt   = cvMat(3, 3, CV_64F, abt);
-  CvMat ABt_D = cvMat(3, 1, CV_64F, abt_d);
-  CvMat ABt_U = cvMat(3, 3, CV_64F, abt_u);
-  CvMat ABt_V = cvMat(3, 3, CV_64F, abt_v);
 
-  cvSetZero(&ABt);
+  for(int k = 0; k < 9; k++) abt[k] = 0.0;
   for(int i = 0; i < number_of_correspondences; i++) {
     double * pc = pcs + 3 * i;
     double * pw = pws + 3 * i;
@@ -709,7 +741,16 @@ void PnPsolver::estimate_R_and_t(double R[3][3], double t[3])
     }
   }
 
-  cvSVD(&ABt, &ABt_D, &ABt_U, &ABt_V, CV_SVD_MODIFY_A);
+  {
+    // ABt = U * diag(D) * Vt：U 按行存放，V 为 Vt 的转置
+    double ut_[3 * 3], vt_[3 * 3];
+    SvdSquare(abt, 3, abt_d, ut_, vt_);
+    for(int i = 0; i < 3; i++)
+      for(int j = 0; j < 3; j++) {
+        abt_u[3 * i + j] = ut_[3 * j + i];
+        abt_v[3 * i + j] = vt_[3 * j + i];
+      }
+  }
 
   for(int i = 0; i < 3; i++)
     for(int j = 0; j < 3; j++)
@@ -761,21 +802,21 @@ double PnPsolver::compute_R_and_t(const double * ut, const double * betas,
 // betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]
 // betas_approx_1 = [B11 B12     B13         B14]
 
-void PnPsolver::find_betas_approx_1(const CvMat * L_6x10, const CvMat * Rho,
+void PnPsolver::find_betas_approx_1(const DMat * L_6x10, const DMat * Rho,
                    double * betas)
 {
   double l_6x4[6 * 4], b4[4];
-  CvMat L_6x4 = cvMat(6, 4, CV_64F, l_6x4);
-  CvMat B4    = cvMat(4, 1, CV_64F, b4);
+  DMat L_6x4 = {6, 4, l_6x4};
+  DMat B4 = {4, 1, b4};
 
   for(int i = 0; i < 6; i++) {
-    cvmSet(&L_6x4, i, 0, cvmGet(L_6x10, i, 0));
-    cvmSet(&L_6x4, i, 1, cvmGet(L_6x10, i, 1));
-    cvmSet(&L_6x4, i, 2, cvmGet(L_6x10, i, 3));
-    cvmSet(&L_6x4, i, 3, cvmGet(L_6x10, i, 6));
+    dmSet(&L_6x4, i, 0, dmGet(L_6x10, i, 0));
+    dmSet(&L_6x4, i, 1, dmGet(L_6x10, i, 1));
+    dmSet(&L_6x4, i, 2, dmGet(L_6x10, i, 3));
+    dmSet(&L_6x4, i, 3, dmGet(L_6x10, i, 6));
   }
 
-  cvSolve(&L_6x4, Rho, &B4, CV_SVD);
+  mcv::linalg::SolveSVD<double>(l_6x4, 6, 4, Rho->db, 1, b4);
 
   if (b4[0] < 0) {
     betas[0] = sqrt(-b4[0]);
@@ -793,20 +834,20 @@ void PnPsolver::find_betas_approx_1(const CvMat * L_6x10, const CvMat * Rho,
 // betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]
 // betas_approx_2 = [B11 B12 B22                            ]
 
-void PnPsolver::find_betas_approx_2(const CvMat * L_6x10, const CvMat * Rho,
+void PnPsolver::find_betas_approx_2(const DMat * L_6x10, const DMat * Rho,
                    double * betas)
 {
   double l_6x3[6 * 3], b3[3];
-  CvMat L_6x3  = cvMat(6, 3, CV_64F, l_6x3);
-  CvMat B3     = cvMat(3, 1, CV_64F, b3);
+  DMat L_6x3 = {6, 3, l_6x3};
+  DMat B3 = {3, 1, b3};
 
   for(int i = 0; i < 6; i++) {
-    cvmSet(&L_6x3, i, 0, cvmGet(L_6x10, i, 0));
-    cvmSet(&L_6x3, i, 1, cvmGet(L_6x10, i, 1));
-    cvmSet(&L_6x3, i, 2, cvmGet(L_6x10, i, 2));
+    dmSet(&L_6x3, i, 0, dmGet(L_6x10, i, 0));
+    dmSet(&L_6x3, i, 1, dmGet(L_6x10, i, 1));
+    dmSet(&L_6x3, i, 2, dmGet(L_6x10, i, 2));
   }
 
-  cvSolve(&L_6x3, Rho, &B3, CV_SVD);
+  mcv::linalg::SolveSVD<double>(l_6x3, 6, 3, Rho->db, 1, b3);
 
   if (b3[0] < 0) {
     betas[0] = sqrt(-b3[0]);
@@ -825,22 +866,22 @@ void PnPsolver::find_betas_approx_2(const CvMat * L_6x10, const CvMat * Rho,
 // betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]
 // betas_approx_3 = [B11 B12 B22 B13 B23                    ]
 
-void PnPsolver::find_betas_approx_3(const CvMat * L_6x10, const CvMat * Rho,
+void PnPsolver::find_betas_approx_3(const DMat * L_6x10, const DMat * Rho,
                    double * betas)
 {
   double l_6x5[6 * 5], b5[5];
-  CvMat L_6x5 = cvMat(6, 5, CV_64F, l_6x5);
-  CvMat B5    = cvMat(5, 1, CV_64F, b5);
+  DMat L_6x5 = {6, 5, l_6x5};
+  DMat B5 = {5, 1, b5};
 
   for(int i = 0; i < 6; i++) {
-    cvmSet(&L_6x5, i, 0, cvmGet(L_6x10, i, 0));
-    cvmSet(&L_6x5, i, 1, cvmGet(L_6x10, i, 1));
-    cvmSet(&L_6x5, i, 2, cvmGet(L_6x10, i, 2));
-    cvmSet(&L_6x5, i, 3, cvmGet(L_6x10, i, 3));
-    cvmSet(&L_6x5, i, 4, cvmGet(L_6x10, i, 4));
+    dmSet(&L_6x5, i, 0, dmGet(L_6x10, i, 0));
+    dmSet(&L_6x5, i, 1, dmGet(L_6x10, i, 1));
+    dmSet(&L_6x5, i, 2, dmGet(L_6x10, i, 2));
+    dmSet(&L_6x5, i, 3, dmGet(L_6x10, i, 3));
+    dmSet(&L_6x5, i, 4, dmGet(L_6x10, i, 4));
   }
 
-  cvSolve(&L_6x5, Rho, &B5, CV_SVD);
+  mcv::linalg::SolveSVD<double>(l_6x5, 6, 5, Rho->db, 1, b5);
 
   if (b5[0] < 0) {
     betas[0] = sqrt(-b5[0]);
@@ -907,7 +948,7 @@ void PnPsolver::compute_rho(double * rho)
 }
 
 void PnPsolver::compute_A_and_b_gauss_newton(const double * l_6x10, const double * rho,
-                    double betas[4], CvMat * A, CvMat * b)
+                    double betas[4], DMat * A, DMat * b)
 {
   // 预计算10个beta乘积
   const double b00 = betas[0]*betas[0], b01 = betas[0]*betas[1];
@@ -918,14 +959,14 @@ void PnPsolver::compute_A_and_b_gauss_newton(const double * l_6x10, const double
 
   for(int i = 0; i < 6; i++) {
     const double * rowL = l_6x10 + i * 10;
-    double * rowA = A->data.db + i * 4;
+    double * rowA = A->db + i * 4;
 
     rowA[0] = 2 * rowL[0] * betas[0] +     rowL[1] * betas[1] +     rowL[3] * betas[2] +     rowL[6] * betas[3];
     rowA[1] =     rowL[1] * betas[0] + 2 * rowL[2] * betas[1] +     rowL[4] * betas[2] +     rowL[7] * betas[3];
     rowA[2] =     rowL[3] * betas[0] +     rowL[4] * betas[1] + 2 * rowL[5] * betas[2] +     rowL[8] * betas[3];
     rowA[3] =     rowL[6] * betas[0] +     rowL[7] * betas[1] +     rowL[8] * betas[2] + 2 * rowL[9] * betas[3];
 
-    cvmSet(b, i, 0, rho[i] -
+    dmSet(b, i, 0, rho[i] -
        (
         rowL[0] * b00 +
         rowL[1] * b01 +
@@ -941,18 +982,18 @@ void PnPsolver::compute_A_and_b_gauss_newton(const double * l_6x10, const double
   }
 }
 
-void PnPsolver::gauss_newton(const CvMat * L_6x10, const CvMat * Rho,
+void PnPsolver::gauss_newton(const DMat * L_6x10, const DMat * Rho,
             double betas[4])
 {
   const int iterations_number = PNP_GN_ITERS;
 
   double a[6*4], b[6], x[4];
-  CvMat A = cvMat(6, 4, CV_64F, a);
-  CvMat B = cvMat(6, 1, CV_64F, b);
-  CvMat X = cvMat(4, 1, CV_64F, x);
+  DMat A = {6, 4, a};
+  DMat B = {6, 1, b};
+  DMat X = {4, 1, x};
 
   for(int k = 0; k < iterations_number; k++) {
-    compute_A_and_b_gauss_newton(L_6x10->data.db, Rho->data.db,
+    compute_A_and_b_gauss_newton(L_6x10->db, Rho->db,
                  betas, &A, &B);
     qr_solve(&A, &B, &X);
 
@@ -961,14 +1002,14 @@ void PnPsolver::gauss_newton(const CvMat * L_6x10, const CvMat * Rho,
   }
 }
 
-void PnPsolver::qr_solve(CvMat * A, CvMat * b, CvMat * X)
+void PnPsolver::qr_solve(DMat * A, DMat * b, DMat * X)
 {
   const int nr = A->rows; // 最大6
   const int nc = A->cols; // 最大4
   // 使用固定大小栈分配
   double A1[6], A2[6];
 
-  double * pA = A->data.db, * ppAkk = pA;
+  double * pA = A->db, * ppAkk = pA;
   for(int k = 0; k < nc; k++) {
     double * ppAik = ppAkk, eta = fabs(*ppAik);
     for(int i = k + 1; i < nr; i++) {
@@ -980,7 +1021,7 @@ void PnPsolver::qr_solve(CvMat * A, CvMat * b, CvMat * X)
     if (eta == 0) {
       // 退化列：把增量置零（本次高斯牛顿步不更新），结果有定义且与"奇异系统无解"一致
       A1[k] = A2[k] = 0.0;
-      double * pX = X->data.db;
+      double * pX = X->db;
       for(int i = 0; i < nc; i++) pX[i] = 0.0;
       return;
     } else {
@@ -1014,7 +1055,7 @@ void PnPsolver::qr_solve(CvMat * A, CvMat * b, CvMat * X)
   }
 
   // b <- Qt b
-  double * ppAjj = pA, * pb = b->data.db;
+  double * ppAjj = pA, * pb = b->db;
   for(int j = 0; j < nc; j++) {
     double * ppAij = ppAjj, tau = 0;
     for(int i = j; i < nr; i++)    {
@@ -1031,7 +1072,7 @@ void PnPsolver::qr_solve(CvMat * A, CvMat * b, CvMat * X)
   }
 
   // X = R-1 b
-  double * pX = X->data.db;
+  double * pX = X->db;
   pX[nc - 1] = pb[nc - 1] / A2[nc - 1];
   for(int i = nc - 2; i >= 0; i--) {
     double * ppAij = pA + i * nc + (i + 1), sum = 0;
@@ -1111,6 +1152,145 @@ void PnPsolver::mat_to_quat(const double R[3][3], double q[4])
   q[1] *= scale;
   q[2] *= scale;
   q[3] *= scale;
+}
+
+// 与 OpenCV 的 RANSACUpdateNumIters 相同：由当前内点率重估所需迭代数
+static int RansacUpdateNumIters(double p, double ep, int modelPoints, int maxIters)
+{
+    p = std::max(p, 0.);
+    p = std::min(p, 1.);
+    ep = std::max(ep, 0.);
+    ep = std::min(ep, 1.);
+
+    double num = std::max(1. - p, DBL_MIN);
+    double denom = 1. - std::pow(1. - ep, modelPoints);
+    if(denom < DBL_MIN)
+        return 0;
+
+    num = std::log(num);
+    denom = std::log(denom);
+
+    return denom >= 0 || -num >= maxIters * (-denom) ? maxIters : mcv::Round(num / denom);
+}
+
+bool PnPsolver::SolveEpnp(const vector<mcv::Point3f> &pts3d, const vector<mcv::Point2f> &pts2d, double R[3][3], double t[3])
+{
+    const int n = (int)pts3d.size();
+    if(n < 4 || pts2d.size() != pts3d.size())
+        return false;
+    set_maximum_number_of_correspondences(n);
+    reset_correspondences();
+    for(int i = 0; i < n; i++)
+        add_correspondence(pts3d[i].x, pts3d[i].y, pts3d[i].z, pts2d[i].x, pts2d[i].y);
+    compute_pose(R, t);
+    for(int i = 0; i < 3; i++) {
+        if(!std::isfinite(t[i]))
+            return false;
+        for(int j = 0; j < 3; j++)
+            if(!std::isfinite(R[i][j]))
+                return false;
+    }
+    return true;
+}
+
+bool PnPsolver::SolveEpnpRansac(const vector<mcv::Point3f> &pts3d, const vector<mcv::Point2f> &pts2d, float reprojErr, int iterations,
+                                double confidence, double R[3][3], double t[3], vector<int> &inliers)
+{
+    inliers.clear();
+    const int count = (int)pts3d.size();
+    if(count < 4 || pts2d.size() != pts3d.size())
+        return false;
+
+    const int modelPoints = (count == 4) ? 4 : 5;
+    if(count == modelPoints) {
+        if(!SolveEpnp(pts3d, pts2d, R, t))
+            return false;
+        for(int i = 0; i < count; i++)
+            inliers.push_back(i);
+        return true;
+    }
+
+    // 与 OpenCV 同一随机数序列（种子为全 1），样本不重复
+    mcv::Rng32 rng(~(uint64_t)0);
+    const float thresh2 = (float)((double)reprojErr * (double)reprojErr);
+
+    vector<mcv::Point3f> s3(modelPoints);
+    vector<mcv::Point2f> s2(modelPoints);
+    vector<uint8_t> mask(count), bestMask(count, 0);
+    double bestR[3][3], bestT[3];
+    int maxGoodCount = 0;
+    int niters = std::max(iterations, 1);
+
+    for(int iter = 0; iter < niters; iter++) {
+        int idx[8];
+        bool found = false;
+        for(int attempt = 0; attempt < 10000 && !found; attempt++) {
+            for(int i = 0; i < modelPoints; i++) {
+                int k;
+                for(k = (int)(rng.Next() % (unsigned)count);
+                    std::find(idx, idx + i, k) != idx + i;
+                    k = (int)(rng.Next() % (unsigned)count))
+                {}
+                idx[i] = k;
+                s3[i] = pts3d[k];
+                s2[i] = pts2d[k];
+            }
+            found = true;
+        }
+        if(!found)
+            break;
+
+        double Rm[3][3], tm[3];
+        if(!SolveEpnp(s3, s2, Rm, tm))
+            continue;
+
+        // 重投影误差：先在 double 中投影并存为 float，再按 float 做差，误差平方为 float
+        int goodCount = 0;
+        for(int i = 0; i < count; i++) {
+            const double X = pts3d[i].x, Y = pts3d[i].y, Z = pts3d[i].z;
+            const double Xc = Rm[0][0] * X + Rm[0][1] * Y + Rm[0][2] * Z + tm[0];
+            const double Yc = Rm[1][0] * X + Rm[1][1] * Y + Rm[1][2] * Z + tm[1];
+            const double Zc = Rm[2][0] * X + Rm[2][1] * Y + Rm[2][2] * Z + tm[2];
+            const double invZ = Zc ? 1. / Zc : 1;
+            const float pu = (float)(fu * (Xc * invZ) + uc);
+            const float pv = (float)(fv * (Yc * invZ) + vc);
+            const float dx = pts2d[i].x - pu, dy = pts2d[i].y - pv;
+            const float err = (float)((double)dx * dx + (double)dy * dy);
+            const int f = err <= thresh2;
+            mask[i] = (uint8_t)f;
+            goodCount += f;
+        }
+
+        if(goodCount > std::max(maxGoodCount, modelPoints - 1)) {
+            bestMask.swap(mask);
+            for(int a = 0; a < 3; a++) {
+                bestT[a] = tm[a];
+                for(int b = 0; b < 3; b++)
+                    bestR[a][b] = Rm[a][b];
+            }
+            maxGoodCount = goodCount;
+            niters = RansacUpdateNumIters(confidence, (double)(count - goodCount) / count, modelPoints, niters);
+        }
+    }
+
+    if(maxGoodCount <= 0)
+        return false;
+
+    // 内点集合上再求一次（EPnP 模式无额外非线性精化）
+    vector<mcv::Point3f> in3;
+    vector<mcv::Point2f> in2;
+    for(int i = 0; i < count; i++) {
+        if(bestMask[i]) {
+            in3.push_back(pts3d[i]);
+            in2.push_back(pts2d[i]);
+            inliers.push_back(i);
+        }
+    }
+    if(!SolveEpnp(in3, in2, R, t)) {
+        inliers.clear();
+        return false;
+    }
+    return true;
 }
 
 } // namespace ORB_SLAM2

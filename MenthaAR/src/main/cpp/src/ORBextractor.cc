@@ -68,9 +68,7 @@
  * version 3, together with ORB-SLAM2.
  */
 
-#include <opencv2/core/core.hpp>
-#include <opencv2/features2d/features2d.hpp>
-#include <opencv2/imgproc/imgproc.hpp>
+#include "mcv/mcv.h"
 #include <vector>
 #include <algorithm>
 #include <memory>
@@ -80,8 +78,11 @@
 #include "Config.h"
 #include "Common.h"
 #include "MenthaProfiler.h"
+#include <iterator>
+#include "mcv/fast.h"
+#include "mcv/imgproc.h"
 
-using namespace cv;
+using namespace mcv;
 using namespace std;
 
 namespace ORB_SLAM2
@@ -574,7 +575,7 @@ void ORBextractor::InitLUT() {
 
     // 对每个角度 (0-359度)
     for(int angle = 0; angle < 360; angle++) {
-        const float rad = angle * (float)CV_PI / 180.0f;
+        const float rad = angle * (float)MCV_PI / 180.0f;
         const float a = cos(rad);
         const float b = sin(rad);
 
@@ -585,8 +586,8 @@ void ORBextractor::InitLUT() {
 
             // 预计算旋转后的坐标偏移
             // 原始公式: x' = x*a - y*b, y' = x*b + y*a
-            descriptorOffsetLUT[angle][i].dy = cvRound(x * b + y * a);
-            descriptorOffsetLUT[angle][i].dx = cvRound(x * a - y * b);
+            descriptorOffsetLUT[angle][i].dy = mcv::Round(x * b + y * a);
+            descriptorOffsetLUT[angle][i].dx = mcv::Round(x * a - y * b);
             s_DescMaxAbsOffset = std::max(s_DescMaxAbsOffset, std::max(std::abs(descriptorOffsetLUT[angle][i].dy),
                                                                        std::abs(descriptorOffsetLUT[angle][i].dx)));
         }
@@ -631,7 +632,7 @@ ORBextractor::ORBextractor(int _nfeatures, float _scaleFactor, int _nlevels,
     int sumFeatures = 0;
     for( int level = 0; level < nlevels-1; level++ )
     {
-        mnFeaturesPerLevel[level] = cvRound(nDesiredFeaturesPerScale);
+        mnFeaturesPerLevel[level] = mcv::Round(nDesiredFeaturesPerScale);
         sumFeatures += mnFeaturesPerLevel[level];
         nDesiredFeaturesPerScale *= factor;
     }
@@ -644,15 +645,14 @@ ORBextractor::ORBextractor(int _nfeatures, float _scaleFactor, int _nlevels,
     // 初始化描述子偏移量查找表 (如果尚未初始化，则计算)
     InitLUT();
 
-    // 用于计算方向
     // 预先计算圆形补丁中每一行的结束位置
     umax.resize(ORB_HALF_PATCH_SIZE + 1);
 
-    int v, v0, vmax = cvFloor(ORB_HALF_PATCH_SIZE * sqrt(2.f) / 2 + 1);
-    int vmin = cvCeil(ORB_HALF_PATCH_SIZE * sqrt(2.f) / 2);
+    int v, v0, vmax = mcv::Floor(ORB_HALF_PATCH_SIZE * sqrt(2.f) / 2 + 1);
+    int vmin = mcv::Ceil(ORB_HALF_PATCH_SIZE * sqrt(2.f) / 2);
     const double hp2 = ORB_HALF_PATCH_SIZE*ORB_HALF_PATCH_SIZE;
     for (v = 0; v <= vmax; ++v)
-        umax[v] = cvRound(sqrt(hp2 - v * v));
+        umax[v] = mcv::Round(sqrt(hp2 - v * v));
 
     // 确保对称性
     for (v = ORB_HALF_PATCH_SIZE, v0 = 0; v >= vmin; --v)
@@ -737,7 +737,7 @@ struct OctNodeList
 };
 
 // 把节点四等分：子节点按 n1..n4 顺序前插（空子节点不插入），childIds 返回各子节点下标或 -1
-void DivideOctNode(int pid, const vector<cv::KeyPoint>& keys, OctNodeList& L, std::vector<int>& pool,
+void DivideOctNode(int pid, const vector<mcv::KeyPoint>& keys, OctNodeList& L, std::vector<int>& pool,
                    std::vector<uint8_t>& tag, int childIds[4])
 {
     const OctNode p = L.nodes[pid];
@@ -772,7 +772,7 @@ void DivideOctNode(int pid, const vector<cv::KeyPoint>& keys, OctNodeList& L, st
     int cnt[4] = {0, 0, 0, 0};
     for (int k = 0; k < p.count; ++k)
     {
-        const cv::KeyPoint& kp = keys[pool[p.begin + k]];
+        const mcv::KeyPoint& kp = keys[pool[p.begin + k]];
         const int q = (kp.pt.x < splitX) ? (kp.pt.y < splitY ? 0 : 2) : (kp.pt.y < splitY ? 1 : 3);
         tag[k] = (uint8_t)q;
         ++cnt[q];
@@ -801,7 +801,7 @@ void DivideOctNode(int pid, const vector<cv::KeyPoint>& keys, OctNodeList& L, st
 
 } // namespace
 
-vector<cv::KeyPoint> ORBextractor::DistributeOctTree(const vector<cv::KeyPoint>& vToDistributeKeys, const int &minX,
+vector<mcv::KeyPoint> ORBextractor::DistributeOctTree(const vector<mcv::KeyPoint>& vToDistributeKeys, const int &minX,
                                        const int &maxX, const int &minY, const int &maxY, const int &N, const int &level)
 {
     // 节点、下标池与划分标签按线程复用
@@ -940,7 +940,7 @@ vector<cv::KeyPoint> ORBextractor::DistributeOctTree(const vector<cv::KeyPoint>&
     }
 
     // 保留每个节点中响应最大的点（同响应取先出现者）
-    vector<cv::KeyPoint> vResultKeys;
+    vector<mcv::KeyPoint> vResultKeys;
     vResultKeys.reserve(nfeatures);
     for (int cur = L.head; cur >= 0; cur = L.nodes[cur].next)
     {
@@ -962,7 +962,18 @@ vector<cv::KeyPoint> ORBextractor::DistributeOctTree(const vector<cv::KeyPoint>&
     return vResultKeys;
 }
 
-void ORBextractor::detectAndOrientLevels(const cv::Range& range,
+// 在子图上做 FAST-9 检测并带非极大抑制，结果坐标相对子图左上角
+static void DetectFast(const mcv::Mat& roi, int threshold, vector<mcv::KeyPoint>& keys)
+{
+    static thread_local mcv::Fast9 detector;
+    static thread_local std::vector<mcv::FastHit> hits;
+    detector.Detect(roi.data, roi.step, roi.cols, roi.rows, threshold, true, hits);
+    keys.resize(hits.size());
+    for (size_t i = 0; i < hits.size(); ++i)
+        keys[i] = mcv::KeyPoint((float)hits[i].x, (float)hits[i].y, 7.f, -1, (float)hits[i].score);
+}
+
+void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
                                           vector<vector<KeyPoint>>& allKeypoints)
 {
     const float W = ORB_FAST_GRID_CELL;
@@ -983,7 +994,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
         }
 
         // 候选点缓冲按线程复用，容量只增不减，跨层跨帧复用同一块内存
-        static thread_local vector<cv::KeyPoint> vToDistributeKeys;
+        static thread_local vector<mcv::KeyPoint> vToDistributeKeys;
         vToDistributeKeys.clear();
         vToDistributeKeys.reserve(nfeatures*ORB_CANDIDATE_RESERVE_FACTOR);
 
@@ -1006,14 +1017,14 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
 
         // 1. 全层用 iniThFAST 检测强角点。FAST 得分与阈值无关，得分 >= iniThFAST 的点只会被同样 >= iniThFAST 的邻点抑制，
         //    所以结果等于"阈值 minThFAST 全层检测后取响应 >= iniThFAST 的点"
-        const cv::Mat& levelImg = mvImagePyramid[level];
-        static thread_local vector<cv::KeyPoint> vAllKeys;
+        const mcv::Mat& levelImg = mvImagePyramid[level];
+        static thread_local vector<mcv::KeyPoint> vAllKeys;
         vAllKeys.clear();
         // 只在有效区四周各扩 4 像素的 ROI 上检测：有效区内每点的得分与非极大值抑制只依赖这一范围，结果与整层检测逐位相同
         {
             const int sx0 = std::max(0, minBorderX - 4), sy0 = std::max(0, minBorderY - 4);
             const int sx1 = std::min(levelImg.cols, maxBorderX + 4), sy1 = std::min(levelImg.rows, maxBorderY + 4);
-            FAST(levelImg(cv::Rect(sx0, sy0, sx1 - sx0, sy1 - sy0)), vAllKeys, iniThFAST, true);
+            DetectFast(levelImg(mcv::Rect(sx0, sy0, sx1 - sx0, sy1 - sy0)), iniThFAST, vAllKeys);
             for (size_t i = 0; i < vAllKeys.size(); ++i)
             {
                 vAllKeys[i].pt.x += (float)sx0;
@@ -1027,7 +1038,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
         static thread_local std::vector<int> cellOffsets;
         static thread_local std::vector<int> cellHeads;
         static thread_local std::vector<int> keyCellIndices;
-        static thread_local std::vector<cv::KeyPoint> sortedKeys;
+        static thread_local std::vector<mcv::KeyPoint> sortedKeys;
 
         if (cellCounts.size() < (size_t)nCells) cellCounts.resize(nCells);
         std::fill(cellCounts.begin(), cellCounts.begin() + nCells, 0);
@@ -1037,7 +1048,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
 
         for(size_t i = 0; i < vAllKeys.size(); ++i)
         {
-            const cv::KeyPoint& kp = vAllKeys[i];
+            const mcv::KeyPoint& kp = vAllKeys[i];
             const int x_glob = (int)kp.pt.x;
             const int y_glob = (int)kp.pt.y;
             if(x_glob < minBorderX || x_glob >= maxBorderX || y_glob < minBorderY || y_glob >= maxBorderY)
@@ -1078,7 +1089,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
 
         // 3. 逐格取强角点；没有强角点的格以 minThFAST 重检，取回该格的全部弱角点。
         //    同一行相邻的空格合并为一个 ROI 只检测一次；ROI 在格四周各扩 4 像素（FAST 圆周半径 3 + 非极大值抑制邻域 1），格内点的得分与抑制结果与全层检测一致
-        static thread_local vector<cv::KeyPoint> vWeakKeys;
+        static thread_local vector<mcv::KeyPoint> vWeakKeys;
         static thread_local std::vector<int> weakRunCell, weakRunOffsets, weakRunOrder;
         for(int cellIdx = 0; cellIdx < nCells; )
         {
@@ -1088,7 +1099,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
             {
                 for(int k = start; k < end; ++k)
                 {
-                    cv::KeyPoint kp = sortedKeys[k];
+                    mcv::KeyPoint kp = sortedKeys[k];
                     kp.pt.x -= minBorderX;
                     kp.pt.y -= minBorderY;
                     vToDistributeKeys.push_back(kp);
@@ -1114,7 +1125,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
             const int y0 = std::max(0, minBorderY + rowMin[rr] - 4);
             const int y1 = std::min(levelImg.rows - 1, minBorderY + rowMax[rr] + 4);
             vWeakKeys.clear();
-            FAST(levelImg(cv::Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1)), vWeakKeys, minThFAST, true);
+            DetectFast(levelImg(mcv::Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1)), minThFAST, vWeakKeys);
 
             // 弱角点按所属格稳定分桶，桶内保持检测输出的行优先顺序
             const size_t nWeak = vWeakKeys.size();
@@ -1122,7 +1133,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
             weakRunOffsets.assign(nRun + 1, 0);
             for (size_t k = 0; k < nWeak; ++k)
             {
-                cv::KeyPoint& kp = vWeakKeys[k];
+                mcv::KeyPoint& kp = vWeakKeys[k];
                 kp.pt.x += (float)x0;
                 kp.pt.y += (float)y0;
                 const int x_glob = (int)kp.pt.x;
@@ -1154,7 +1165,7 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
                 const int b = (r == 0) ? 0 : weakRunOffsets[r - 1];
                 for (int p = b; p < weakRunOffsets[r]; ++p)
                 {
-                    cv::KeyPoint kp = vWeakKeys[weakRunOrder[p]];
+                    mcv::KeyPoint kp = vWeakKeys[weakRunOrder[p]];
                     kp.pt.x -= minBorderX;
                     kp.pt.y -= minBorderY;
                     vToDistributeKeys.push_back(kp);
@@ -1185,15 +1196,15 @@ void ORBextractor::detectAndOrientLevels(const cv::Range& range,
     }
 }
 
-void ORBextractor::operator()( InputArray _image, InputArray _mask, vector<KeyPoint>& _keypoints,
-                      OutputArray _descriptors)
+void ORBextractor::operator()( const Mat& _image, const Mat& _mask, vector<KeyPoint>& _keypoints,
+                      Mat& _descriptors)
 {
     VT_PROFILE_FUNCTION();
     if(_image.empty())
         return;
 
-    Mat image = _image.getMat();
-    assert(image.type() == CV_8UC1 );
+    const Mat& image = _image;
+    assert(image.type() == MCV_8UC1 );
 
     // 预计算尺度金字塔
     ComputePyramid(image);
@@ -1204,7 +1215,7 @@ void ORBextractor::operator()( InputArray _image, InputArray _mask, vector<KeyPo
     // 各层在当前线程顺序处理：层间数据独立，输出与层顺序无关
     {
         VT_PROFILE_SCOPE("ORB_Detect+Orient");
-        detectAndOrientLevels(cv::Range(0, nlevels), allKeypoints);
+        detectAndOrientLevels(mcv::Range(0, nlevels), allKeypoints);
     }
 
     int nkeypoints = 0;
@@ -1218,8 +1229,8 @@ void ORBextractor::operator()( InputArray _image, InputArray _mask, vector<KeyPo
         return;
     }
 
-    _descriptors.create(nkeypoints, ORB_DESC_COLS, CV_8U);
-    Mat descriptors = _descriptors.getMat();
+    _descriptors.create(nkeypoints, ORB_DESC_COLS, MCV_8U);
+    Mat& descriptors = _descriptors;
 
     // 顺序地将结果收集到连续数组，并建立 level 到描述子行号的偏移映射
     _keypoints.resize(nkeypoints);
@@ -1245,7 +1256,7 @@ void ORBextractor::operator()( InputArray _image, InputArray _mask, vector<KeyPo
 
     {
         VT_PROFILE_SCOPE("ORB_Blur+Desc");
-        blurAndComputeDescriptors(cv::Range(0, nlevels), levelDescOffset, _keypoints, descriptors);
+        blurAndComputeDescriptors(mcv::Range(0, nlevels), levelDescOffset, _keypoints, descriptors);
     }
 }
 
@@ -1257,12 +1268,12 @@ inline static int mul110(int x) { return (x << 7) - (x << 4) - (x << 1); }
 
 // 1D 分离式定点高斯卷积：水平、垂直两趟，half-up 移位舍入 (val+256)>>9；只计算 roi 内的输出像素
 // roi 距图像边缘不足 3 像素时退回整图计算，边缘像素按对称折叠处理
-static void FastIntegerGaussianBlur7x7(const cv::Mat& srcPadded, cv::Mat& dstPadded, cv::Rect roi)
+static void FastIntegerGaussianBlur7x7(const mcv::Mat& srcPadded, mcv::Mat& dstPadded, mcv::Rect roi)
 {
     const int rows = srcPadded.rows;
     const int cols = srcPadded.cols;
     if (roi.x < 3 || roi.y < 3 || roi.x + roi.width > cols - 3 || roi.y + roi.height > rows - 3)
-        roi = cv::Rect(0, 0, cols, rows);
+        roi = mcv::Rect(0, 0, cols, rows);
     const int cx0 = roi.x, cx1 = roi.x + roi.width;
     const int ry0 = roi.y, ry1 = roi.y + roi.height;
     // 垂直趟需要 roi 上下各 3 行的水平趟结果
@@ -1371,7 +1382,7 @@ static void FastIntegerGaussianBlur7x7(const cv::Mat& srcPadded, cv::Mat& dstPad
 }
 
 void ORBextractor::blurAndComputeDescriptors(
-    const cv::Range& range, const vector<int>& levelDescOffset,
+    const mcv::Range& range, const vector<int>& levelDescOffset,
     vector<KeyPoint>& keypoints, Mat& descriptors)
 {
     for (int level = range.start; level < range.end; ++level)
@@ -1396,7 +1407,7 @@ void ORBextractor::blurAndComputeDescriptors(
             kxMin = std::min(kxMin, kx); kxMax = std::max(kxMax, kx);
             kyMin = std::min(kyMin, ky); kyMax = std::max(kyMax, ky);
         }
-        const cv::Rect blurRoi(kxMin - s_DescMaxAbsOffset + ORB_EDGE_THRESHOLD, kyMin - s_DescMaxAbsOffset + ORB_EDGE_THRESHOLD,
+        const mcv::Rect blurRoi(kxMin - s_DescMaxAbsOffset + ORB_EDGE_THRESHOLD, kyMin - s_DescMaxAbsOffset + ORB_EDGE_THRESHOLD,
                                kxMax - kxMin + 2 * s_DescMaxAbsOffset + 1, kyMax - kyMin + 2 * s_DescMaxAbsOffset + 1);
 
         // 对带边框的图像做定点 1D 可分离高斯模糊
@@ -1435,35 +1446,37 @@ void ORBextractor::blurAndComputeDescriptors(
     }
 }
 
-void ORBextractor::ComputePyramid(cv::Mat image)
+void ORBextractor::ComputePyramid(mcv::Mat image)
 {
     VT_PROFILE_FUNCTION();
     // 确保 padded 存储与金字塔层数匹配，首次或层数变化时 resize
     if (mvImagePyramidPadded.size() != (size_t)nlevels)
         mvImagePyramidPadded.resize(nlevels);
+    static thread_local mcv::Resizer resizer;
     for (int level = 0; level < nlevels; ++level)
     {
         float scale = mvInvScaleFactor[level];
-        Size sz(cvRound((float)image.cols*scale), cvRound((float)image.rows*scale));
+        Size sz(mcv::Round((float)image.cols*scale), mcv::Round((float)image.rows*scale));
         Size wholeSize(sz.width + ORB_EDGE_THRESHOLD*2, sz.height + ORB_EDGE_THRESHOLD*2);
 
         // 复用 padded mat：create() 在 size/type 不变时不会重新分配内存
         mvImagePyramidPadded[level].create(wholeSize, image.type());
-        cv::Mat& temp = mvImagePyramidPadded[level];
+        mcv::Mat& temp = mvImagePyramidPadded[level];
         mvImagePyramid[level] = temp(Rect(ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, sz.width, sz.height));
 
         // 计算调整大小后的图像
         if( level != 0 )
         {
-            resize(mvImagePyramid[level-1], mvImagePyramid[level], sz, 0, 0, cv::INTER_LINEAR);
-
-            copyMakeBorder(mvImagePyramid[level], temp, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD,
-                           BORDER_REFLECT_101+BORDER_ISOLATED);
+            const mcv::Mat& upper = mvImagePyramid[level-1];
+            mcv::Mat& cur = mvImagePyramid[level];
+            resizer.Linear8u(upper.data, upper.step, upper.cols, upper.rows, cur.data, cur.step, sz.width, sz.height);
+            mcv::CopyMakeBorderReflect101(cur.data, cur.step, sz.width, sz.height, temp.data, temp.step,
+                                          ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD);
         }
         else
         {
-            copyMakeBorder(image, temp, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD,
-                           BORDER_REFLECT_101);
+            mcv::CopyMakeBorderReflect101(image.data, image.step, image.cols, image.rows, temp.data, temp.step,
+                                          ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD, ORB_EDGE_THRESHOLD);
         }
     }
 

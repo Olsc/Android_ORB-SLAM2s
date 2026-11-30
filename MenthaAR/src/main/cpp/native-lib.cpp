@@ -37,7 +37,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <sched.h>
-#include <opencv2/opencv.hpp>
+#include "mcv/mcv.h"
 
 #include "include/System.h"
 #include "Common.h"
@@ -47,6 +47,7 @@
 #include "MapPoint.h"
 #include "include/Config.h"
 #include "MenthaProfiler.h"
+#include "mcv/imgproc.h"
 #include "ArAnchor.h"
 
 extern "C" {
@@ -90,7 +91,7 @@ static std::mutex gSlamPtrLock; // 仅保护 slamSys 指针(极短临界区)
 static std::atomic<int> gProcessingFrames{0}; // 正在处理的帧数(用于写操作协调)
 static std::condition_variable gCvProcessingFrames; // gProcessingFrames 归零时通知写操作
 static std::mutex gTcwLock; // 保护 Tcw 缓存
-static cv::Mat gCachedTcw; // 线程安全的 Tcw 缓存
+static mcv::Mat gCachedTcw; // 线程安全的 Tcw 缓存
 // 跟踪状态快照原子量：GL/Web 线程读、SLAM 线程写
 static std::atomic<int> gCachedTrackingState{0}; // 最近跟踪状态快照(0=NO_IMAGES_YET)
 int gActiveMapId = 0;
@@ -190,7 +191,7 @@ static void AR_OnMapSwitched(int oldId, int newId) {
         }
         LOGD("恢复地图%d的AR上下文 (frame=%d, isLoaded=%d)", newId, (int)gAnchor.frame, (int)gAnchor.isFromLoadedMap);
     } else {
-        // 目标地图无 AR 物体：清空当前显示，严禁继承旧地图的锚点
+        // 目标地图无 AR 物体：清空当前显示，不沿用旧地图锚点
         gAnchor.Reset();
         AR_ResetAlignHold();
         LOGD("切换到地图%d：无AR物体，清空显示", newId);
@@ -198,7 +199,7 @@ static void AR_OnMapSwitched(int oldId, int newId) {
 }
 
 // 每帧渲染管线：由 processImage 在 status==2 时调用，返回是否应绘制 AR 物体
-static bool AR_RenderFrame(const cv::Mat& localTcw, bool trackingOk) {
+static bool AR_RenderFrame(const mcv::Mat& localTcw, bool trackingOk) {
     std::lock_guard<std::mutex> lk(gMapDataMutex);
     const bool rawAligned = (slamSys && slamSys->HasMapAlignment());
 
@@ -218,7 +219,7 @@ static bool AR_RenderFrame(const cv::Mat& localTcw, bool trackingOk) {
     if (usingHold) {
         memcpy(view, gAlignHold.lastView, sizeof(view)); // 冻结最后对齐视图
     } else {
-        cv::Mat TcwForAR = (gAlignHold.effAligned && rawAligned)
+        mcv::Mat TcwForAR = (gAlignHold.effAligned && rawAligned)
                                ? slamSys->GetMapAlignedPose(localTcw)
                                : localTcw;
         float tmp[16];
@@ -226,7 +227,7 @@ static bool AR_RenderFrame(const cv::Mat& localTcw, bool trackingOk) {
         getRUBViewMatrixFromRDF(tmp, view);
     }
 
-    // 3) Model 与绘制门控：锚点必须属于当前地图，防止跨帧坐标系混用
+    // 3) Model 与绘制门控：锚点须属于当前地图，跨帧坐标系不得混用
     float model[16];
     setIdentityM(model);
     bool draw = trackingOk && gAnchor.valid && gAnchor.plane
@@ -242,7 +243,7 @@ static bool AR_RenderFrame(const cv::Mat& localTcw, bool trackingOk) {
             }
         } else { // kSlam 本地锚点：两种帧都可画(view/model 同帧 -> 数学上不变量成立)
             if (gAlignHold.effAligned && rawAligned) {
-                cv::Mat alignedTpw = slamSys->GetMapAlignedPose(gAnchor.plane->Tpw);
+                mcv::Mat alignedTpw = slamSys->GetMapAlignedPose(gAnchor.plane->Tpw);
                 float tmp[16];
                 getColMajorMatrixFromMat(tmp, alignedTpw);
                 getRUBModelMatrixFromRDF(tmp, model);
@@ -409,7 +410,7 @@ void LoadPlaneAndArInfo(const std::string& filename, int mapId)
 // 按实际相机帧尺寸重算 SLAM 内参(兼容横/竖屏输入)，定义见后文 initSLAM
 void updateScaledIntrinsics(int cameraWidth, int cameraHeight);
 
-int processImage(cv::Mat& image, cv::Mat& outputImage, int statusBuf[])
+int processImage(mcv::Mat& image, mcv::Mat& outputImage, int statusBuf[])
 {
     VT_PROFILE_FUNCTION();
     timeStamp += 1.0 / ORB_SLAM2::SYSTEM_FPS;
@@ -417,14 +418,16 @@ int processImage(cv::Mat& image, cv::Mat& outputImage, int statusBuf[])
     int status = 0;
 
     const float DOWNSCALE = ORB_SLAM2::IMAGE_DOWNSCALE_FACTOR;
-    static thread_local cv::Mat imgSmall;
+    static thread_local mcv::Mat imgSmall;
     if (image.empty()) {
         LOGE("processImage: 输入图像为空，跳帧处理");
         return 0;
     }
     const int scaledW = static_cast<int>(std::lround(static_cast<double>(image.cols) / DOWNSCALE));
     const int scaledH = static_cast<int>(std::lround(static_cast<double>(image.rows) / DOWNSCALE));
-    cv::resize(image, imgSmall, cv::Size(scaledW, scaledH), 0, 0, cv::INTER_LINEAR);
+    static thread_local mcv::Resizer resizer;
+    imgSmall.create(scaledH, scaledW, MCV_8UC1);
+    resizer.Linear8u(image.data, image.step, image.cols, image.rows, imgSmall.data, imgSmall.step, scaledW, scaledH);
 
     // 确保内参与实际 SLAM 分辨率匹配
     static int sLastSlamW = 0, sLastSlamH = 0;
@@ -447,7 +450,7 @@ int processImage(cv::Mat& image, cv::Mat& outputImage, int statusBuf[])
             gProcessingFrames.fetch_add(1, std::memory_order_relaxed);
     }
 
-    // RAII 帧引用：无论从哪个 return 退出，都在本函数结束时才递减并唤醒等待的写操作(LoadMap 等)，保证写方在计数归零后访问 slamSys 时对象必然存活
+    // RAII 帧引用：函数返回时递减计数并唤醒等待的写操作(LoadMap 等)，保证 slamSys 存活
     const bool bHoldsFrameRef = (currentSlamSys != nullptr);
     struct FrameRefGuard {
         const bool armed;
@@ -461,7 +464,7 @@ int processImage(cv::Mat& image, cv::Mat& outputImage, int statusBuf[])
     } frameRefGuard(bHoldsFrameRef);
 
     // 使用线程局部 Tcw，全局 Tcw 只作只读快照
-    cv::Mat localTcw;
+    mcv::Mat localTcw;
     if(currentSlamSys) {
         localTcw = currentSlamSys->TrackMonocular(imgSmall, timeStamp);
         int localStatus = currentSlamSys->GetTrackingState();
@@ -479,7 +482,7 @@ int processImage(cv::Mat& image, cv::Mat& outputImage, int statusBuf[])
     } else {
         {
             std::lock_guard<std::mutex> _tcwLock(gTcwLock);
-            gCachedTcw = cv::Mat();
+            gCachedTcw = mcv::Mat();
         }
         status = 0;
     }
@@ -724,7 +727,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
     }
 
     // 从线程安全缓存读取最新 Tcw，无需阻塞跟踪线程
-    cv::Mat currentTcw;
+    mcv::Mat currentTcw;
     {
         std::lock_guard<std::mutex> tcwLock(gTcwLock);
         currentTcw = gCachedTcw.clone();
@@ -744,7 +747,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
             localMPs = vMPs;
         }
 
-        cv::Mat TcwForPlane = currentTcw;
+        mcv::Mat TcwForPlane = currentTcw;
         if(sys->HasMapAlignment()) {
             TcwForPlane = sys->GetMapAlignedPose(currentTcw);
         }
@@ -752,7 +755,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
         // 重力先验：设备系重力方向经相机系换算到 SLAM 世界系，水平面优先；
         // 方向缺失或不满足约束时回退到纯视觉 RANSAC
         Plane* detected = nullptr;
-        cv::Mat upWorldHint;
+        mcv::Mat upWorldHint;
         {
             float upCam[3];
             bool hasUp = false;
@@ -766,8 +769,8 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
             if (hasUp && currentTcw.rows >= 3 && currentTcw.cols >= 3) {
                 // GL 相机系(RUB)转 SLAM 相机系(RDF)：(x,-y,-z)；世界系向量 = Rcw^T * 相机系向量
                 const float cxv = upCam[0], cyv = -upCam[1], czv = -upCam[2];
-                cv::Mat Rcw = currentTcw.rowRange(0, 3).colRange(0, 3);
-                cv::Mat upW(3, 1, CV_32F);
+                mcv::Mat Rcw = currentTcw.rowRange(0, 3).colRange(0, 3);
+                mcv::Mat upW(3, 1, MCV_32F);
                 for (int i = 0; i < 3; i++) {
                     upW.at<float>(i) = Rcw.at<float>(0, i) * cxv + Rcw.at<float>(1, i) * cyv + Rcw.at<float>(2, i) * czv;
                 }
@@ -792,7 +795,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
         }
         if (!detected) {
             detected = detectPlane(TcwForPlane, localMPs, ORB_SLAM2::PLANE_DETECT_RANSAC_ITERS);
-            // 纯视觉平面若接近水平(25°内)，吸附到重力方向，防止地面物体带视觉拟合的倾斜
+            // 纯视觉平面接近水平(25°内)时吸附到重力方向，修正视觉拟合倾角
             if (detected && !upWorldHint.empty()) {
                 float tiltDeg = 0.0f;
                 const bool snapped = detected->SnapToGravity(upWorldHint, 25.0f, &tiltDeg);
@@ -1054,7 +1057,7 @@ static void writePointCloudToSharedMemory() {
 
     // 位姿只拷贝 12 个 float
     float Tcw12[12];
-    cv::Mat curTcw; // 对齐路径需要 cv::Mat 形式
+    mcv::Mat curTcw; // 对齐路径需要 mcv::Mat 形式
     {
         std::lock_guard<std::mutex> tcwLock(gTcwLock);
         if (gCachedTcw.empty() || gCachedTcw.rows < 3 || gCachedTcw.cols < 4) {
@@ -1072,7 +1075,7 @@ static void writePointCloudToSharedMemory() {
 
     // 检查是否有地图对齐位姿
     bool hasAlign = false;
-    cv::Mat mapTcw;
+    mcv::Mat mapTcw;
     {
         std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
         if (slamSys && slamSys->HasMapAlignment()) {
@@ -1094,7 +1097,7 @@ static void writePointCloudToSharedMemory() {
         ORB_SLAM2::MapPoint* pMP = localMPs[i];
         if (!pMP || pMP->isBad()) continue;
 
-        cv::Point3f Pw;
+        mcv::Point3f Pw;
         pMP->GetWorldPos(Pw);
 
         float PcX, PcY, PcZ;
@@ -1142,7 +1145,7 @@ static void writePointCloudToSharedMemory() {
             if (!pMP || pMP->isBad() || !pMP->mbFromLoadedMap) continue;
             if (pMP->mnRenderedForSeq == renderSeq) continue;
 
-            cv::Point3f Pw;
+            mcv::Point3f Pw;
             pMP->GetWorldPos(Pw);
 
             const float PcX = Rm00*Pw.x + Rm01*Pw.y + Rm02*Pw.z + tm0;
@@ -1192,8 +1195,8 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativeProcessFrameSharedMem(
         return;
     }
 
-    cv::Mat mGr(height, width, CV_8UC1, static_cast<char*>(gSharedFramePtr) + yOff);
-    cv::Mat dummyOut;
+    mcv::Mat mGr(height, width, MCV_8UC1, static_cast<char*>(gSharedFramePtr) + yOff);
+    mcv::Mat dummyOut;
 
     // writePointCloudToSharedMemory 在 processImage 返回后仍解引用 slamSys 与 MapPoint
     bool shmHoldsFrameRef = false;
@@ -1254,7 +1257,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativeShutdown(JNIEnv* env, jobject inst
     }
     {
         std::lock_guard<std::mutex> lock(gTcwLock);
-        gCachedTcw = cv::Mat();
+        gCachedTcw = mcv::Mat();
     }
     gCachedTrackingState.store(0, std::memory_order_relaxed);
     gShouldDrawArObject.store(false);

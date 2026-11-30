@@ -36,7 +36,7 @@
 #define ORBEXTRACTOR_H
 
 #include <vector>
-#include <opencv2/opencv.hpp>
+#include "mcv/mcv.h"
 
 namespace ORB_SLAM2
 {
@@ -56,9 +56,9 @@ public:
     static void InitLUT();
 
     // 计算图像上的ORB特征（使用八叉树分散分布，当前忽略掩码）
-    void operator()( cv::InputArray image, cv::InputArray mask,
-      std::vector<cv::KeyPoint>& keypoints,
-      cv::OutputArray descriptors);
+    void operator()( const mcv::Mat& image, const mcv::Mat& mask,
+      std::vector<mcv::KeyPoint>& keypoints,
+      mcv::Mat& descriptors);
 
     int inline GetLevels(){
         return nlevels;}
@@ -82,25 +82,25 @@ public:
         return mvInvLevelSigma2;
     }
 
-    std::vector<cv::Mat> mvImagePyramid;
-    std::vector<cv::Mat> mvImagePyramidPadded;
-    std::vector<cv::Mat> mvBlurredPyramid;
-    std::vector<cv::Mat> mvBlurredPyramidPadded;
+    std::vector<mcv::Mat> mvImagePyramid;
+    std::vector<mcv::Mat> mvImagePyramidPadded;
+    std::vector<mcv::Mat> mvBlurredPyramid;
+    std::vector<mcv::Mat> mvBlurredPyramidPadded;
 
 protected:
 
-    void ComputePyramid(cv::Mat image);
+    void ComputePyramid(mcv::Mat image);
 
     // 按层区间执行检测与方向计算（各层数据独立）
-    void detectAndOrientLevels(const cv::Range& range,
-                               std::vector<std::vector<cv::KeyPoint> >& allKeypoints);
-    void blurAndComputeDescriptors(const cv::Range& range,
+    void detectAndOrientLevels(const mcv::Range& range,
+                               std::vector<std::vector<mcv::KeyPoint> >& allKeypoints);
+    void blurAndComputeDescriptors(const mcv::Range& range,
                                    const std::vector<int>& levelDescOffset,
-                                   std::vector<cv::KeyPoint>& keypoints,
-                                   cv::Mat& descriptors);
-    std::vector<cv::KeyPoint> DistributeOctTree(const std::vector<cv::KeyPoint>& vToDistributeKeys, const int &minX,
+                                   std::vector<mcv::KeyPoint>& keypoints,
+                                   mcv::Mat& descriptors);
+    std::vector<mcv::KeyPoint> DistributeOctTree(const std::vector<mcv::KeyPoint>& vToDistributeKeys, const int &minX,
                                            const int &maxX, const int &minY, const int &maxY, const int &nFeatures, const int &level);
-    std::vector<cv::Point> pattern;
+    std::vector<mcv::Point> pattern;
 
     int nfeatures;
     double scaleFactor;

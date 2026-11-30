@@ -22,7 +22,6 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
-// UI 工具函数模块实现
 #include "UIUtils.h"
 #include "Matrix.h"
 #include "include/Config.h"
@@ -31,10 +30,10 @@
 #include <cmath>
 
 // 使用 RANSAC 从 3D 地图点中检测平面，选择中值距离最小的模型
-Plane* detectPlane(const cv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const int iterations)
+Plane* detectPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const int iterations)
 {
     // 提取 3D 点：仅保留观测次数达阈值的稳定地图点
-    vector<cv::Point3f> vPoints;
+    vector<mcv::Point3f> vPoints;
     vPoints.reserve(vMPs.size());
     vector<ORB_SLAM2::MapPoint*> vPointMP;
     vPointMP.reserve(vMPs.size());
@@ -46,7 +45,7 @@ Plane* detectPlane(const cv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &v
         {
             if(pMP->Observations()>ORB_SLAM2::PLANE_MIN_OBSERVATIONS)  // 过滤观测次数少的不稳定点
             {
-                cv::Point3f Pw;
+                mcv::Point3f Pw;
                 pMP->GetWorldPos(Pw);
                 vPoints.push_back(Pw);
                 vPointMP.push_back(pMP);
@@ -82,9 +81,9 @@ Plane* detectPlane(const cv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &v
         ORB_SLAM2::SampleWithoutReplacement(lcg, vAllIndices, 3, idx);
 
         // 三点定面闭式解，共线退化时范数趋零直接拒绝
-        const cv::Point3f &p1 = vPoints[idx[0]];
-        const cv::Point3f &p2 = vPoints[idx[1]];
-        const cv::Point3f &p3 = vPoints[idx[2]];
+        const mcv::Point3f &p1 = vPoints[idx[0]];
+        const mcv::Point3f &p2 = vPoints[idx[1]];
+        const mcv::Point3f &p3 = vPoints[idx[2]];
         const float ux = p2.x - p1.x, uy = p2.y - p1.y, uz = p2.z - p1.z;
         const float vx = p3.x - p1.x, vy = p3.y - p1.y, vz = p3.z - p1.z;
         float a = uy*vz - uz*vy;
@@ -152,15 +151,15 @@ Plane* detectPlane(const cv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &v
 }
 
 // 带重力先验的水平面检测
-static Plane* detectHorizontalPlaneOnce(const cv::Mat &Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs,
-                                        const cv::Mat &upWorld, const float tolDepthRatio)
+static Plane* detectHorizontalPlaneOnce(const mcv::Mat &Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs,
+                                        const mcv::Mat &upWorld, const float tolDepthRatio)
 {
     // 水平面只需较少的稳定点即可：高度一维聚类对离群点不敏感，观测门槛可比纯视觉 RANSAC 放宽
     const int kMinObservations = 3;
     const int kMinPoints = 20;
     const int kMinInliers = 12;
     const float kTolDepthRatio = tolDepthRatio; // 高度容差占中值深度的比例(单目尺度未知，用场景自身尺度归一)
-    const float kLowestClusterRatio = 0.5f; // 取点数不低于最大簇 50% 的簇中最低的一个，用于排除桌面
+    const float kLowestClusterRatio = 0.5f; // 取点数不少于最大簇一半的簇中最低者，排除桌面
 
     if (upWorld.empty() || Tcw.empty() || Tcw.rows < 3 || Tcw.cols < 4)
         return nullptr;
@@ -185,7 +184,7 @@ static Plane* detectHorizontalPlaneOnce(const cv::Mat &Tcw, const std::vector<OR
         ORB_SLAM2::MapPoint* pMP = vMPs[i];
         if (!pMP || pMP->isBad() || pMP->Observations() < kMinObservations)
             continue;
-        cv::Point3f Pw;
+        mcv::Point3f Pw;
         pMP->GetWorldPos(Pw);
         items.push_back({Pw.x*ux + Pw.y*uy + Pw.z*uz, pMP});
         const float dx = Pw.x - cwx, dy = Pw.y - cwy, dz = Pw.z - cwz;
@@ -245,7 +244,7 @@ static Plane* detectHorizontalPlaneOnce(const cv::Mat &Tcw, const std::vector<OR
     if (static_cast<int>(vInlierMPs.size()) < kMinInliers)
         return nullptr;
 
-    // 合法性：相机必须在平面上方。重力方向换算有误(如安装角符号错误)时拒绝并回退，不会把物体放到错误位置
+    // 合法性：相机须位于平面上方；重力方向换算有误时返回空，由调用方回退纯视觉检测
     const float camH = cwx*ux + cwy*uy + cwz*uz;
     if (camH - meanH <= tol)
         return nullptr;
@@ -254,7 +253,7 @@ static Plane* detectHorizontalPlaneOnce(const cv::Mat &Tcw, const std::vector<OR
 }
 
 // 由严到宽依次尝试几档高度容差：远处地图点深度噪声较大，单一容差下地面簇容易被拆散而放弃重力约束
-Plane* detectHorizontalPlane(const cv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const cv::Mat &upWorld)
+Plane* detectHorizontalPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const mcv::Mat &upWorld)
 {
     static const float kTolRatios[] = {0.03f, 0.05f, 0.08f};
     for (float r : kTolRatios)
@@ -265,8 +264,8 @@ Plane* detectHorizontalPlane(const cv::Mat Tcw, const std::vector<ORB_SLAM2::Map
     return nullptr;
 }
 
-// 将 OpenCV 的 4x4 Mat 转为 OpenGL 列主序矩阵（需转置）
-void getColMajorMatrixFromMat(float M[],cv::Mat &Tcw){
+// 将 mcv 的 4x4 变换矩阵转为 OpenGL 列主序矩阵
+void getColMajorMatrixFromMat(float M[],mcv::Mat &Tcw){
     M[0] = Tcw.at<float>(0,0);
     M[1] = Tcw.at<float>(1,0);
     M[2] = Tcw.at<float>(2,0);

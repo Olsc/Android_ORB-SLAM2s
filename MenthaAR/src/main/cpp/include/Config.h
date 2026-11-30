@@ -404,12 +404,19 @@ const float ALIGN_QUALITY_SCORE_CAP = 100.0f;
 const float ALIGN_EMA_MAX_ALPHA = 0.5f;
 const float ALIGN_EMA_MIN_ALPHA = 0.1f;
 
+// 对齐尺度估计：同一特征点在加载地图帧与 SLAM 帧下的深度比取中位数，至少需要的配对数与一致性带宽
+const int ALIGN_SCALE_MIN_PAIRS = 8;
+const float ALIGN_SCALE_BAND = 1.25f;       // 深度比落在 [m/带宽, m*带宽] 内视为与中位数一致
+const float ALIGN_SCALE_MIN_AGREE = 0.5f;   // 一致比例不足则本次尺度不可信
+// 配对不足时的备选：两侧深度中位数之比所需的最少点数
+const int ALIGN_SCALE_FALLBACK_MIN_POINTS = 20;
+
 // 安全 PnP 求解
 
-// 6 点及以上走 RANSAC（OpenCV 内部 DLT 对点数有断言）
+// RANSAC 路径的最小对应点数；4-5 点改走 EPnP 直接求解
 const int PNP_MIN_SAMPLES_RANSAC = 6;
 
-// 4-5 点走 P3P/EPNP 并做重投影误差校验
+// 4-5 点走 EPnP 并做重投影误差校验（常量名沿用 P3P，实际为 EPnP 路径）
 const int PNP_MIN_SAMPLES_P3P = 4;
 
 // 4-5 点 PnP 重投影误差阈值（像素）
@@ -753,7 +760,7 @@ const uint32_t AR_INFO_FILE_VERSION = 1;
 // 最大绘制点数（性能保护）
 const int UI_MAX_DRAWN_POINTS = 5000;
 
-// 新建点颜色 BGR(31,188,210) 与已加载点颜色 BGR(0,255,0)（cv::Scalar 参数顺序 B,G,R）
+// 新建点颜色 BGR(31,188,210) 与已加载点颜色 BGR(0,255,0)（mcv::Scalar 参数顺序 B,G,R）
 const int UI_COLOR_NEW_POINT_B = 31;
 const int UI_COLOR_NEW_POINT_G = 188;
 const int UI_COLOR_NEW_POINT_R = 210;

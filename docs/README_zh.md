@@ -25,7 +25,6 @@
 <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white"/>
 <img alt="C++11" src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white"/>
 <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white"/>
-<img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-5C3EE8?style=flat-square&logo=opencv&logoColor=white"/>
 <img alt="NDK" src="https://img.shields.io/badge/NDK-0C1E33?style=flat-square&logo=android&logoColor=white"/>
 <img alt="App License: Apache-2.0" src="https://img.shields.io/badge/App_License-Apache--2.0-green?style=flat-square"/>
 <img alt="Engine License: GPL-3.0" src="https://img.shields.io/badge/Engine_License-GPL--3.0-blue?style=flat-square"/>
@@ -156,7 +155,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 - [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
-- [OpenCV](https://opencv.org/)
 
 ---
 
@@ -226,7 +224,7 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 本项目的发展离不开众多优秀的开源项目。我们在本项目中集成并使用了以下第三方库，并严格遵守其开源协议：
 
-- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 许可证**
+- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 许可证**。引擎已不再链接 OpenCV；`mcv/` 中的部分算法（Jacobi SVD、双线性缩放、FAST 结构、PnP RANSAC 流程）参照其 Apache-2.0 实现。
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause 许可证**。用于快速、可扩展的图像匹配。
 - **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD 许可证**。用于特征向量化及基础的局部特征匹配。
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD 许可证**（其核心部分）。用于图优化及非线性误差最小化。
@@ -274,9 +272,9 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 # ⚙️ 先决条件
 
-## OpenCV
+## mcv（自带视觉库）
 
-我们使用 [OpenCV](http://opencv.org) 来操作图像和特征。
+SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。OpenCV 仅用于桌面演示程序的视频采集与界面。
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 

@@ -64,14 +64,14 @@ public:
     Map* GetMap() const { return mpMap; }
 
     // 姿态函数
-    void SetPose(const cv::Mat &Tcw);
-    cv::Mat GetPose();
-    cv::Mat GetPoseInverse();
-    cv::Mat GetCameraCenter();
-    void GetCameraCenter(cv::Point3f& out);
+    void SetPose(const mcv::Mat &Tcw);
+    mcv::Mat GetPose();
+    mcv::Mat GetPoseInverse();
+    mcv::Mat GetCameraCenter();
+    void GetCameraCenter(mcv::Point3f& out);
 
-    cv::Mat GetRotation();
-    cv::Mat GetTranslation();
+    mcv::Mat GetRotation();
+    mcv::Mat GetTranslation();
 
     void GetPose(float out[16]); // 4x4 行优先
     void GetPoseInverse(float out[16]); // 4x4 行优先
@@ -118,7 +118,7 @@ public:
     std::vector<size_t> GetFeaturesInArea(const float &x, const float  &y, const float  &r) const;
     void GetFeaturesInArea(const float &x, const float  &y, const float  &r,
                            std::vector<size_t> &vIndices) const;
-    cv::Mat UnprojectStereo(int i);
+    mcv::Mat UnprojectStereo(int i);
 
     // 图像
     bool IsInImage(const float &x, const float &y) const;
@@ -182,8 +182,8 @@ public:
     float mRelocScore;
 
     // 回环闭合使用的变量
-    cv::Mat mTcwGBA;
-    cv::Mat mTcwBefGBA;
+    mcv::Mat mTcwGBA;
+    mcv::Mat mTcwBefGBA;
     long unsigned int mnBAGlobalForKF;
 
     // 标定参数
@@ -193,16 +193,16 @@ public:
     const int N;
 
     // 关键点和描述子（全部通过索引关联）
-    const std::vector<cv::KeyPoint> mvKeys;
-    const std::vector<cv::KeyPoint> mvKeysUn;
-    const cv::Mat mDescriptors;
+    const std::vector<mcv::KeyPoint> mvKeys;
+    const std::vector<mcv::KeyPoint> mvKeysUn;
+    const mcv::Mat mDescriptors;
 
     // HBST树缓存，用于快速匹配
     std::shared_ptr<HBSTTree> mpTree;
     std::shared_ptr<HBSTTree> GetHBSTTree();
 
     // 相对于父节点的姿态（在激活坏标志时计算）
-    cv::Mat mTcp;
+    mcv::Mat mTcp;
 
     // 尺度
     const int mnScaleLevels;
@@ -217,14 +217,14 @@ public:
     const int mnMinY;
     const int mnMaxX;
     const int mnMaxY;
-    const cv::Mat mK;
+    const mcv::Mat mK;
 
 protected:
 
     // SE3姿态和相机中心
-    cv::Mat Tcw;
-    cv::Mat Twc;
-    cv::Mat Ow;
+    mcv::Mat Tcw;
+    mcv::Mat Twc;
+    mcv::Mat Ow;
 
     // 与关键点关联的地图点
     std::vector<MapPoint*> mvpMapPoints;

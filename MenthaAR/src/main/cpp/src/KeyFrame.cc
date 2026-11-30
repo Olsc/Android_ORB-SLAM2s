@@ -79,13 +79,13 @@ KeyFrame::KeyFrame(Frame &F, Map *pMap, KeyFrameDatabase *pKFDB):
     SetPose(F.mTcw);
 }
 
-void KeyFrame::SetPose(const cv::Mat &Tcw_)
+void KeyFrame::SetPose(const mcv::Mat &Tcw_)
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
 
     // 位姿缺失或尺寸无效时回退为单位矩阵
     if(Tcw_.empty() || Tcw_.rows < 4 || Tcw_.cols < 4){
-        Tcw = cv::Mat::eye(4,4,CV_32F);
+        Tcw = mcv::Mat::eye(4,4,MCV_32F);
     } else {
         Tcw_.copyTo(Tcw);
     }
@@ -93,37 +93,37 @@ void KeyFrame::SetPose(const cv::Mat &Tcw_)
     // 确保Tcw是有效的4x4矩阵
     if(Tcw.empty() || Tcw.rows < 4 || Tcw.cols < 4){
         LOGE("关键帧::设置位姿: 复制后Tcw仍然无效，使用单位矩阵");
-        Tcw = cv::Mat::eye(4,4,CV_32F);
+        Tcw = mcv::Mat::eye(4,4,MCV_32F);
     }
-    cv::Mat Rcw = Tcw.rowRange(0,3).colRange(0,3);
-    cv::Mat tcw = Tcw.rowRange(0,3).col(3);
-    cv::Mat Rwc = Rcw.t();
+    mcv::Mat Rcw = Tcw.rowRange(0,3).colRange(0,3);
+    mcv::Mat tcw = Tcw.rowRange(0,3).col(3);
+    mcv::Mat Rwc = Rcw.t();
     Ow = -Rwc*tcw;
 
-    Twc = cv::Mat::eye(4,4,Tcw.type());
+    Twc = mcv::Mat::eye(4,4,Tcw.type());
     Rwc.copyTo(Twc.rowRange(0,3).colRange(0,3));
     Ow.copyTo(Twc.rowRange(0,3).col(3));
 }
 
-cv::Mat KeyFrame::GetPose()
+mcv::Mat KeyFrame::GetPose()
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
     return Tcw.clone();
 }
 
-cv::Mat KeyFrame::GetPoseInverse()
+mcv::Mat KeyFrame::GetPoseInverse()
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
     return Twc.clone();
 }
 
-cv::Mat KeyFrame::GetCameraCenter()
+mcv::Mat KeyFrame::GetCameraCenter()
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
     return Ow.clone();
 }
 
-void KeyFrame::GetCameraCenter(cv::Point3f& out)
+void KeyFrame::GetCameraCenter(mcv::Point3f& out)
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
     out.x = Ow.at<float>(0);
@@ -131,13 +131,13 @@ void KeyFrame::GetCameraCenter(cv::Point3f& out)
     out.z = Ow.at<float>(2);
 }
 
-cv::Mat KeyFrame::GetRotation()
+mcv::Mat KeyFrame::GetRotation()
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
     return Tcw.rowRange(0,3).colRange(0,3).clone();
 }
 
-cv::Mat KeyFrame::GetTranslation()
+mcv::Mat KeyFrame::GetTranslation()
 {
     std::unique_lock<std::mutex> lock(mMutexPose);
     return Tcw.rowRange(0,3).col(3).clone();
@@ -640,12 +640,12 @@ void KeyFrame::SetBadFlag()
         pParentCopy->EraseChild(this);
     }
 
-    cv::Mat TcwCopy;
+    mcv::Mat TcwCopy;
     {
         unique_lock<mutex> lockPose(mMutexPose);
         TcwCopy = Tcw.clone();
     }
-    cv::Mat Tcp;
+    mcv::Mat Tcp;
     if(pParentCopy)
         Tcp = TcwCopy * pParentCopy->GetPoseInverse();
 
@@ -725,7 +725,7 @@ void KeyFrame::GetFeaturesInArea(const float &x, const float &y, const float &r,
             for(int j=mGridStart[cell], jend=mGridStart[cell+1]; j<jend; j++)
             {
                 const size_t kIdx = mGridIdx[j];
-                const cv::KeyPoint &kpUn = mvKeysUn[kIdx];
+                const mcv::KeyPoint &kpUn = mvKeysUn[kIdx];
                 const float distx = kpUn.pt.x-x;
                 const float disty = kpUn.pt.y-y;
                 const float distSq = distx*distx + disty*disty;
@@ -742,16 +742,16 @@ bool KeyFrame::IsInImage(const float &x, const float &y) const
     return (x>=mnMinX && x<mnMaxX && y>=mnMinY && y<mnMaxY);
 }
 
-cv::Mat KeyFrame::UnprojectStereo(int i)
+mcv::Mat KeyFrame::UnprojectStereo(int i)
 {
     // 单目模式不支持双目反投影
-    return cv::Mat();
+    return mcv::Mat();
 }
 
 float KeyFrame::ComputeSceneMedianDepth(const int q)
 {
     std::vector<MapPoint*> vpMapPoints;
-    cv::Mat Tcw_;
+    mcv::Mat Tcw_;
     {
         std::unique_lock<std::mutex> lock(mMutexFeatures, std::defer_lock);
         std::unique_lock<std::mutex> lock2(mMutexPose, std::defer_lock);
@@ -765,7 +765,7 @@ float KeyFrame::ComputeSceneMedianDepth(const int q)
 
     std::vector<float> vDepths;
     vDepths.reserve(N);
-    cv::Mat Rcw2 = Tcw_.row(2).colRange(0,3);
+    mcv::Mat Rcw2 = Tcw_.row(2).colRange(0,3);
     Rcw2 = Rcw2.t();
     const float r20 = Rcw2.at<float>(0);
     const float r21 = Rcw2.at<float>(1);
@@ -776,7 +776,7 @@ float KeyFrame::ComputeSceneMedianDepth(const int q)
         if(vpMapPoints[i])
         {
             MapPoint* pMP = vpMapPoints[i];
-            cv::Point3f x3Dw;
+            mcv::Point3f x3Dw;
             pMP->GetWorldPos(x3Dw);
             const float z = r20*x3Dw.x + r21*x3Dw.y + r22*x3Dw.z + zcw;
             vDepths.push_back(z);

@@ -35,9 +35,7 @@
 #ifndef PNPSOLVER_H
 #define PNPSOLVER_H
 
-#include <opencv2/core/core.hpp>
-#include <opencv2/core/core_c.h>
-#include <opencv2/core/types_c.h>
+#include "mcv/mcv.h"
 #include "MapPoint.h"
 #include "Frame.h"
 #include "Config.h"
@@ -49,18 +47,36 @@ using namespace std;
 namespace ORB_SLAM2
 {
 
+// EPnP 内部使用的小型行主序 double 矩阵视图（不拥有数据）
+struct DMat
+{
+  int rows, cols;
+  double* db;
+};
+
 class PnPsolver {
  public:
   PnPsolver(const Frame &F, const vector<MapPoint*> &vpMapPointMatches);
+
+  // 不依赖帧的构造：对任意 3D-2D 对应点求位姿（后台重定位等回退路径使用）
+  PnPsolver(double fu, double fv, double uc, double vc);
+
+  // EPnP：n >= 4 个对应点求位姿，R、t 为世界到相机的变换；失败（点数不足或结果非有限值）返回 false
+  bool SolveEpnp(const vector<mcv::Point3f> &pts3d, const vector<mcv::Point2f> &pts2d, double R[3][3], double t[3]);
+
+  // EPnP + RANSAC（最小样本 5 点，样本抽取、内点判据、迭代数自适应更新、内点集合精化流程与 OpenCV 的 solvePnPRansac 的 EPNP 模式一致）。
+  // reprojErr 为像素阈值；inliers 输出内点下标；点数为 4 时直接求解
+  bool SolveEpnpRansac(const vector<mcv::Point3f> &pts3d, const vector<mcv::Point2f> &pts2d, float reprojErr, int iterations,
+                       double confidence, double R[3][3], double t[3], vector<int> &inliers);
 
   ~PnPsolver();
 
   void SetRansacParameters(double probability = PNP_RANSAC_PROB, int minInliers = PNP_RANSAC_MIN_INLIERS , int maxIterations = PNP_RANSAC_MAX_ITERS, int minSet = PNP_RANSAC_MIN_SET, float epsilon = PNP_RANSAC_EPSILON,
                            float th2 = PNP_RANSAC_TH2);
 
-  cv::Mat find(vector<bool> &vbInliers, int &nInliers);
+  mcv::Mat find(vector<bool> &vbInliers, int &nInliers);
 
-  cv::Mat iterate(int nIterations, bool &bNoMore, vector<bool> &vbInliers, int &nInliers);
+  mcv::Mat iterate(int nIterations, bool &bNoMore, vector<bool> &vbInliers, int &nInliers);
 
  private:
 
@@ -83,16 +99,16 @@ class PnPsolver {
 
   void choose_control_points(void);
   void compute_barycentric_coordinates(void);
-  void fill_M(CvMat * M, const int row, const double * alphas, const double u, const double v);
+  void fill_M(DMat * M, const int row, const double * alphas, const double u, const double v);
   void compute_ccs(const double * betas, const double * ut);
   void compute_pcs(void);
 
   void solve_for_sign(void);
 
-  void find_betas_approx_1(const CvMat * L_6x10, const CvMat * Rho, double * betas);
-  void find_betas_approx_2(const CvMat * L_6x10, const CvMat * Rho, double * betas);
-  void find_betas_approx_3(const CvMat * L_6x10, const CvMat * Rho, double * betas);
-  void qr_solve(CvMat * A, CvMat * b, CvMat * X);
+  void find_betas_approx_1(const DMat * L_6x10, const DMat * Rho, double * betas);
+  void find_betas_approx_2(const DMat * L_6x10, const DMat * Rho, double * betas);
+  void find_betas_approx_3(const DMat * L_6x10, const DMat * Rho, double * betas);
+  void qr_solve(DMat * A, DMat * b, DMat * X);
 
   double dot(const double * v1, const double * v2);
   double dist2(const double * p1, const double * p2);
@@ -100,9 +116,9 @@ class PnPsolver {
   void compute_rho(double * rho);
   void compute_L_6x10(const double * ut, double * l_6x10);
 
-  void gauss_newton(const CvMat * L_6x10, const CvMat * Rho, double current_betas[4]);
+  void gauss_newton(const DMat * L_6x10, const DMat * Rho, double current_betas[4]);
   void compute_A_and_b_gauss_newton(const double * l_6x10, const double * rho,
-                    double cb[4], CvMat * A, CvMat * b);
+                    double cb[4], DMat * A, DMat * b);
 
   double compute_R_and_t(const double * ut, const double * betas,
              double R[3][3], double t[3]);
@@ -126,11 +142,11 @@ class PnPsolver {
   vector<MapPoint*> mvpMapPointMatches;
 
   // 2D点
-  vector<cv::Point2f> mvP2D;
+  vector<mcv::Point2f> mvP2D;
   vector<float> mvSigma2;
 
   // 3D点
-  vector<cv::Point3f> mvP3Dw;
+  vector<mcv::Point3f> mvP3Dw;
 
   // 帧中的索引
   vector<size_t> mvKeyPointIndices;
@@ -138,7 +154,7 @@ class PnPsolver {
   // 当前估计
   double mRi[3][3];
   double mti[3];
-  cv::Mat mTcwi;
+  mcv::Mat mTcwi;
   vector<bool> mvbInliersi;
   int mnInliersi;
 
@@ -146,10 +162,10 @@ class PnPsolver {
   int mnIterations;
   vector<bool> mvbBestInliers;
   int mnBestInliers;
-  cv::Mat mBestTcw;
+  mcv::Mat mBestTcw;
 
   // 优化后的结果
-  cv::Mat mRefinedTcw;
+  mcv::Mat mRefinedTcw;
   vector<bool> mvbRefinedInliers;
   int mnRefinedInliers;
 
@@ -174,7 +190,7 @@ class PnPsolver {
   // RANSAC期望的内点/总数比率
   float mRansacEpsilon;
 
-  // 未使用：阈值实际由 mvMaxError 承担（该字段无读写）
+  // 未使用：阈值由 mvMaxError 承担（该字段无读写）
   float mRansacTh;
 
   // 每次迭代使用的RANSAC最小集合
@@ -184,7 +200,7 @@ class PnPsolver {
   vector<float> mvMaxError;
 
   // RANSAC 内部循环复用的暂存缓冲
-  std::vector<double> m_M_buffer;   // 当前无使用
+  std::vector<double> m_M_buffer;   // 当前未使用
   std::vector<double> m_PW0_buffer; // choose_control_points 复用
 
   // 独立随机数生成器（LCG）

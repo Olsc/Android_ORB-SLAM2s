@@ -35,8 +35,7 @@
 #ifndef TRACKING_H
 #define TRACKING_H
 
-#include<opencv2/core/core.hpp>
-#include<opencv2/features2d/features2d.hpp>
+#include "mcv/mcv.h"
 
 #include"FrameDrawer.h"
 #include"Map.h"
@@ -74,7 +73,7 @@ public:
              KeyFrameDatabase* pKFDB, const string &strSettingPath, const int sensor);
 
     // 预处理输入并调用Track()。提取特征并执行单目处理。
-    cv::Mat GrabImageMonocular(const cv::Mat &im, const double &timestamp);
+    mcv::Mat GrabImageMonocular(const mcv::Mat &im, const double &timestamp);
 
     void SetLocalMapper(LocalMapping* pLocalMapper);
     void SetLoopClosing(LoopClosing* pLoopClosing);
@@ -96,7 +95,7 @@ public:
     bool HasMapAlignment() const { return mbHaveMapAlign.load(std::memory_order_relaxed); }
     void ClearMapAlignment();
     void ClearRelocCache();
-    cv::Mat GetMapAlignedPose(const cv::Mat &TcwSlam);
+    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam);
     bool HasLoadedMapData() const;
     // 读取对齐置信度（供UI显示）
     float GetAlignConfidence() const {
@@ -107,7 +106,7 @@ public:
     float GetRelocMatchScore() const { return mRelocMatchScore.load(); }
 
     // 平滑对齐更新：减少单帧抖动
-    void UpdateAlignmentSmooth(const cv::Mat &T_new, int inliers, float confidence, double ts);
+    void UpdateAlignmentSmooth(const mcv::Mat &T_new, float scale, int inliers, float confidence, double ts);
 
     // 为加载的地图点构建/重建缓存的参考描述符
     void BuildLoadedRefCache();
@@ -143,17 +142,17 @@ public:
 
     // 当前帧
     Frame mCurrentFrame;
-    cv::Mat mImGray;
-    cv::Mat mLastImGray;
+    mcv::Mat mImGray;
+    mcv::Mat mLastImGray;
 
     // 初始化变量（单目）
     std::vector<int> mvIniMatches;
-    std::vector<cv::Point2f> mvbPrevMatched;
-    std::vector<cv::Point3f> mvIniP3D;
+    std::vector<mcv::Point2f> mvbPrevMatched;
+    std::vector<mcv::Point3f> mvIniP3D;
     Frame mInitialFrame;
 
     // 保存每帧的参考关键帧与相对变换，用于结束时恢复完整相机轨迹
-    list<cv::Mat> mlRelativeFramePoses;
+    list<mcv::Mat> mlRelativeFramePoses;
     list<KeyFrame*> mlpReferences;
     list<double> mlFrameTimes;
     list<bool> mlbLost;
@@ -211,7 +210,7 @@ protected:
     LocalMapping* mpLocalMapper;
     LoopClosing* mpLoopClosing;
 
-    // ORB特征提取与词袋模型相关成员
+    // ORB 特征提取器与关键帧数据库
     ORBextractor* mpORBextractorLeft;
     ORBextractor* mpIniORBextractor;
 
@@ -236,8 +235,8 @@ protected:
     Map* mpMap;
 
     // 校准矩阵
-    cv::Mat mK;
-    cv::Mat mDistCoef;
+    mcv::Mat mK;
+    mcv::Mat mDistCoef;
     float mbf;
 
     // 新关键帧规则（根据fps）
@@ -256,7 +255,7 @@ protected:
     unsigned int mnLastRelocFrameId;
 
     // 运动模型
-    cv::Mat mVelocity;
+    mcv::Mat mVelocity;
 
     // 颜色顺序（true RGB，false BGR，如果是灰度图则忽略）
     bool mbRGB;
@@ -271,17 +270,21 @@ protected:
     std::atomic<bool> mbRelocBusy{false};
     mutable std::mutex mMutexReloc;
     std::condition_variable mCvReloc; // 重定位唤醒条件变量，由生命周期事件触发
-    cv::Mat mLastDesc; // 描述符快照
-    std::vector<cv::KeyPoint> mLastKeysUn; // 关键点快照
+    mcv::Mat mLastDesc; // 描述符快照
+    std::vector<mcv::KeyPoint> mLastKeysUn; // 关键点快照
     int mLastN = 0;
     double mLastTimestamp = 0.0;
-    cv::Mat mLastTcwSlam; // 当前SLAM位姿快照
+    mcv::Mat mLastTcwSlam; // 当前SLAM位姿快照
+    std::vector<float> mLastSlamDepth; // 每个关键点对应的 SLAM 地图点在相机系下的深度（无则为 0），用于估计与加载地图的尺度比
     // 快照版本号（生产-消费）
     std::atomic<unsigned long long> mSnapSeqProduced{0ULL};
     std::atomic<unsigned long long> mSnapSeqConsumed{0ULL};
 
     // 从SLAM世界到加载地图世界的稳定对齐
-    cv::Mat mT_map_from_slam; // 4x4
+    // 加载地图世界到(按 mAlignScale 放大后的)SLAM 世界的 4x4 刚体变换；地图帧位姿 = [R | s*t] 的 SLAM 位姿右乘该矩阵
+    mcv::Mat mT_slam_from_map;
+    // 尺度系数：SLAM 长度乘以该值得到加载地图长度（单目每次初始化的尺度都不同）
+    float mAlignScale = 1.0f;
     // 由 SLAM 线程写、binder/GL 线程读（HasMapAlignment），须保持原子量
     std::atomic<bool> mbHaveMapAlign{false};
     float mAlignConfidence = 0.0f;
@@ -289,12 +292,12 @@ protected:
     std::atomic<float> mRelocMatchScore{0.0f};
 
     // 平滑对齐更新机制：使用EMA（指数移动平均）
-    cv::Mat mSmoothedT_map_from_slam; // 平滑后的对齐变换
+    mcv::Mat mSmoothedT_slam_from_map; // 平滑后的对齐变换
     int mAlignUpdateCount = 0; // 对齐更新计数
     int mAlignSkipCounter = 0; // 跳帧计数器，用于降低更新频率
 
     // 为加载的地图点缓存的参考描述符（用于后台匹配）
-    cv::Mat mRefDesc; // 描述符行
+    mcv::Mat mRefDesc; // 描述符行
     // 缓存主体为不可变快照的 shared_ptr，读端仅在锁内拷贝指针
     std::shared_ptr<const std::vector<MapPoint*>> mpRefIdxToMP;
     size_t mRefCachedMPCount = 0;
@@ -309,7 +312,7 @@ protected:
     std::shared_ptr<HBSTTree> mpRefTree;
     // 加载地图点的不可变快照，跨线程读取不加锁
     struct RefMPSnapshot {
-        cv::Point3f Pw;
+        mcv::Point3f Pw;
         float minD;
         float maxD;
         int mapId = 0;
@@ -329,9 +332,9 @@ protected:
         // 构建网格
         void Build(const std::vector<RefMPSnapshot>& snaps, float size = LOADED_MAP_GRID_CELL_SIZE);
         // 获取包围盒内的候选点，不做球形过滤，返回整个矩形区域
-        void GetCandidatesInBBox(const cv::Point3f& center, float radius, std::vector<int>& outIndices) const;
+        void GetCandidatesInBBox(const mcv::Point3f& center, float radius, std::vector<int>& outIndices) const;
         // 获取包围盒内的候选点（精确圆形过滤）
-        void GetCandidatesInSphere(const cv::Point3f& center, float radius,
+        void GetCandidatesInSphere(const mcv::Point3f& center, float radius,
                                   const std::vector<RefMPSnapshot>& snaps,
                                   std::vector<int>& outIndices) const;
     };
@@ -343,7 +346,8 @@ protected:
 
     // 异步重定位结果缓冲区（仅对齐）
     struct RelocAlignResult{
-        cv::Mat T_map_from_slam; // 4x4
+        mcv::Mat T_slam_from_map; // 加载地图世界到放大后 SLAM 世界的 4x4 刚体变换
+        float scale = 1.0f;       // SLAM 世界到加载地图尺度的放大系数
         int inliers = 0;
         float confidence = 0.0f;
         double ts = 0.0;
@@ -355,7 +359,7 @@ protected:
     unsigned long long mRelocSeqProduced = 0ULL;
     unsigned long long mRelocSeqConsumed = 0ULL;
 
-    void PublishRelocAlignment(const cv::Mat &TmapFromSlam, int inliers, float conf, double ts, int mapId);
+    void PublishRelocAlignment(const mcv::Mat &TslamFromMap, float scale, int inliers, float conf, double ts, int mapId);
     bool TryConsumeRelocAlignment(RelocAlignResult &out);
 
     // 配置旋钮

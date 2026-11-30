@@ -37,9 +37,9 @@
 namespace ORB_SLAM2
 {
 
-std::vector<cv::Mat> Converter::toDescriptorVector(const cv::Mat &Descriptors)
+std::vector<mcv::Mat> Converter::toDescriptorVector(const mcv::Mat &Descriptors)
 {
-    std::vector<cv::Mat> vDesc;
+    std::vector<mcv::Mat> vDesc;
     vDesc.reserve(Descriptors.rows);
     for (int j=0;j<Descriptors.rows;j++)
         vDesc.push_back(Descriptors.row(j));
@@ -47,7 +47,7 @@ std::vector<cv::Mat> Converter::toDescriptorVector(const cv::Mat &Descriptors)
     return vDesc;
 }
 
-g2o::SE3Quat Converter::toSE3Quat(const cv::Mat &cvT)
+g2o::SE3Quat Converter::toSE3Quat(const mcv::Mat &cvT)
 {
     Eigen::Matrix<double,3,3> R;
     R << cvT.at<float>(0,0), cvT.at<float>(0,1), cvT.at<float>(0,2),
@@ -59,13 +59,13 @@ g2o::SE3Quat Converter::toSE3Quat(const cv::Mat &cvT)
     return g2o::SE3Quat(R,t);
 }
 
-cv::Mat Converter::toCvMat(const g2o::SE3Quat &SE3)
+mcv::Mat Converter::toCvMat(const g2o::SE3Quat &SE3)
 {
     Eigen::Matrix<double,4,4> eigMat = SE3.to_homogeneous_matrix();
     return toCvMat(eigMat);
 }
 
-cv::Mat Converter::toCvMat(const g2o::Sim3 &Sim3)
+mcv::Mat Converter::toCvMat(const g2o::Sim3 &Sim3)
 {
     Eigen::Matrix3d eigR = Sim3.rotation().toRotationMatrix();
     Eigen::Vector3d eigt = Sim3.translation();
@@ -73,23 +73,23 @@ cv::Mat Converter::toCvMat(const g2o::Sim3 &Sim3)
     return toCvSE3(s*eigR,eigt);
 }
 
-cv::Mat Converter::toCvMat(const Eigen::Matrix<double,4,4> &m)
+mcv::Mat Converter::toCvMat(const Eigen::Matrix<double,4,4> &m)
 {
-    cv::Mat cvMat(4,4,CV_32F);
+    mcv::Mat cvMat(4,4,MCV_32F);
     Eigen::Map<Eigen::Matrix<float,4,4,Eigen::RowMajor>>(cvMat.ptr<float>()) = m.cast<float>();
     return cvMat;
 }
 
-cv::Mat Converter::toCvMat(const Eigen::Matrix3d &m)
+mcv::Mat Converter::toCvMat(const Eigen::Matrix3d &m)
 {
-    cv::Mat cvMat(3,3,CV_32F);
+    mcv::Mat cvMat(3,3,MCV_32F);
     Eigen::Map<Eigen::Matrix<float,3,3,Eigen::RowMajor>>(cvMat.ptr<float>()) = m.cast<float>();
     return cvMat;
 }
 
-cv::Mat Converter::toCvMat(const Eigen::Matrix<double,3,1> &m)
+mcv::Mat Converter::toCvMat(const Eigen::Matrix<double,3,1> &m)
 {
-    cv::Mat cvMat(3,1,CV_32F);
+    mcv::Mat cvMat(3,1,MCV_32F);
     float* p = cvMat.ptr<float>();
     p[0] = (float)m(0);
     p[1] = (float)m(1);
@@ -97,10 +97,10 @@ cv::Mat Converter::toCvMat(const Eigen::Matrix<double,3,1> &m)
     return cvMat;
 }
 
-cv::Mat Converter::toCvSE3(const Eigen::Matrix<double,3,3> &R, const Eigen::Matrix<double,3,1> &t)
+mcv::Mat Converter::toCvSE3(const Eigen::Matrix<double,3,3> &R, const Eigen::Matrix<double,3,1> &t)
 {
-    cv::Mat cvMat = cv::Mat::eye(4,4,CV_32F);
-    // cv::Mat 4x4 的 step 为 4*sizeof(float)，需逐行写入
+    mcv::Mat cvMat = mcv::Mat::eye(4,4,MCV_32F);
+    // mcv::Mat 4x4 的 step 为 4*sizeof(float)，需逐行写入
     for(int i=0;i<3;i++)
     {
         float* row = cvMat.ptr<float>(i);
@@ -113,7 +113,7 @@ cv::Mat Converter::toCvSE3(const Eigen::Matrix<double,3,3> &R, const Eigen::Matr
     return cvMat;
 }
 
-Eigen::Matrix<double,3,1> Converter::toVector3d(const cv::Mat &cvVector)
+Eigen::Matrix<double,3,1> Converter::toVector3d(const mcv::Mat &cvVector)
 {
     Eigen::Matrix<double,3,1> v;
     v << cvVector.at<float>(0), cvVector.at<float>(1), cvVector.at<float>(2);
@@ -121,7 +121,7 @@ Eigen::Matrix<double,3,1> Converter::toVector3d(const cv::Mat &cvVector)
     return v;
 }
 
-Eigen::Matrix<double,3,1> Converter::toVector3d(const cv::Point3f &cvPoint)
+Eigen::Matrix<double,3,1> Converter::toVector3d(const mcv::Point3f &cvPoint)
 {
     Eigen::Matrix<double,3,1> v;
     v << cvPoint.x, cvPoint.y, cvPoint.z;
@@ -129,7 +129,7 @@ Eigen::Matrix<double,3,1> Converter::toVector3d(const cv::Point3f &cvPoint)
     return v;
 }
 
-Eigen::Matrix<double,3,3> Converter::toMatrix3d(const cv::Mat &cvMat3)
+Eigen::Matrix<double,3,3> Converter::toMatrix3d(const mcv::Mat &cvMat3)
 {
     Eigen::Matrix<double,3,3> M;
 
@@ -140,7 +140,7 @@ Eigen::Matrix<double,3,3> Converter::toMatrix3d(const cv::Mat &cvMat3)
     return M;
 }
 
-std::vector<float> Converter::toQuaternion(const cv::Mat &M)
+std::vector<float> Converter::toQuaternion(const mcv::Mat &M)
 {
     Eigen::Matrix<double,3,3> eigMat = toMatrix3d(M);
     Eigen::Quaterniond q(eigMat);

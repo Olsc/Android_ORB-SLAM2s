@@ -46,8 +46,6 @@ export PATH=$VITASDK/bin:$PATH
 vdpm install vita/libvita2d
 
 cd MenthaAR/src/main/cpp/Thirdparty_Platforms/psvita
-# 首次拉取：初始化 mini OpenCV 子模块
-git submodule update --init --recursive
 mkdir -p build && cd build
 cmake ..
 make -j$(nproc)
@@ -68,39 +66,12 @@ make -j$(nproc)
 
 ---
 
-## 🧩 引擎如何在没有官方 OpenCV 的 Vita 上编译
+## 🧩 引擎如何在 Vita 上编译
 
-VitaSDK 不提供 OpenCV。本移植通过以下方式让**原引擎源码零改动**地编译：
+引擎不依赖 OpenCV：矩阵、特征点、图像缩放、FAST、SVD/特征值分解、EPnP + RANSAC 等全部由工程自带的
+`MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），与 Android 版共用同一份源码，
+Vita 版只需把 `mcv/*.cc` 加入引擎源码列表即可。因此不再需要 mini OpenCV 预编译库、
+`saturate.hpp` 影子头文件和 calib3d 兼容层。
 
-1. **`thirdparty/libopencv4/`（git 子模块）**
-   社区维护的 “mini OpenCV 4 for VitaSDK”（core / imgproc / features2d / imgcodecs
-   预编译静态库 + 头文件，基于 OpenCV 4.2，来源 `github.com/dejavulife/libopencv4`）。
-   以 git submodule 方式引入，不再把库文件直接塞进本仓库。
-
-   该子模块的 `saturate.hpp` 在现代 GCC 下会因 `int32_t` 与 `int` 重定义而报错。
-   为保持子模块干净，构建脚本在配置阶段从子模块读取该头文件、删除重复的
-   `int32_t`/`uint32_t` 重载，生成影子头文件到 `${CMAKE_BINARY_DIR}/opencv_shim/`
-   并置于子模块 include 目录之前（`int`/`unsigned` 重载仍然覆盖）。
-
-2. **`compat/opencv_calib3d_compat.{h,cpp}`**
-   mini OpenCV 缺少 calib3d，而引擎只用到其中 4 个函数：
-   `cv::undistortPoints`、`cv::Rodrigues`、`cv::solvePnP`、`cv::solvePnPRansac`。
-   本文件用标准算法（Rodrigues 公式、迭代去畸变、DLT + Levenberg-Marquardt、
-   RANSAC）实现它们，并通过 `-include` 强制注入到引擎编译单元，
-   链接进最终 ELF —— **不修改引擎源码**。
-
-3. **`compat/vasprintf_compat.{h,cpp}`**
-   g2o 的 `string_tools.cpp` 使用 `vasprintf`，但 newlib 未提供；在这里补齐。
-
-4. **构建脚本** 用 `-Wl,--start-group … --end-group` 解决 OpenCV / g2o 静态库
-   之间的循环依赖。
-
----
-
-## 📦 安装
-
-1. 用 FTP（VitaShell 按 SELECT 开启）把 `MenthaAR_PSVita.vpk` 传到 `ux0:/`；
-2. VitaShell 里选中它按 **X** 安装；
-3. LiveArea 启动 “MenthaAR PSVita”。
-
-地图文件：`ux0:/data/MenthaAR/mentha_map.bin`。
+`thirdparty/libopencv4` 子模块已不再被任何构建引用，可按需移除：
+`git submodule deinit -f thirdparty/libopencv4 && git rm -f thirdparty/libopencv4`。

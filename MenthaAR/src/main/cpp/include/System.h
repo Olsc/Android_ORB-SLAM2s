@@ -39,7 +39,7 @@
 #include<thread>
 #include<mutex>
 #include<chrono>
-#include<opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 
 #include "Config.h"
 #include "Tracking.h"
@@ -76,7 +76,7 @@ public:
     ~System();
 
     // 处理单目图像帧：提取ORB特征、跟踪、局部地图跟踪并决定是否创建关键帧，返回相机位姿矩阵Tcw，跟踪失败时返回空矩阵
-    cv::Mat TrackMonocular(const cv::Mat &im, const double &timestamp);
+    mcv::Mat TrackMonocular(const mcv::Mat &im, const double &timestamp);
 
     // 动态更新相机内参，当分辨率改变时由JNI层调用
     void UpdateCalibration(float fx, float fy, float cx, float cy);
@@ -127,7 +127,7 @@ public:
     std::vector<MapPoint*> GetTrackedMapPoints();
 
     // 获取当前帧跟踪到的关键点（去畸变后）
-    std::vector<cv::KeyPoint> GetTrackedKeyPointsUn();
+    std::vector<mcv::KeyPoint> GetTrackedKeyPointsUn();
 
     // 获取重定位对齐置信度，反映当前位姿与加载地图的对齐程度
     float GetRelocAlignConfidence();
@@ -139,7 +139,7 @@ public:
     bool HasMapAlignment();
 
     // 获取对齐后的相机位姿，将SLAM坐标系位姿转换到加载地图坐标系
-    cv::Mat GetMapAlignedPose(const cv::Mat &TcwSlam);
+    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam);
 
     // 检查是否已加载地图
     bool HasLoadedMap();
@@ -199,7 +199,7 @@ private:
     // 跟踪状态
     int mTrackingState;
     std::vector<MapPoint*> mTrackedMapPoints;
-    std::vector<cv::KeyPoint> mTrackedKeyPointsUn;
+    std::vector<mcv::KeyPoint> mTrackedKeyPointsUn;
     std::mutex mMutexState;
 };
 

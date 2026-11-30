@@ -22,49 +22,47 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
-// 平面检测与表示模块
-
 #ifndef ORB_SLAM2_AR_PLANE_H
 #define ORB_SLAM2_AR_PLANE_H
 
 #include "Common.h"
-#include <opencv2/opencv.hpp>
+#include "mcv/mcv.h"
 #include "include/System.h"
 
-// 平面类：表示3D空间中的一个平面，包含法向量、原点和坐标变换
+// 平面类：表示 3D 空间中的平面，包含法向量、原点与坐标变换
 class Plane
 {
 public:
     // 从地图点集合构造平面，用 PCA（协方差矩阵最小特征向量）拟合
-    Plane(const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const cv::Mat &Tcw);
+    Plane(const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const mcv::Mat &Tcw);
 
     // 带重力先验的构造：upWorld 为 SLAM 世界系下指向天空的单位向量(3x1 float)，
-    // 平面法向直接取 upWorld，点云只用于确定平面位置，不再由 PCA 决定倾角
-    Plane(const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const cv::Mat &Tcw, const cv::Mat &upWorld);
+    // 法向取其反向，点云只用于确定平面位置，不再由 PCA 决定倾角
+    Plane(const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const mcv::Mat &Tcw, const mcv::Mat &upWorld);
 
     // 从法向量和原点构造平面
     Plane(const float &nx, const float &ny, const float &nz,
           const float &ox, const float &oy, const float &oz,
           const float &rang = 0.0f);
 
-    // SO(3)李代数指数映射：将旋转向量转换为旋转矩阵（Rodrigues公式）
-    cv::Mat ExpSO3(const float &x, const float &y, const float &z);
+    // SO(3) 李代数指数映射：旋转向量转旋转矩阵（Rodrigues 公式）
+    mcv::Mat ExpSO3(const float &x, const float &y, const float &z);
 
     // SO(3)李代数指数映射的向量版本
-    cv::Mat ExpSO3(const cv::Mat &v);
+    mcv::Mat ExpSO3(const mcv::Mat &v);
 
     // 根据地图点重新计算平面参数，用 PCA 更新法向量和原点
     void Recompute();
 
     // 法向与重力(正或反方向)夹角不超过 maxAngleDeg 时，把法向吸附到重力方向并重算；返回是否吸附。
     // outAngleDeg 返回吸附前法向与竖直轴的夹角(0~90)，用于日志诊断
-    bool SnapToGravity(const cv::Mat &upWorld, float maxAngleDeg, float *outAngleDeg = nullptr);
+    bool SnapToGravity(const mcv::Mat &upWorld, float maxAngleDeg, float *outAngleDeg = nullptr);
 
     // 平面法向量（3x1矩阵）
-    cv::Mat n;
+    mcv::Mat n;
 
     // 平面原点（3x1矩阵）
-    cv::Mat o;
+    mcv::Mat o;
 
     // 平面绕法向量的旋转角度(物体水平朝向)；首次计算时取"正面朝向相机"，后续保持不变
     float rang;
@@ -73,7 +71,7 @@ public:
     bool mYawInitialized = false;
 
     // 从世界坐标系到平面坐标系的变换矩阵（4x4）
-    cv::Mat Tpw;
+    mcv::Mat Tpw;
 
     // OpenGL格式的平面变换矩阵（列主序，16个float）
     float glTpw[16];
@@ -82,13 +80,13 @@ public:
     std::vector<ORB_SLAM2::MapPoint*> mvMPs;
 
     // 首次观测平面时的相机位姿（用于确定法向量方向）
-    cv::Mat mTcw;
+    mcv::Mat mTcw;
 
     // 从相机中心指向平面原点的向量
-    cv::Mat XC;
+    mcv::Mat XC;
 
     // 重力先验：世界系下指向天空的单位向量，空表示纯视觉拟合
-    cv::Mat gUp;
+    mcv::Mat gUp;
 
     // 诊断：点云 PCA 法向与重力竖直轴的夹角(0~90 度)，仅在使用重力先验时有效，否则为 -1
     float pcaGravityAngleDeg = -1.0f;

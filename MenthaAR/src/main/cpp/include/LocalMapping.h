@@ -115,9 +115,9 @@ protected:
     void KeyFrameCulling();
     void CheckLimits();
 
-    cv::Mat ComputeF12(KeyFrame* &pKF1, KeyFrame* &pKF2);
+    mcv::Mat ComputeF12(KeyFrame* &pKF1, KeyFrame* &pKF2);
 
-    cv::Mat SkewSymmetricMatrix(const cv::Mat &v);
+    mcv::Mat SkewSymmetricMatrix(const mcv::Mat &v);
 
     void ResetIfRequested();
     // 原子化以便事件谓词无锁读取（写入仍在对应 mutex 内，写后统一 NotifyEvent）

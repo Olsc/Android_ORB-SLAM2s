@@ -25,6 +25,7 @@
 #include <thread>
 #include <cmath>
 #include <opencv2/opencv.hpp>
+#include "mcv/mcv.h"
 
 #include "include/System.h"
 #include "Common.h"
@@ -43,8 +44,8 @@ std::mutex gSlamStateMutex;
 std::mutex gMapDataMutex;
 
 std::vector<ORB_SLAM2::MapPoint*> vMPs;
-std::vector<cv::KeyPoint> vKeys;
-cv::Mat Tcw;
+std::vector<mcv::KeyPoint> vKeys;
+mcv::Mat Tcw;
 
 // 交互式 GUI 的界面状态结构体
 struct Button {
@@ -75,9 +76,9 @@ static int gFrameWidth = 0;             // 最近一帧宽度（onMouse 计算�
 void initMenu();
 void drawGUI(cv::Mat& frame, int trackingState, int fps);
 void onMouse(int event, int x, int y, int flags, void* userdata);
-void drawTrackedPoints(const std::vector<cv::KeyPoint>& vKeys, const std::vector<ORB_SLAM2::MapPoint*>& vMPs,
+void drawTrackedPoints(const std::vector<mcv::KeyPoint>& vKeys, const std::vector<ORB_SLAM2::MapPoint*>& vMPs,
                        cv::Mat& im, float cx = 0.0f, float cy = 0.0f);
-void drawAllMapPoints(const cv::Mat& Tcw, const std::vector<ORB_SLAM2::MapPoint*>& allMapPoints,
+void drawAllMapPoints(const mcv::Mat& Tcw, const std::vector<ORB_SLAM2::MapPoint*>& allMapPoints,
                       cv::Mat& im, float fx, float fy, float cx, float cy, bool drawOnlyLoaded = true);
 
 int main(int argc, char** argv) {
@@ -252,7 +253,7 @@ int main(int argc, char** argv) {
 
                 std::unique_lock<std::mutex> lock(gSlamStateMutex);
                 if (slamSys) {
-                    Tcw = slamSys->TrackMonocular(imgSmall, timeStamp);
+                    Tcw = slamSys->TrackMonocular(mcv::Mat(imgSmall.rows, imgSmall.cols, MCV_8UC1, imgSmall.data, imgSmall.step), timeStamp);
                     status = slamSys->GetTrackingState();
 
                     // 缓存跟踪的关键点和地图点数据以进行绘制
@@ -266,7 +267,7 @@ int main(int argc, char** argv) {
         // 可视化显示点云（绿色表示已加载点，青色表示新建点）
         if (gEnablePointCloudDisplay) {
             if (status == ORB_SLAM2::Tracking::OK && slamSys->HasMapAlignment()) {
-                cv::Mat TcwAligned = slamSys->GetMapAlignedPose(Tcw);
+                mcv::Mat TcwAligned = slamSys->GetMapAlignedPose(Tcw);
                 std::vector<ORB_SLAM2::MapPoint*> allMapPoints = slamSys->GetAllMapPoints();
                 drawAllMapPoints(TcwAligned, allMapPoints, imgRgba, fx, fy, cx, cy, true);
             }
@@ -297,7 +298,7 @@ int main(int argc, char** argv) {
 }
 
 // 绘制当前帧跟踪到的特征点，青色=新建、绿色=匹配的已加载、红色=未匹配的已加载
-void drawTrackedPoints(const std::vector<cv::KeyPoint>& vKeys, const std::vector<ORB_SLAM2::MapPoint*>& vMPs,
+void drawTrackedPoints(const std::vector<mcv::KeyPoint>& vKeys, const std::vector<ORB_SLAM2::MapPoint*>& vMPs,
                        cv::Mat& im, float cx, float cy) {
     float scaleX = ORB_SLAM2::IMAGE_DOWNSCALE_FACTOR, scaleY = ORB_SLAM2::IMAGE_DOWNSCALE_FACTOR;
     if (cx > 0.0f && cy > 0.0f) {
@@ -320,7 +321,7 @@ void drawTrackedPoints(const std::vector<cv::KeyPoint>& vKeys, const std::vector
 }
 
 // 绘制所有地图点，用于AR重定位时显示完整点云
-void drawAllMapPoints(const cv::Mat& Tcw, const std::vector<ORB_SLAM2::MapPoint*>& allMapPoints,
+void drawAllMapPoints(const mcv::Mat& Tcw, const std::vector<ORB_SLAM2::MapPoint*>& allMapPoints,
                       cv::Mat& im, float fx, float fy, float cx, float cy, bool drawOnlyLoaded) {
     if (Tcw.empty() || allMapPoints.empty() || Tcw.rows < 3 || Tcw.cols < 4)
         return;
@@ -355,7 +356,7 @@ void drawAllMapPoints(const cv::Mat& Tcw, const std::vector<ORB_SLAM2::MapPoint*
         if (drawOnlyLoaded && !pMP->mbFromLoadedMap)
             continue;
 
-        cv::Point3f Pw;
+        mcv::Point3f Pw;
         pMP->GetWorldPos(Pw);
 
         const float Xw = Pw.x, Yw = Pw.y, Zw = Pw.z;

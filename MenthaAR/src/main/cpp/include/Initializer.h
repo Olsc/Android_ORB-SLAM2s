@@ -35,8 +35,7 @@
 #ifndef INITIALIZER_H
 #define INITIALIZER_H
 
-#include<opencv2/opencv.hpp>
-#include <opencv2/core/core.hpp>
+#include "mcv/mcv.h"
 #include "Frame.h"
 #include "Config.h"
 
@@ -58,49 +57,49 @@ public:
     // 并行计算基础矩阵和单应矩阵
     // 选择模型并尝试恢复运动和运动结构
     bool Initialize(const Frame &CurrentFrame, const vector<int> &vMatches12,
-                    cv::Mat &R21, cv::Mat &t21, vector<cv::Point3f> &vP3D, vector<bool> &vbTriangulated);
+                    mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated);
 
 private:
 
-    void FindHomography(vector<bool> &vbMatchesInliers, float &score, cv::Mat &H21);
-    void FindFundamental(vector<bool> &vbInliers, float &score, cv::Mat &F21);
+    void FindHomography(vector<bool> &vbMatchesInliers, float &score, mcv::Mat &H21);
+    void FindFundamental(vector<bool> &vbInliers, float &score, mcv::Mat &F21);
 
-    cv::Mat ComputeH21(const vector<cv::Point2f> &vP1, const vector<cv::Point2f> &vP2);
-    cv::Mat ComputeF21(const vector<cv::Point2f> &vP1, const vector<cv::Point2f> &vP2);
+    mcv::Mat ComputeH21(const vector<mcv::Point2f> &vP1, const vector<mcv::Point2f> &vP2);
+    mcv::Mat ComputeF21(const vector<mcv::Point2f> &vP1, const vector<mcv::Point2f> &vP2);
 
     // nInliers 顺带返回内点数
-    float CheckHomography(const cv::Mat &H21, const cv::Mat &H12, vector<bool> &vbMatchesInliers, float sigma, int &nInliers);
+    float CheckHomography(const mcv::Mat &H21, const mcv::Mat &H12, vector<bool> &vbMatchesInliers, float sigma, int &nInliers);
 
-    float CheckFundamental(const cv::Mat &F21, vector<bool> &vbMatchesInliers, float sigma, int &nInliers);
+    float CheckFundamental(const mcv::Mat &F21, vector<bool> &vbMatchesInliers, float sigma, int &nInliers);
 
-    bool ReconstructF(vector<bool> &vbMatchesInliers, cv::Mat &F21, cv::Mat &K,
-                      cv::Mat &R21, cv::Mat &t21, vector<cv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated);
+    bool ReconstructF(vector<bool> &vbMatchesInliers, mcv::Mat &F21, mcv::Mat &K,
+                      mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated);
 
-    bool ReconstructH(vector<bool> &vbMatchesInliers, cv::Mat &H21, cv::Mat &K,
-                      cv::Mat &R21, cv::Mat &t21, vector<cv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated);
+    bool ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mcv::Mat &K,
+                      mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated, float minParallax, int minTriangulated);
 
-    void Triangulate(const cv::KeyPoint &kp1, const cv::KeyPoint &kp2, const cv::Mat &P1, const cv::Mat &P2, cv::Mat &x3D);
+    void Triangulate(const mcv::KeyPoint &kp1, const mcv::KeyPoint &kp2, const mcv::Mat &P1, const mcv::Mat &P2, mcv::Mat &x3D);
 
-    void Normalize(const vector<cv::KeyPoint> &vKeys, vector<cv::Point2f> &vNormalizedPoints, cv::Mat &T);
+    void Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T);
 
-    int CheckRT(const cv::Mat &R, const cv::Mat &t, const vector<cv::KeyPoint> &vKeys1, const vector<cv::KeyPoint> &vKeys2,
+    int CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv::KeyPoint> &vKeys1, const vector<mcv::KeyPoint> &vKeys2,
                        const vector<Match> &vMatches12, vector<bool> &vbInliers,
-                       const cv::Mat &K, vector<cv::Point3f> &vP3D, float th2, vector<bool> &vbGood, float &parallax);
+                       const mcv::Mat &K, vector<mcv::Point3f> &vP3D, float th2, vector<bool> &vbGood, float &parallax);
 
-    void DecomposeE(const cv::Mat &E, cv::Mat &R1, cv::Mat &R2, cv::Mat &t);
+    void DecomposeE(const mcv::Mat &E, mcv::Mat &R1, mcv::Mat &R2, mcv::Mat &t);
 
     // 参考帧中的关键点(帧1)
-    vector<cv::KeyPoint> mvKeys1;
+    vector<mcv::KeyPoint> mvKeys1;
 
     // 当前帧中的关键点(帧2)
-    vector<cv::KeyPoint> mvKeys2;
+    vector<mcv::KeyPoint> mvKeys2;
 
     // 从参考帧到当前帧的匹配
     vector<Match> mvMatches12;
     vector<bool> mvbMatched1;
 
     // 标定参数
-    cv::Mat mK;
+    mcv::Mat mK;
 
     // 标准差和方差
     float mSigma, mSigma2;
@@ -112,8 +111,8 @@ private:
     vector<vector<size_t> > mvSets;
 
     // 两帧关键点的归一化坐标与变换（Initialize 中计算一次，H/F 两个线程只读共享）
-    vector<cv::Point2f> mvPn1, mvPn2;
-    cv::Mat mT1, mT2;
+    vector<mcv::Point2f> mvPn1, mvPn2;
+    mcv::Mat mT1, mT2;
 };
 
 } // namespace ORB_SLAM2

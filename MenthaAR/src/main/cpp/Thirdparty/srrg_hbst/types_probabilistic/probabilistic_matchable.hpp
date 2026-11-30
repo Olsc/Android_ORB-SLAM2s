@@ -38,9 +38,9 @@ namespace srrg_hbst {
     }
 
     // 包装构造函数：仅在构建系统有 OpenCV 时可用
-  #ifdef SRRG_HBST_HAS_OPENCV
+  #ifdef SRRG_HBST_HAS_MCV
     ProbabilisticMatchable(ObjectType object_,
-                           const cv::Mat& descriptor_,
+                           const mcv::Mat& descriptor_,
                            const uint64_t& image_identifier_ = 0) :
       BinaryMatchable<ObjectType_, descriptor_size_bits_>(object_, descriptor_, image_identifier_),
       bit_probabilities(BitStatisticsVector()),
@@ -48,7 +48,7 @@ namespace srrg_hbst {
     }
 
     ProbabilisticMatchable(ObjectType object_,
-                           const cv::Mat& descriptor_,
+                           const mcv::Mat& descriptor_,
                            const BitStatisticsVector& bit_probabilities_,
                            const BitStatisticsVector& bit_volatility_,
                            const uint64_t& image_identifier_ = 0) :

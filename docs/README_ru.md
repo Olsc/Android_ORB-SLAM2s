@@ -25,7 +25,6 @@
 <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white"/>
 <img alt="C++11" src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white"/>
 <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white"/>
-<img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-5C3EE8?style=flat-square&logo=opencv&logoColor=white"/>
 <img alt="NDK" src="https://img.shields.io/badge/NDK-0C1E33?style=flat-square&logo=android&logoColor=white"/>
 <img alt="App License: Apache-2.0" src="https://img.shields.io/badge/App_License-Apache--2.0-green?style=flat-square"/>
 <img alt="Engine License: GPL-3.0" src="https://img.shields.io/badge/Engine_License-GPL--3.0-blue?style=flat-square"/>
@@ -156,7 +155,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 - [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
-- [OpenCV](https://opencv.org/)
 
 ---
 
@@ -226,7 +224,7 @@ ORB-SLAM2 основная библиотека выпущена под [GPLv3 �
 
 Этот проект опирается на несколько превосходных сторонних библиотек с открытым исходным кодом. Мы строго соблюдаем их соответствующие лицензии открытого исходного кода：
 
-- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 License**
+- **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 License**. Движок больше не линкуется с OpenCV; часть алгоритмов в `mcv/` (Jacobi SVD, билинейное масштабирование, структура FAST, схема PnP RANSAC) следует его реализации под Apache-2.0.
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT License**. Однофайловый C-парсер glTF 2.0 / GLB для быстрой нативной загрузки 3D-моделей в модуле app.
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause License**. Используется для быстрого и масштабируемого сопоставления изображений.
 - **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD License**. Используется для базовых векторов словаря и структур сопоставления признаков.
@@ -274,9 +272,9 @@ ORB-SLAM2 основная библиотека выпущена под [GPLv3 �
 
 # ⚙️ Предварительные условия
 
-## OpenCV
+## mcv (собственная библиотека зрения)
 
-Мы используем [OpenCV](http://opencv.org) для манипуляции изображениями и признаками.
+SLAM-движок больше не зависит от OpenCV. Матрицы, ключевые точки, масштабирование/расширение границ/перевод в градации серого, FAST-9, SVD/разложение по собственным значениям, EPnP + RANSAC и Rodrigues реализованы в `MenthaAR/src/main/cpp/mcv/` (чистый C++11, без специфичных для CPU инструкций) и общие для Android, Linux, Windows, macOS и PS Vita. OpenCV используется только в настольных демо для захвата видео и интерфейса.
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 

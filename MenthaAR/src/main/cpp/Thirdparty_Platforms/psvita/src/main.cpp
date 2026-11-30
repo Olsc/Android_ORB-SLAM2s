@@ -28,7 +28,7 @@
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
 
-#include <opencv2/core.hpp>
+#include "mcv/mcv.h"
 
 #include "include/System.h"
 #include "include/Config.h"
@@ -62,8 +62,8 @@ static void copyCameraToTexture(const uint32_t *src)
 	}
 }
 
-// 相机 ABGR 原始数据转 CV_8UC1 灰度图。
-static void abgrToGray(const uint32_t *src, cv::Mat &gray)
+// 相机 ABGR 原始数据转 MCV_8UC1 灰度图。
+static void abgrToGray(const uint32_t *src, mcv::Mat &gray)
 {
 	uint8_t *out = gray.ptr<uint8_t>();
 	const int n = CAM_W * CAM_H;
@@ -77,7 +77,7 @@ static void abgrToGray(const uint32_t *src, cv::Mat &gray)
 }
 
 // 用位姿 Tcw 投影世界点，输出屏幕像素坐标。
-static bool projectPoint(const cv::Point3f &Pw, const cv::Mat &Tcw,
+static bool projectPoint(const mcv::Point3f &Pw, const mcv::Mat &Tcw,
                          float fx, float fy, float cx, float cy,
                          float &outX, float &outY)
 {
@@ -144,12 +144,12 @@ int main(int argc, char **argv)
 
 	slamSys->UpdateCalibration(fx, fy, cx, cy);
 
-	cv::Mat gray(CAM_H, CAM_W, CV_8UC1);
+	mcv::Mat gray(CAM_H, CAM_W, MCV_8UC1);
 
 	double timeStamp = 0.0;
-	cv::Mat Tcw;
+	mcv::Mat Tcw;
 	std::vector<ORB_SLAM2::MapPoint *> vMPs;
-	std::vector<cv::KeyPoint> vKeys;
+	std::vector<mcv::KeyPoint> vKeys;
 	int status = ORB_SLAM2::Tracking::NO_IMAGES_YET;
 
 	char statusMsg[160] = "MenthaAR SLAM starting - move the camera";
@@ -270,7 +270,7 @@ int main(int argc, char **argv)
 					continue;
 				if (loadedOnly && !pMP->mbFromLoadedMap)
 					continue;
-				cv::Point3f Pw;
+				mcv::Point3f Pw;
 				pMP->GetWorldPos(Pw);
 				float px, py;
 				if (!projectPoint(Pw, Tcw, fx, fy, cx, cy, px, py))
@@ -294,7 +294,7 @@ int main(int argc, char **argv)
 		if (showCloud) {
 			const size_t kn = vKeys.size();
 			for (size_t i = 0; i < kn; ++i) {
-				const cv::KeyPoint &kp = vKeys[i];
+				const mcv::KeyPoint &kp = vKeys[i];
 				float px = kp.pt.x * g_dispScale + g_offX;
 				float py = kp.pt.y * g_dispScale + g_offY;
 				bool matched = (i < vMPs.size()) && vMPs[i];
