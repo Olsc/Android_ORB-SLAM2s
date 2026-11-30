@@ -404,6 +404,13 @@ const float ALIGN_QUALITY_SCORE_CAP = 100.0f;
 const float ALIGN_EMA_MAX_ALPHA = 0.5f;
 const float ALIGN_EMA_MIN_ALPHA = 0.1f;
 
+// 对齐尺度估计：同一特征点在加载地图帧与 SLAM 帧下的深度比取中位数，至少需要的配对数与一致性带宽
+const int ALIGN_SCALE_MIN_PAIRS = 8;
+const float ALIGN_SCALE_BAND = 1.25f;       // 深度比落在 [m/带宽, m*带宽] 内视为与中位数一致
+const float ALIGN_SCALE_MIN_AGREE = 0.5f;   // 一致比例不足则本次尺度不可信
+// 配对不足时的备选：两侧深度中位数之比所需的最少点数
+const int ALIGN_SCALE_FALLBACK_MIN_POINTS = 20;
+
 // 安全 PnP 求解
 
 // RANSAC 路径的最小对应点数；4-5 点改走 EPnP 直接求解

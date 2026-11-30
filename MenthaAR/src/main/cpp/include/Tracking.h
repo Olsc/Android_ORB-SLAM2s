@@ -106,7 +106,7 @@ public:
     float GetRelocMatchScore() const { return mRelocMatchScore.load(); }
 
     // 平滑对齐更新：减少单帧抖动
-    void UpdateAlignmentSmooth(const mcv::Mat &T_new, int inliers, float confidence, double ts);
+    void UpdateAlignmentSmooth(const mcv::Mat &T_new, float scale, int inliers, float confidence, double ts);
 
     // 为加载的地图点构建/重建缓存的参考描述符
     void BuildLoadedRefCache();
@@ -275,12 +275,16 @@ protected:
     int mLastN = 0;
     double mLastTimestamp = 0.0;
     mcv::Mat mLastTcwSlam; // 当前SLAM位姿快照
+    std::vector<float> mLastSlamDepth; // 每个关键点对应的 SLAM 地图点在相机系下的深度（无则为 0），用于估计与加载地图的尺度比
     // 快照版本号（生产-消费）
     std::atomic<unsigned long long> mSnapSeqProduced{0ULL};
     std::atomic<unsigned long long> mSnapSeqConsumed{0ULL};
 
     // 从SLAM世界到加载地图世界的稳定对齐
-    mcv::Mat mT_map_from_slam; // SLAM 世界到加载地图世界的 4x4 变换
+    // 加载地图世界到(按 mAlignScale 放大后的)SLAM 世界的 4x4 刚体变换；地图帧位姿 = [R | s*t] 的 SLAM 位姿右乘该矩阵
+    mcv::Mat mT_slam_from_map;
+    // 尺度系数：SLAM 长度乘以该值得到加载地图长度（单目每次初始化的尺度都不同）
+    float mAlignScale = 1.0f;
     // 由 SLAM 线程写、binder/GL 线程读（HasMapAlignment），须保持原子量
     std::atomic<bool> mbHaveMapAlign{false};
     float mAlignConfidence = 0.0f;
@@ -288,7 +292,7 @@ protected:
     std::atomic<float> mRelocMatchScore{0.0f};
 
     // 平滑对齐更新机制：使用EMA（指数移动平均）
-    mcv::Mat mSmoothedT_map_from_slam; // 平滑后的对齐变换
+    mcv::Mat mSmoothedT_slam_from_map; // 平滑后的对齐变换
     int mAlignUpdateCount = 0; // 对齐更新计数
     int mAlignSkipCounter = 0; // 跳帧计数器，用于降低更新频率
 
@@ -342,7 +346,8 @@ protected:
 
     // 异步重定位结果缓冲区（仅对齐）
     struct RelocAlignResult{
-        mcv::Mat T_map_from_slam; // SLAM 世界到加载地图世界的 4x4 变换
+        mcv::Mat T_slam_from_map; // 加载地图世界到放大后 SLAM 世界的 4x4 刚体变换
+        float scale = 1.0f;       // SLAM 世界到加载地图尺度的放大系数
         int inliers = 0;
         float confidence = 0.0f;
         double ts = 0.0;
@@ -354,7 +359,7 @@ protected:
     unsigned long long mRelocSeqProduced = 0ULL;
     unsigned long long mRelocSeqConsumed = 0ULL;
 
-    void PublishRelocAlignment(const mcv::Mat &TmapFromSlam, int inliers, float conf, double ts, int mapId);
+    void PublishRelocAlignment(const mcv::Mat &TslamFromMap, float scale, int inliers, float conf, double ts, int mapId);
     bool TryConsumeRelocAlignment(RelocAlignResult &out);
 
     // 配置旋钮

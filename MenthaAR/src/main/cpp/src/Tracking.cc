@@ -86,6 +86,71 @@ static inline void ProjectPwWithRTK(const float R[9], const float t[3],
     }
 }
 
+// 把 SLAM 世界下的位姿（世界到相机或世界到平面）换算到加载地图世界：先按尺度放大平移，再右乘地图到 SLAM 的刚体变换
+static mcv::Mat ComposeAligned(const mcv::Mat &X, const mcv::Mat &S, float s)
+{
+    mcv::Mat Xs = X.clone();
+    if(s != 1.0f)
+    {
+        for(int r = 0; r < 3; ++r)
+            Xs.at<float>(r, 3) *= s;
+    }
+    return Xs * S;
+}
+
+// 估计加载地图相对 SLAM 的尺度：同一关键点在两个世界下的相机系深度之比取中位数；配对不足时退化为两侧深度中位数之比
+static bool EstimateAlignScale(const mcv::Mat &Rcw, const mcv::Mat &tcw,
+                               const std::vector<mcv::Point3f> &pts3d, const std::vector<int> &qIdx,
+                               const std::vector<int> &inliers, const std::vector<float> &slamDepth,
+                               float &scale)
+{
+    const double r20 = Rcw.at<double>(2,0), r21 = Rcw.at<double>(2,1), r22 = Rcw.at<double>(2,2), t2 = tcw.at<double>(2);
+    std::vector<float> ratios, mapDepths;
+    ratios.reserve(inliers.size()); mapDepths.reserve(inliers.size());
+    for(int idx : inliers)
+    {
+        if(idx < 0 || idx >= (int)pts3d.size() || idx >= (int)qIdx.size()) continue;
+        const float zm = (float)(r20 * pts3d[idx].x + r21 * pts3d[idx].y + r22 * pts3d[idx].z + t2);
+        if(zm <= 1e-6f) continue;
+        mapDepths.push_back(zm);
+        const int q = qIdx[idx];
+        if(q < 0 || q >= (int)slamDepth.size()) continue;
+        const float zs = slamDepth[q];
+        if(zs <= 1e-6f) continue;
+        ratios.push_back(zm / zs);
+    }
+    auto median = [](std::vector<float> &v) {
+        std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
+        return v[v.size() / 2];
+    };
+    if((int)ratios.size() >= ORB_SLAM2::ALIGN_SCALE_MIN_PAIRS)
+    {
+        const float m = median(ratios);
+        int agree = 0;
+        for(float r : ratios)
+            if(r * ORB_SLAM2::ALIGN_SCALE_BAND >= m && r <= m * ORB_SLAM2::ALIGN_SCALE_BAND) ++agree;
+        if(agree >= ORB_SLAM2::ALIGN_SCALE_MIN_AGREE * ratios.size() && m > 0.f && std::isfinite(m))
+        {
+            scale = m;
+            return true;
+        }
+    }
+    std::vector<float> slamAll;
+    slamAll.reserve(slamDepth.size());
+    for(float z : slamDepth)
+        if(z > 1e-6f) slamAll.push_back(z);
+    if((int)mapDepths.size() >= ORB_SLAM2::ALIGN_SCALE_FALLBACK_MIN_POINTS && (int)slamAll.size() >= ORB_SLAM2::ALIGN_SCALE_FALLBACK_MIN_POINTS)
+    {
+        const float m = median(mapDepths) / median(slamAll);
+        if(m > 0.f && std::isfinite(m))
+        {
+            scale = m;
+            return true;
+        }
+    }
+    return false;
+}
+
 // 同步过滤：同时过滤索引映射，保持与out3d/out2d一致
 static void FilterPnPInputsSync(const std::vector<mcv::Point3f> &in3d,
                                 const std::vector<mcv::Point2f> &in2d,
@@ -167,7 +232,8 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     std::shared_ptr<const std::vector<MapPoint*>> refMPs;
     mcv::Mat refDesc;
     bool haveAlign = false;
-    mcv::Mat T_map_slam;
+    mcv::Mat T_slam_map;
+    float alignScale = 1.0f;
     std::vector<int> gridCandidates;
     bool useGrid = false;
     {
@@ -180,12 +246,13 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
         refMPs  = mpRefIdxToMP;
         refDesc = mRefDesc;
         haveAlign = mbHaveMapAlign;
-        if(!mT_map_from_slam.empty())
-            T_map_slam = mT_map_from_slam.clone();
+        if(!mT_slam_from_map.empty())
+            T_slam_map = mT_slam_from_map.clone();
+        alignScale = mAlignScale;
 
         // 在锁内一并完成网格候选点提取
         if(mRefGrid.nCols > 0 && !mCurrentFrame.mTcw.empty()) {
-            mcv::Mat TcwEffective = (!T_map_slam.empty()) ? (T_map_slam * mCurrentFrame.mTcw) : mCurrentFrame.mTcw;
+            mcv::Mat TcwEffective = (!T_slam_map.empty()) ? ComposeAligned(mCurrentFrame.mTcw, T_slam_map, alignScale) : mCurrentFrame.mTcw;
             mcv::Mat RwcM = TcwEffective.rowRange(0,3).colRange(0,3).t();
             mcv::Mat twcM = -RwcM * TcwEffective.rowRange(0,3).col(3);
             mcv::Point3f Ow(twcM.at<float>(0), twcM.at<float>(1), twcM.at<float>(2));
@@ -213,7 +280,7 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     const float &cy = mCurrentFrame.cy;
 
     // 计算地图坐标系下的有效相机位姿与旋转平移标量
-    mcv::Mat TcwEffective = (!T_map_slam.empty()) ? (T_map_slam * mCurrentFrame.mTcw) : mCurrentFrame.mTcw;
+    mcv::Mat TcwEffective = (!T_slam_map.empty()) ? ComposeAligned(mCurrentFrame.mTcw, T_slam_map, alignScale) : mCurrentFrame.mTcw;
     mcv::Mat RcwM = TcwEffective.rowRange(0,3).colRange(0,3);
     mcv::Mat tcwM = TcwEffective.rowRange(0,3).col(3);
     float Rcw[9] = {
@@ -453,12 +520,13 @@ void ORB_SLAM2::Tracking::InvalidateRefCache()
     mCvReloc.notify_all();
 }
 
-void ORB_SLAM2::Tracking::PublishRelocAlignment(const mcv::Mat &TmapFromSlam, int inliers, float conf, double ts, int mapId)
+void ORB_SLAM2::Tracking::PublishRelocAlignment(const mcv::Mat &TslamFromMap, float scale, int inliers, float conf, double ts, int mapId)
 {
     std::unique_lock<std::mutex> lk(mMutexRelocBuf);
     mRelocSeqProduced++;
     mRelocBuf.seq = mRelocSeqProduced;
-    mRelocBuf.T_map_from_slam = TmapFromSlam.clone();
+    mRelocBuf.T_slam_from_map = TslamFromMap.clone();
+    mRelocBuf.scale = scale;
     mRelocBuf.inliers = inliers;
     mRelocBuf.confidence = conf;
     mRelocBuf.ts = ts;
@@ -475,7 +543,7 @@ bool ORB_SLAM2::Tracking::TryConsumeRelocAlignment(RelocAlignResult &out)
 }
 
 // 平滑对齐更新：使用EMA（指数移动平均）减少单帧抖动
-void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, int inliers, float confidence, double ts)
+void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, float scale, int inliers, float confidence, double ts)
 {
     // 质量检查：只接受高质量的对齐结果
     const int minInliersForUpdate = TRACKING_ALIGN_MIN_INLIERS_UPDATE;
@@ -493,9 +561,10 @@ void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, int inlie
     std::unique_lock<std::mutex> lk(mMutexReloc);
 
     // 首次初始化
-    if(mSmoothedT_map_from_slam.empty()) {
-        mSmoothedT_map_from_slam = T_new.clone();
-        mT_map_from_slam = T_new.clone();
+    if(mSmoothedT_slam_from_map.empty()) {
+        mSmoothedT_slam_from_map = T_new.clone();
+        mT_slam_from_map = T_new.clone();
+        mAlignScale = scale;
         mAlignUpdateCount++;
         return;
     }
@@ -507,7 +576,7 @@ void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, int inlie
     alpha = std::max(ALIGN_EMA_MIN_ALPHA, alpha);
 
     // 直接在原矩阵上更新
-    mcv::Mat& smoothed = mSmoothedT_map_from_slam;
+    mcv::Mat& smoothed = mSmoothedT_slam_from_map;
 
     // smoothed = (1-alpha)*smoothed + alpha*T_new
     // 仅更新旋转与平移部分（前 3 行 4 列）
@@ -564,8 +633,11 @@ void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, int inlie
         r2[2] = r0[0]*r1[1] - r0[1]*r1[0];
     }
 
+    // 尺度在对数域做同样的指数平滑
+    mAlignScale = std::exp((1.0f - alpha) * std::log(mAlignScale) + alpha * std::log(scale));
+
     // 更新主对齐变换
-    mT_map_from_slam = mSmoothedT_map_from_slam;
+    mT_slam_from_map = mSmoothedT_slam_from_map;
 
     mAlignUpdateCount++;
 }
@@ -651,6 +723,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
         int N = 0;
         double ts = 0.0;
         mcv::Mat TcwSlam;
+        std::vector<float> slamDepth;
 
         mcv::Mat refDesc;
         std::shared_ptr<const std::vector<RefMPSnapshot>> refSnaps;
@@ -693,6 +766,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
             N = mLastN;
             ts = mLastTimestamp;
             if(!mLastTcwSlam.empty()) TcwSlam = mLastTcwSlam.clone();
+            slamDepth = mLastSlamDepth;
 
             // 若缓存被主线程标记失效（跟踪丢失/加载地图/重置），或尚未构建，在后台线程构建。
             if(mRefCacheDirty.exchange(false) || mRefDesc.empty() ||
@@ -796,6 +870,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
         }
 
         bool alignedNow=false; int inliersCnt=0;
+        float alignScaleNow = 1.0f;
         if(mRelocCooldownFrames>0){ mRelocCooldownFrames--; continue; }
 
         // PnP 策略：不少于 6 点走 RANSAC，4-5 点用 EPnP 直接求解并校验重投影误差
@@ -850,13 +925,21 @@ void Tracking::GlobalRelocLoop(int sessionId)
             // 对齐需至少 30 个内点且置信度不低于 0.5
             // Reset 后出现的少量匹配视为误匹配
             if(ok && inliersCnt>=TRACKING_RELOC_PNP_MIN_INLIERS){
+                // 单目每次初始化的尺度不同：先估计地图相对 SLAM 的尺度，估计不出时沿用已有对齐的尺度，两者都没有则放弃本轮
+                if(!EstimateAlignScale(R, tvec, f3d, fq, inliers, slamDepth, alignScaleNow)){
+                    std::unique_lock<std::mutex> lk(mMutexReloc);
+                    if(mbHaveMapAlign && mAlignScale > 0.f) alignScaleNow = mAlignScale;
+                    else continue;
+                }
                 mcv::Mat Tcw_map = mcv::Mat::eye(4,4,MCV_32F);
                 R.copyTo(Tcw_map.rowRange(0,3).colRange(0,3));
                 tvec.copyTo(Tcw_map.rowRange(0,3).col(3));
 
                 if(!TcwSlam.empty()){
-                    mcv::Mat Twc_slam = TcwSlam.inv();
-                    mcv::Mat T_map_from_slam = Tcw_map * Twc_slam;
+                    // 地图帧位姿 = 放大后的 SLAM 位姿右乘 T_slam_from_map，同一帧下反解得 T_slam_from_map = Twc_slam(s) * Tcw_map
+                    mcv::Mat TcwSlamScaled = TcwSlam.clone();
+                    for(int r = 0; r < 3; ++r) TcwSlamScaled.at<float>(r, 3) *= alignScaleNow;
+                    mcv::Mat T_slam_from_map = TcwSlamScaled.inv() * Tcw_map;
                     float conf = std::min(1.0f, inliersCnt/RELOC_CONF_NORM_INLIERS);
 
                     // 根据内点确定地图ID
@@ -888,10 +971,10 @@ void Tracking::GlobalRelocLoop(int sessionId)
                     // 仅在最佳地图得票显著领先且内点数满足阈值时发布对齐结果
                     if (bestMapId != -1 && maxVote >= RELOC_MIN_INLIERS_FOR_ALIGN && (maxVote > secondMaxVote * RELOC_MAP_VOTE_MARGIN)) {
                         // 使用平滑更新机制，减少单帧抖动
-                        UpdateAlignmentSmooth(T_map_from_slam, inliersCnt, conf, ts);
+                        UpdateAlignmentSmooth(T_slam_from_map, alignScaleNow, inliersCnt, conf, ts);
 
                         // 仍然发布对齐结果供主线程使用
-                        PublishRelocAlignment(T_map_from_slam, inliersCnt, conf, ts, bestMapId);
+                        PublishRelocAlignment(T_slam_from_map, alignScaleNow, inliersCnt, conf, ts, bestMapId);
                         alignedNow = true;
                     } else {
                     }
@@ -951,8 +1034,9 @@ void Tracking::ClearMapAlignment()
     mbHaveMapAlign = false;
     mAlignConfidence = 0.0f;
     mLastAlignTs = 0.0;
-    mT_map_from_slam.release();
-    mSmoothedT_map_from_slam.release();
+    mT_slam_from_map.release();
+    mSmoothedT_slam_from_map.release();
+    mAlignScale = 1.0f;
     mAlignUpdateCount = 0;
     mAlignSkipCounter = 0;
     mPendingMapId = -1;
@@ -964,8 +1048,8 @@ void Tracking::ClearMapAlignment()
 mcv::Mat Tracking::GetMapAlignedPose(const mcv::Mat &TcwSlam)
 {
     std::unique_lock<std::mutex> lk(mMutexReloc);
-    if(!mbHaveMapAlign || mT_map_from_slam.empty()) return TcwSlam.clone();
-    return mT_map_from_slam * TcwSlam;
+    if(!mbHaveMapAlign || mT_slam_from_map.empty()) return TcwSlam.clone();
+    return ComposeAligned(TcwSlam, mT_slam_from_map, mAlignScale);
 }
 
 bool Tracking::IsRelocIdle() const
@@ -1284,10 +1368,26 @@ void Tracking::Track()
         // 描述子缓冲只读，换帧时整体替换
         mcv::Mat tempDesc = mCurrentFrame.mDescriptors;
         std::vector<mcv::KeyPoint> tempKeysUn = mCurrentFrame.mvKeysUn;
+        // 逐关键点记录 SLAM 点深度，后台线程据此估计与加载地图的尺度比
+        std::vector<float> tempDepth(mCurrentFrame.N, 0.0f);
+        if(tempTcw.rows >= 3 && tempTcw.cols >= 4)
+        {
+            const float r20 = tempTcw.at<float>(2,0), r21 = tempTcw.at<float>(2,1), r22 = tempTcw.at<float>(2,2), t2 = tempTcw.at<float>(2,3);
+            for(int i = 0; i < mCurrentFrame.N; ++i)
+            {
+                MapPoint* pMP = mCurrentFrame.mvpMapPoints[i];
+                if(!pMP || mCurrentFrame.mvbOutlier[i] || pMP->mbFromLoadedMap || pMP->isBad()) continue;
+                mcv::Point3f Pw;
+                pMP->GetWorldPos(Pw);
+                const float z = r20 * Pw.x + r21 * Pw.y + r22 * Pw.z + t2;
+                if(z > 0.0f) tempDepth[i] = z;
+            }
+        }
 
         {
             std::unique_lock<std::mutex> lk(mMutexReloc);
             mcv::swap(mLastTcwSlam, tempTcw);
+            mLastSlamDepth.swap(tempDepth);
             mcv::swap(mLastDesc, tempDesc);
             mLastKeysUn.swap(tempKeysUn);
             mLastN = mCurrentFrame.N;
@@ -1848,9 +1948,10 @@ bool Tracking::TrackLocalMap()
                 auto applyAlign = [&](const RelocAlignResult &a){
                     std::unique_lock<std::mutex> lk(mMutexReloc);
                     // 首次对齐时初始化平滑器；后续对齐更新由 UpdateAlignmentSmooth (EMA) 接管
-                    if(mSmoothedT_map_from_slam.empty()) {
-                        mSmoothedT_map_from_slam = a.T_map_from_slam.clone();
-                        mT_map_from_slam = mSmoothedT_map_from_slam;
+                    if(mSmoothedT_slam_from_map.empty()) {
+                        mSmoothedT_slam_from_map = a.T_slam_from_map.clone();
+                        mT_slam_from_map = mSmoothedT_slam_from_map;
+                        mAlignScale = a.scale;
                     }
                     mbHaveMapAlign = true;
                     mAlignConfidence = a.confidence;
@@ -1863,7 +1964,7 @@ bool Tracking::TrackLocalMap()
 
                     if(mAlignConfidence >= RELOC_STRONG_BIND_CONFIDENCE && !mCurrentFrame.mTcw.empty()){
                         // 与 BindLoadedMapPointsUsingSnapshots 统一为标量投影路径。
-                        mcv::Mat Tcw_map = mT_map_from_slam * mCurrentFrame.mTcw;
+                        mcv::Mat Tcw_map = ComposeAligned(mCurrentFrame.mTcw, mT_slam_from_map, mAlignScale);
                         float Rm[9], tm[3];
                         for(int r=0;r<3;++r){
                             Rm[r*3+0]=Tcw_map.at<float>(r,0);
@@ -2807,8 +2908,9 @@ bool Tracking::Relocalization()
                                 {
                                     std::unique_lock<std::mutex> lk(mMutexReloc);
                                     mbHaveMapAlign = true;
-                                    mT_map_from_slam = mcv::Mat::eye(4, 4, MCV_32F);
-                                    mSmoothedT_map_from_slam = mcv::Mat::eye(4, 4, MCV_32F);
+                                    mT_slam_from_map = mcv::Mat::eye(4, 4, MCV_32F);
+                                    mSmoothedT_slam_from_map = mcv::Mat::eye(4, 4, MCV_32F);
+                                    mAlignScale = 1.0f;
                                     mAlignConfidence = RELOC_FALLBACK_CONFIDENCE;
                                     mLastAlignTs = mLastTimestamp;
                                     mAlignUpdateCount++;
@@ -2893,8 +2995,9 @@ void Tracking::Reset()
         mbHaveMapAlign = false;
         mAlignConfidence = 0.0f;
         mLastAlignTs = 0.0;
-        mT_map_from_slam.release();
-        mSmoothedT_map_from_slam.release();
+        mT_slam_from_map.release();
+        mSmoothedT_slam_from_map.release();
+        mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
         mAlignSkipCounter = 0;
         mPendingMapId = -1;
@@ -2909,6 +3012,7 @@ void Tracking::Reset()
         // 清空最后快照数据
         mLastDesc.release();
         mLastKeysUn.clear();
+        mLastSlamDepth.clear();
         mLastN = 0;
         mLastTimestamp = 0.0;
         mLastTcwSlam.release();
@@ -2917,7 +3021,7 @@ void Tracking::Reset()
     // 清空重定位缓冲区，确保不会使用旧的对齐结果
     {
         std::unique_lock<std::mutex> lk(mMutexRelocBuf);
-        mRelocBuf.T_map_from_slam.release();
+        mRelocBuf.T_slam_from_map.release();
         mRelocBuf.inliers = 0;
         mRelocBuf.confidence = 0.0f;
         mRelocBuf.ts = 0.0;
@@ -3032,8 +3136,9 @@ void Tracking::ClearTrackingState()
         mbHaveMapAlign = false;
         mAlignConfidence = 0.0f;
         mLastAlignTs = 0.0;
-        mT_map_from_slam.release();
-        mSmoothedT_map_from_slam.release();
+        mT_slam_from_map.release();
+        mSmoothedT_slam_from_map.release();
+        mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
         mAlignSkipCounter = 0;
         mPendingMapId = -1;
@@ -3048,6 +3153,7 @@ void Tracking::ClearTrackingState()
         // 清空最后快照数据
         mLastDesc.release();
         mLastKeysUn.clear();
+        mLastSlamDepth.clear();
         mLastN = 0;
         mLastTimestamp = 0.0;
         mLastTcwSlam.release();
@@ -3073,7 +3179,7 @@ void Tracking::ClearTrackingState()
     // 清空重定位缓冲区
     {
         std::unique_lock<std::mutex> lk(mMutexRelocBuf);
-        mRelocBuf.T_map_from_slam.release();
+        mRelocBuf.T_slam_from_map.release();
         mRelocBuf.inliers = 0;
         mRelocBuf.confidence = 0.0f;
         mRelocBuf.ts = 0.0;
@@ -3152,6 +3258,7 @@ void Tracking::ClearRelocCacheForMapSwitch()
 
         mLastDesc.release();
         mLastKeysUn.clear();
+        mLastSlamDepth.clear();
         mLastN = 0;
         mLastTimestamp = 0.0;
         mLastTcwSlam.release();
@@ -3161,8 +3268,9 @@ void Tracking::ClearRelocCacheForMapSwitch()
         mbHaveMapAlign = false;
         mAlignConfidence = 0.0f;
         mLastAlignTs = 0.0;
-        mT_map_from_slam.release();
-        mSmoothedT_map_from_slam.release();
+        mT_slam_from_map.release();
+        mSmoothedT_slam_from_map.release();
+        mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
         mAlignSkipCounter = 0;
         mPendingMapId = -1;
@@ -3173,7 +3281,7 @@ void Tracking::ClearRelocCacheForMapSwitch()
 
     {
         std::unique_lock<std::mutex> lk(mMutexRelocBuf);
-        mRelocBuf.T_map_from_slam.release();
+        mRelocBuf.T_slam_from_map.release();
         mRelocBuf.inliers = 0;
         mRelocBuf.confidence = 0.0f;
         mRelocBuf.ts = 0.0;
@@ -3198,8 +3306,9 @@ void Tracking::ClearRelocCache()
         mbHaveMapAlign = false;
         mAlignConfidence = 0.0f;
         mLastAlignTs = 0.0;
-        mT_map_from_slam.release();
-        mSmoothedT_map_from_slam.release();
+        mT_slam_from_map.release();
+        mSmoothedT_slam_from_map.release();
+        mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
         mAlignSkipCounter = 0;
         mPendingMapId = -1;
@@ -3223,7 +3332,7 @@ void Tracking::ClearRelocCache()
     // 清空重定位缓冲区
     {
         std::unique_lock<std::mutex> lk(mMutexRelocBuf);
-        mRelocBuf.T_map_from_slam.release();
+        mRelocBuf.T_slam_from_map.release();
         mRelocBuf.inliers = 0;
         mRelocBuf.confidence = 0.0f;
         mRelocBuf.ts = 0.0;
