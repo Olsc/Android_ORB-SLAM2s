@@ -1642,7 +1642,7 @@ void Tracking::CreateInitialMapMonocular()
 
     // 缩放初始基线
     mcv::Mat Tc2w = pKFcur->GetPose();
-    // mcv::Mat 对临时视图赋值只重绑头、不写数据，必须经 copyTo 写入平移列
+    // 视图赋值仅重绑临时对象头，不会写回原矩阵，平移列需用 copyTo 写入
     mcv::Mat tScaled = Tc2w.col(3).rowRange(0,3)*invMedianDepth;
     tScaled.copyTo(Tc2w.col(3).rowRange(0,3));
     pKFcur->SetPose(Tc2w);

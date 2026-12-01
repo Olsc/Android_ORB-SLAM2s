@@ -113,7 +113,8 @@ public:
     explicit Mat(const Point3_<T>& p);
     ~Mat() { release(); }
 
-    Mat& operator=(const Mat& m)
+    // 仅允许对左值赋值：对临时视图（如 M.col(3) 的结果）赋值只会重绑临时对象的头，不会写入 M，写入视图请用 copyTo
+    Mat& operator=(const Mat& m) &
     {
         if (this != &m)
         {
@@ -129,7 +130,7 @@ public:
         }
         return *this;
     }
-    Mat& operator=(Mat&& m) noexcept
+    Mat& operator=(Mat&& m) & noexcept
     {
         if (this != &m)
         {
