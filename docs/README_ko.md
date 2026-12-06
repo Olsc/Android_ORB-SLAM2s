@@ -314,12 +314,6 @@ Android 기기 외에도, 본 프로젝트는 동일한 핵심 SLAM 알고리즘
 
 ---
 
-# 🧮 이론적 계산 복잡도
-
-![benchmark](workload_benchmark_tools/benchmark_workload.svg)
-
----
-
 # 🐳 마스코트
 
 <div align="center">
