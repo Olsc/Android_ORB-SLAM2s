@@ -314,12 +314,6 @@ Based on the research above, this project has integrated onboard sensor 3DoF ori
 
 ---
 
-# 🧮 Theoretical Computational Complexity
-
-![benchmark](docs/workload_benchmark_tools/benchmark_workload.svg)
-
----
-
 # 🐳 Mascot
 
 <div align="center">

@@ -314,12 +314,6 @@ g2o 所需（见下文）。下载和安装说明可在以下网址找到：http
 
 ---
 
-# 🧮 理论计算量
-
-![benchmark](workload_benchmark_tools/benchmark_workload.svg)
-
----
-
 # 🐳吉祥物
 
 <div align="center">

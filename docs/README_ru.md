@@ -314,12 +314,6 @@ SLAM-движок больше не зависит от OpenCV. Матрицы, 
 
 ---
 
-# 🧮 Теоретическая вычислительная сложность
-
-![benchmark](workload_benchmark_tools/benchmark_workload.svg)
-
----
-
 # 🐳 Талисман
 
 <div align="center">
