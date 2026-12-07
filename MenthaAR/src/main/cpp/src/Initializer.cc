@@ -32,19 +32,15 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
 #include "Initializer.h"
-
-#include "Thirdparty/DBoW2/DUtils/Random.h"
-
 #include "Optimizer.h"
 #include "ORBmatcher.h"
-#include "Config.h"
 #include "Converter.h"
 #include "Random.h"
 
 #include <limits>
-
-#include<thread>
+#include <thread>
 
 namespace ORB_SLAM2
 {

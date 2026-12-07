@@ -32,17 +32,15 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
 #include "Common.h"
 #include "Sim3Solver.h"
-
+#include "KeyFrame.h"
+#include "ORBmatcher.h"
+#include "mcv/mcv.h"
 #include <vector>
 #include <cmath>
 #include <limits>
-#include "mcv/mcv.h"
-
-#include "KeyFrame.h"
-#include "ORBmatcher.h"
-#include "Config.h"
 
 namespace ORB_SLAM2
 {

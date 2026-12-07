@@ -32,15 +32,15 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
+#include "Common.h"
 #include "KeyFrame.h"
-#include <unordered_map>
-#include <climits>
 #include "Converter.h"
 #include "ORBmatcher.h"
-#include "Config.h"
 #include <mutex>
 #include <algorithm>
-#include "Common.h"
+#include <unordered_map>
+#include <climits>
 
 using namespace std;
 

@@ -32,12 +32,11 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
 #include "MapPoint.h"
 #include "ORBmatcher.h"
-#include "Config.h"
-
-#include<climits>
-#include<mutex>
+#include <climits>
+#include <mutex>
 
 namespace ORB_SLAM2
 {

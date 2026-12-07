@@ -32,14 +32,15 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
 #include "Common.h"
 #include "System.h"
 #include "Converter.h"
 #include "Map.h"
 #include "KeyFrame.h"
 #include "MapPoint.h"
-#include "Config.h"
 #include "ORBextractor.h"
+#include "MenthaProfiler.h"
 #include <fstream>
 #include <thread>
 #include <chrono>
@@ -47,7 +48,6 @@
 #include <Eigen/Core>
 #include <iomanip>
 #include <sstream>
-#include "MenthaProfiler.h"
 #include <atomic>
 #include <unordered_set>
 

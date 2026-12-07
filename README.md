@@ -152,7 +152,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 This project is built upon the following excellent open-source libraries:
 
 - [ORB-SLAM2](https://github.com/raulmur/ORB_SLAM2)
-- [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
 
@@ -226,7 +225,6 @@ This project relies on several excellent open-source third-party libraries. We s
 
 - **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 License**. The engine no longer links OpenCV; some algorithms in `mcv/` (Jacobi SVD, bilinear resize, FAST structure, PnP RANSAC flow) follow its Apache-2.0 implementation.
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause License**. Used for fast and scalable image matching.
-- **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD License**. Used for basic vocabulary vectors and feature matching structures.
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD License** (core components). Used for non-linear optimization.
 - **[Eigen3](http://eigen.tuxfamily.org/)** —— **MPL2 (Mozilla Public License v2.0)**. Used for matrix operations and algebraic calculations.
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT License**. Single-file C glTF 2.0 / GLB parser used for native, high-performance 3D model loading in the app module.
@@ -278,15 +276,15 @@ The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/
 
 ## HBST (Hierarchical Bag of Scalable Trees)
 
-We have integrated [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) for fast and scalable image matching. It significantly improves loop closing and relocalization performance compared to DBoW2.
+We have integrated [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) for fast and scalable image matching. It significantly improves loop closing and relocalization performance compared to traditional bag-of-words matching.
 
 ## Eigen3
 
 Required by g2o (see below). Download and install instructions can be found at: http://eigen.tuxfamily.org
 
-## DBoW2 and g2o (Included in Thirdparty folder)
+## g2o (Included in Thirdparty folder)
 
-We use modified versions of the [DBoW2](https://github.com/dorian3d/DBoW2) library to perform place recognition and [g2o](https://github.com/RainerKuemmerle/g2o) library to perform non-linear optimizations. Both modified libraries (which are BSD) are included in the _Thirdparty_ folder.
+We use a modified version of the [g2o](https://github.com/RainerKuemmerle/g2o) library to perform non-linear optimizations. The modified library (which is BSD) is included in the _Thirdparty_ folder.
 
 ---
 

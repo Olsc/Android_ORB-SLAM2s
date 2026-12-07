@@ -152,7 +152,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 Этот проект построен на следующих превосходных библиотеках с открытым исходным кодом：
 
 - [ORB-SLAM2](https://github.com/raulmur/ORB_SLAM2)
-- [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
 
@@ -227,7 +226,6 @@ ORB-SLAM2 основная библиотека выпущена под [GPLv3 �
 - **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 License**. Движок больше не линкуется с OpenCV; часть алгоритмов в `mcv/` (Jacobi SVD, билинейное масштабирование, структура FAST, схема PnP RANSAC) следует его реализации под Apache-2.0.
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT License**. Однофайловый C-парсер glTF 2.0 / GLB для быстрой нативной загрузки 3D-моделей в модуле app.
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause License**. Используется для быстрого и масштабируемого сопоставления изображений.
-- **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD License**. Используется для базовых векторов словаря и структур сопоставления признаков.
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD License** (основные компоненты). Используется для нелинейной оптимизации.
 - **[Eigen3](http://eigen.tuxfamily.org/)** —— **MPL2 (Mozilla Public License v2.0)**. Используется для матричных операций и алгебраических вычислений.
 
@@ -278,15 +276,15 @@ SLAM-движок больше не зависит от OpenCV. Матрицы, 
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
-Мы интегрировали [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) для быстрого и масштабируемого сопоставления изображений. По сравнению с традиционным DBoW2, это значительно улучшает производительность замыкания циклов и релокализации.
+Мы интегрировали [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) для быстрого и масштабируемого сопоставления изображений. По сравнению с традиционным сопоставлением на основе мешка слов (bag-of-words), это значительно улучшает производительность замыкания циклов и релокализации.
 
 ## Eigen3
 
 Требуется для g2o (см. ниже). Инструкции по загрузке и установке можно найти на：http://eigen.tuxfamily.org
 
-## DBoW2 и g2o（Включены в папку Thirdparty）
+## g2o（Включены в папку Thirdparty）
 
-Мы используем модифицированную библиотеку [DBoW2](https://github.com/dorian3d/DBoW2) для распознавания мест и модифицированную библиотеку [g2o](https://github.com/RainerKuemmerle/g2o) для нелинейной оптимизации. Обе модифицированные библиотеки (под лицензией BSD) находятся в папке _Thirdparty_.
+Мы используем модифицированную библиотеку [g2o](https://github.com/RainerKuemmerle/g2o) для нелинейной оптимизации. Эта модифицированная библиотека (под лицензией BSD) находится в папке _Thirdparty_.
 
 ---
 

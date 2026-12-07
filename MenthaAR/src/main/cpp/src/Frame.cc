@@ -32,11 +32,11 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
 #include "Frame.h"
 #include "Converter.h"
 #include "ORBmatcher.h"
 #include <thread>
-#include "Config.h"
 #include <algorithm>
 
 using namespace std;

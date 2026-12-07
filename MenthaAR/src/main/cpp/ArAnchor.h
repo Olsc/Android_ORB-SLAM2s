@@ -23,7 +23,6 @@
 #define ORB_SLAM2_AR_ANCHOR_H
 
 #include "Plane.h"
-
 #include <memory>
 #include <string>
 #include <vector>

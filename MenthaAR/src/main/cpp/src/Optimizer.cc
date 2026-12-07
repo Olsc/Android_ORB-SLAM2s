@@ -32,10 +32,9 @@
  * version 3, together with ORB-SLAM2.
  */
 
-#include <type_traits>
-#include <functional>
+#include "Config.h"
+#include "Converter.h"
 #include "Optimizer.h"
-
 #include "Thirdparty/g2o/g2o/core/block_solver.h"
 #include "Thirdparty/g2o/g2o/core/hyper_graph_action.h"
 #include "Thirdparty/g2o/g2o/core/optimization_algorithm_levenberg.h"
@@ -45,16 +44,13 @@
 #include "Thirdparty/g2o/g2o/solvers/linear_solver_dense.h"
 #include "Thirdparty/g2o/g2o/types/types_seven_dof_expmap.h"
 #include "Thirdparty/g2o/g2o/core/jacobian_workspace.h"
-
 #include "../Thirdparty/Eigen/StdVector"
-
-#include "Converter.h"
-#include "Config.h"
-
-#include<mutex>
-#include<limits>
-#include<cmath>
-#include<cstring>
+#include <mutex>
+#include <limits>
+#include <cmath>
+#include <cstring>
+#include <type_traits>
+#include <functional>
 
 namespace ORB_SLAM2
 {

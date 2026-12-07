@@ -32,36 +32,33 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
+#include "Common.h"
 #include "Tracking.h"
-
-#include <chrono>
-#include <unordered_set>
-
-#include "mcv/mcv.h"
-#include "mcv/imgproc.h"
-
 #include "ORBmatcher.h"
 #include "FrameDrawer.h"
 #include "Converter.h"
 #include "Map.h"
 #include "Initializer.h"
-
 #include "Optimizer.h"
 #include "PnPsolver.h"
-#include "Config.h"
-#include "Common.h"
-
+#include "MenthaProfiler.h"
+#include "mcv/mcv.h"
+#include "mcv/imgproc.h"
 #include <iostream>
 #include <mutex>
-#ifndef _WIN32
-#include <unistd.h>
-#endif
+#include <chrono>
+#include <unordered_set>
 #include <future>
 #include <unordered_map>
 #include <numeric>
 #include <thread>
 #include <chrono>
-#include "MenthaProfiler.h"
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 
 // 轻量级投影工具
 static inline void ProjectPwWithRTK(const float R[9], const float t[3],
