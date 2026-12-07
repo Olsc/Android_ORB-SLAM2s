@@ -152,7 +152,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 이 프로젝트는 다음과 같은 훌륭한 오픈 소스 라이브러리들을 기반으로 구축되었습니다：
 
 - [ORB-SLAM2](https://github.com/raulmur/ORB_SLAM2)
-- [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
 
@@ -226,7 +225,6 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 - **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 라이선스**. 엔진은 더 이상 OpenCV를 링크하지 않으며, `mcv/`의 일부 알고리즘(Jacobi SVD, 쌍선형 리사이즈, FAST 구조, PnP RANSAC 흐름)은 Apache-2.0 구현을 따릅니다.
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause 라이선스**. 빠르고 확장 가능한 이미지 매칭에 사용됩니다.
-- **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD 라이선스**. 기본 어휘 벡터 및 특징 매칭 구조에 사용됩니다.
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD 라이선스**(핵심 구성 요소). 비선형 최적화에 사용됩니다.
 - **[Eigen3](http://eigen.tuxfamily.org/)** —— **MPL2 (Mozilla Public License v2.0)**. 행렬 연산 및 대수 계산에 사용됩니다.
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT 라이선스**. app 모듈에서 3D 모델을 네이티브 방식으로 고성능 로드하기 위한 단일 파일 C 언어 glTF 2.0 / GLB 파서.
@@ -278,15 +276,15 @@ SLAM 엔진은 OpenCV에 의존하지 않습니다. 행렬, 특징점, 이미지
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
-빠르고 확장 가능한 이미지 매칭을 위해 [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)를 통합했습니다. 기존 DBoW2에 비해 루프 클로징 및 재로컬라이제이션 성능이 크게 향상되었습니다.
+빠르고 확장 가능한 이미지 매칭을 위해 [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)를 통합했습니다. 기존 단어주머니(bag-of-words) 매칭에 비해 루프 클로징 및 재로컬라이제이션 성능이 크게 향상되었습니다.
 
 ## Eigen3
 
 g2o에 필요합니다(아래 참조). 다운로드 및 설치 지침은 다음에서 찾을 수 있습니다：http://eigen.tuxfamily.org
 
-## DBoW2 및 g2o（Thirdparty 폴더에 포함됨）
+## g2o（Thirdparty 폴더에 포함됨）
 
-장소 인식에는 수정된 [DBoW2](https://github.com/dorian3d/DBoW2), 비선형 최적화에는 수정된 [g2o](https://github.com/RainerKuemmerle/g2o) 라이브러리를 사용합니다. 수정된 두 라이브러리(BSD 라이선스)는 _Thirdparty_ 폴더에 포함되어 있습니다.
+비선형 최적화에는 수정된 [g2o](https://github.com/RainerKuemmerle/g2o) 라이브러리를 사용합니다. 이 수정된 라이브러리(BSD 라이선스)는 _Thirdparty_ 폴더에 포함되어 있습니다.
 
 ---
 

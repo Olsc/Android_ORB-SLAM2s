@@ -152,7 +152,6 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 本项目基于以下优秀的开源库构建：
 
 - [ORB-SLAM2](https://github.com/raulmur/ORB_SLAM2)
-- [DBoW2](https://github.com/dorian3d/DBoW2)
 - [g2o](https://github.com/RainerKuemmerle/g2o)
 - [Eigen](http://eigen.tuxfamily.org/)
 
@@ -226,7 +225,6 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 - **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 许可证**。引擎已不再链接 OpenCV；`mcv/` 中的部分算法（Jacobi SVD、双线性缩放、FAST 结构、PnP RANSAC 流程）参照其 Apache-2.0 实现。
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause 许可证**。用于快速、可扩展的图像匹配。
-- **[DBoW2](https://github.com/dorian3d/DBoW2)** —— **BSD 许可证**。用于特征向量化及基础的局部特征匹配。
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD 许可证**（其核心部分）。用于图优化及非线性误差最小化。
 - **[Eigen3](http://eigen.tuxfamily.org/)** —— **MPL2 (Mozilla Public License v2.0) 许可证**。用于矩阵及线性代数运算。
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT 许可证**。单头文件 C 语言 glTF 2.0 / GLB 解析器，用于 app 模块中原生高效加载 3D 模型。
@@ -278,15 +276,15 @@ SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
-项目集成了 [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)，用于快速且可扩展的图像匹配。与传统的 DBoW2 相比，它在闭环检测和重定位性能上有了显著提升。
+项目集成了 [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)，用于快速且可扩展的图像匹配。与传统的词袋匹配相比，它在闭环检测和重定位性能上有了显著提升。
 
 ## Eigen3
 
 g2o 所需（见下文）。下载和安装说明可在以下网址找到：http://eigen.tuxfamily.org
 
-## DBoW2 和 g2o（包含在 Thirdparty 文件夹中）
+## g2o（包含在 Thirdparty 文件夹中）
 
-我们使用修改版的 [DBoW2](https://github.com/dorian3d/DBoW2) 库进行地点识别，使用修改版的 [g2o](https://github.com/RainerKuemmerle/g2o) 库进行非线性优化。这两个修改版库（均为 BSD 许可）都包含在 _Thirdparty_ 文件夹中。
+我们使用修改版的 [g2o](https://github.com/RainerKuemmerle/g2o) 库进行非线性优化。这个修改版库（BSD 许可）包含在 _Thirdparty_ 文件夹中。
 
 ---
 
