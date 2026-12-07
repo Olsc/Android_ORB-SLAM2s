@@ -270,9 +270,9 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 # ⚙️ 필수 조건
 
-## mcv (자체 비전 라이브러리)
+## mcv
 
-SLAM 엔진은 OpenCV에 의존하지 않습니다. 행렬, 특징점, 이미지 리사이즈/경계 확장/그레이 변환, FAST-9, SVD/고유값 분해, EPnP + RANSAC, Rodrigues는 `MenthaAR/src/main/cpp/mcv/`(순수 C++11, CPU 전용 명령 없음)에서 구현되며 Android, Linux, Windows, macOS, PS Vita가 공유합니다. OpenCV는 데스크톱 데모의 영상 캡처와 UI에만 사용합니다.
+SLAM 엔진은 OpenCV에 의존하지 않습니다. 행렬, 특징점, 이미지 리사이즈/경계 확장/그레이 변환, FAST-9, SVD/고유값 분해, EPnP + RANSAC, Rodrigues는 `MenthaAR/src/main/cpp/mcv/`(순수 C++11, CPU 전용 명령 없음)에서 구현되며 Android, Linux, Windows, macOS, PS Vita가 공유합니다.
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
@@ -298,17 +298,6 @@ Android 기기 외에도, 본 프로젝트는 동일한 핵심 SLAM 알고리즘
 | **Ubuntu / Linux**   | [`ubuntu/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/Readme.md)   | x86_64, aarch64 및 중국산 룽신 **LoongArch64** 아키텍처 지원                                                                |
 | **macOS**            | [`mac/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/mac/Readme.md)         | Apple Silicon(arm64, NEON) 및 Intel(x86_64, AVX2) 네이티브 지원, AVFoundation 및 Cocoa GUI 통합                             |
 | **PlayStation Vita** | [`psvita/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/psvita/Readme.md)   | VitaSDK 기반 휴대용 콘솔용 실험적 단안 SLAM, 전후면 카메라 실시간 트래킹, 포인트 클라우드 렌더링 및 바이너리 지도 저장 지원 |
-
----
-
-# 🧭 관성 항법(IMU) 및 센서 퓨전 정보
-
-참고 연구 프로젝트: https://github.com/Olsc/Android_3dof
-
-위 연구를 바탕으로 본 프로젝트는 내장 센서 3DoF 자세 추정 및 센서 보조 트래킹을 통합 구현하였습니다:
-- **다단계 센서 폴백 전략**: `TYPE_ROTATION_VECTOR`를 최우선으로 사용하며, 지자기 센서가 없는 기기에서는 `TYPE_GAME_ROTATION_VECTOR`로 자동 대체됩니다. 복합 센서가 없는 경우 가속도계+지자기계 또는 자이로스코프 수치 적분과 상보 필터를 통해 자세를 계산하며, 자이로스코프가 없는 기기에서는 중력 벡터만으로 피치와 롤을 계산하는 최종 폴백을 통해 광범위한 Android 기기 호환성을 보장합니다.
-- **SLAM 자세 보정**: 급격한 카메라 회전이나 시야 차폐로 인해 단안 시각 트래킹이 일시적으로 중단되었을 때, 센서 회전량을 활용하여 자세 추측 항법(Dead Reckoning)과 연속성 스무딩을 제공하여 AR 흔들림을 방지합니다.
-- **향후 계획**: 하드웨어 타임스탬프 동기화를 적용한 긴밀 결합 시각 관성 주행계(VIO)는 지속적으로 연구 및 개발 진행 중입니다.
 
 ---
 

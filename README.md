@@ -270,9 +270,9 @@ If you use this Android adaptation (ORB-SLAM2s) in an academic work, please ackn
 
 # ⚙️ Prerequisites
 
-## mcv (in-house vision library)
+## mcv
 
-The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/border/gray conversion, FAST-9, SVD / eigen decomposition, EPnP + RANSAC and Rodrigues are implemented in `MenthaAR/src/main/cpp/mcv/` (plain C++11, no CPU-specific intrinsics), shared by Android, Linux, Windows, macOS and PS Vita builds. OpenCV is only used by the desktop demo programs for video capture and GUI.
+The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/border/gray conversion, FAST-9, SVD / eigen decomposition, EPnP + RANSAC and Rodrigues are implemented in `MenthaAR/src/main/cpp/mcv/` (plain C++11, no CPU-specific intrinsics), shared by Android, Linux, Windows, macOS and PS Vita builds.
 
 ## HBST (Hierarchical Bag of Scalable Trees)
 
@@ -298,17 +298,6 @@ Beyond Android, this project provides standalone SLAM implementations and offlin
 | **Ubuntu / Linux**   | [`ubuntu/`](MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/Readme.md)   | Supports x86_64, aarch64, and Chinese domestic **LoongArch64** architectures                                                         |
 | **macOS**            | [`mac/`](MenthaAR/src/main/cpp/Thirdparty_Platforms/mac/Readme.md)         | Native support for Apple Silicon (arm64, NEON) and Intel (x86_64, AVX2), with AVFoundation and Cocoa GUI                             |
 | **PlayStation Vita** | [`psvita/`](MenthaAR/src/main/cpp/Thirdparty_Platforms/psvita/Readme.md)   | Experimental homebrew monocular SLAM using VitaSDK, supporting front/rear cameras, point cloud rendering, and binary map persistence |
-
----
-
-# 🧭 About Inertial Navigation (IMU) & Sensor Fusion
-
-Reference Research: https://github.com/Olsc/Android_3dof
-
-Based on the research above, this project has integrated onboard sensor 3DoF orientation tracking and sensor-assisted pose estimation:
-- **Multi-Tier Sensor Fallback Strategy**: Prioritizes `TYPE_ROTATION_VECTOR`, automatically falls back to `TYPE_GAME_ROTATION_VECTOR` when a magnetometer is absent, and utilizes accelerometer + magnetometer or gyroscope numerical integration with complementary filtering as secondary fallbacks. On devices without a gyroscope, the final tier derives pitch and roll from the gravity vector alone, ensuring compatibility across all Android devices.
-- **SLAM Motion Compensation**: When visual tracking degrades or momentarily loses lock during rapid camera movements or occlusion, sensor orientation changes provide pose dead reckoning and continuity smoothing, stabilizing the AR experience.
-- **Future Direction**: Tightly-coupled Visual-Inertial Odometry (VIO) with hardware timestamp synchronization remains under ongoing development.
 
 ---
 

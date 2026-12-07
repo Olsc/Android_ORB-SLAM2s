@@ -270,9 +270,9 @@ ORB-SLAM2 コアライブラリは [GPLv3 ライセンス](https://github.com/ra
 
 # ⚙️ 事前条件
 
-## mcv（内製ビジョンライブラリ）
+## mcv
 
-SLAM エンジンは OpenCV に依存しません。行列、特徴点、画像のリサイズ/境界拡張/グレー変換、FAST-9、SVD/固有値分解、EPnP + RANSAC、Rodrigues は `MenthaAR/src/main/cpp/mcv/`（純 C++11、CPU 固有命令なし）で実装され、Android・Linux・Windows・macOS・PS Vita で共通です。OpenCV はデスクトップのデモでの映像取得と UI にのみ使用します。
+SLAM エンジンは OpenCV に依存しません。行列、特徴点、画像のリサイズ/境界拡張/グレー変換、FAST-9、SVD/固有値分解、EPnP + RANSAC、Rodrigues は `MenthaAR/src/main/cpp/mcv/`（純 C++11、CPU 固有命令なし）で実装され、Android・Linux・Windows・macOS・PS Vita で共通です。
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
@@ -298,17 +298,6 @@ Android 端末に加え、本プロジェクトでは `MenthaAR/src/main/cpp/Thi
 | **Ubuntu / Linux**   | [`ubuntu/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/Readme.md)   | x86_64、aarch64 および中国産 **LoongArch64**（龍芯）アーキテクチャをサポート                                                |
 | **macOS**            | [`mac/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/mac/Readme.md)         | Apple Silicon (arm64, NEON) と Intel (x86_64, AVX2) にネイティブ対応し、AVFoundation と Cocoa GUI を統合                    |
 | **PlayStation Vita** | [`psvita/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/psvita/Readme.md)   | VitaSDK による携帯ゲーム機向け実験的単眼 SLAM。前後カメラのリアルタイム追跡、ポイントクラウド描画、バイナリマップ保存に対応 |
-
----
-
-# 🧭 慣性航法（IMU）とセンサーフュージョンについて
-
-参考研究プロジェクト：https://github.com/Olsc/Android_3dof
-
-上記研究に基づき、本プロジェクトでは内蔵センサーによる 3DoF 姿勢推定およびセンサー補助トラッキングを統合しました：
-- **多段階センサーフォールバック戦略**：`TYPE_ROTATION_VECTOR` を優先し、地磁気センサー非搭載端末では `TYPE_GAME_ROTATION_VECTOR` へ自動フォールバック。次段として加速度計＋磁気計、またはジャイロスコープの数値積分と相補フィルターによる姿勢推定を行い、ジャイロスコープ非搭載端末では重力ベクトルのみからピッチとロールを算出する最終段フォールバックにより、あらゆる Android 端末での互換性を確保します。で、あらゆる Android 端末での動作を担保します。
-- **SLAM 姿勢補償**：急激なカメラ回転や遮蔽によって単眼ビジュアルトラッキングが一時的にロストした際、センサーの方向変化を利用して姿勢をデッドレコニング（推測航法）で補完・平滑化し、AR 表示の安定性を高めます。
-- **今後の展望**：ハードウェアタイムスタンプ同期を伴う密結合ビジュアル慣性オドメトリ（VIO）は引き続き研究開発を進めています。
 
 ---
 

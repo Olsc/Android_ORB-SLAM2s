@@ -270,9 +270,9 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 # ⚙️ 先决条件
 
-## mcv（自带视觉库）
+## mcv
 
-SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。OpenCV 仅用于桌面演示程序的视频采集与界面。
+SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
@@ -298,17 +298,6 @@ g2o 所需（见下文）。下载和安装说明可在以下网址找到：http
 | **Ubuntu / Linux**   | [`ubuntu/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/Readme.md)   | 支持 x86_64、aarch64 以及国产龙芯 **LoongArch64** 架构                                       |
 | **macOS**            | [`mac/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/mac/Readme.md)         | 原生适配 Apple Silicon (arm64, NEON) 与 Intel (x86_64, AVX2)，集成 AVFoundation 与 Cocoa GUI |
 | **PlayStation Vita** | [`psvita/`](../MenthaAR/src/main/cpp/Thirdparty_Platforms/psvita/Readme.md)   | 基于 VitaSDK 的掌机实验版单目 SLAM，支持前后置摄像头实时跟踪、点云绘制与二进制地图存取       |
-
----
-
-# 🧭 关于惯性导航（IMU）与传感器融合
-
-参考研究项目：https://github.com/Olsc/Android_3dof
-
-基于上述研究，本项目已初步集成内置传感器 3DoF 姿态解算与传感器辅助跟踪：
-- **多级传感器回退策略**：优先采用 `TYPE_ROTATION_VECTOR`，无地磁传感器时自动回退至 `TYPE_GAME_ROTATION_VECTOR`，缺少复合传感器时依次通过加速度计+磁力计或陀螺仪时间积分进行互补滤波解算；无陀螺仪的设备以重力矢量解算俯仰与滚转作为最终兜底，确保在各类移动设备上均可工作。
-- **SLAM 姿态补偿**：在单目视觉因快速旋转或遮挡短暂丢失时，利用传感器方向变化提供位姿推算与连续性平滑，提高 AR 体验稳定性。
-- **未来演进**：紧耦合视觉惯性里程计（VIO）及时间戳硬件级同步仍在持续演进中。
 
 ---
 
