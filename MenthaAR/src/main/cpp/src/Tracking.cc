@@ -59,7 +59,6 @@
 #include <unistd.h>
 #endif
 
-
 // 轻量级投影工具
 static inline void ProjectPwWithRTK(const float R[9], const float t[3],
                                     const mcv::Point3f &Pw,

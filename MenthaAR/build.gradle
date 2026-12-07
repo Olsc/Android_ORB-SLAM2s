@@ -5,7 +5,7 @@ plugins {
 android {
     namespace 'com.olsc.menthar'
     compileSdk 37
-    ndkVersion '27.3.13750724'
+    ndkVersion = '27.3.13750724'
 
     defaultConfig {
         minSdk 21
@@ -61,9 +61,9 @@ android {
     buildToolsVersion '37.0.0'
 
     lint {
-        abortOnError false
-        checkReleaseBuilds false
-        disable 'InferredThreadDetector'
+        lintConfig = file("../app/lint.xml")
+        abortOnError = false
+        checkReleaseBuilds = false
     }
-    compileSdkMinor 2
+    compileSdkMinor = 2
 }

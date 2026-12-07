@@ -44,6 +44,7 @@
             android:textColor="@color/hud_fps"
             android:textSize="13sp"
             android:textStyle="bold"
+            android:maxLines="1"
             android:shadowColor="@color/text_shadow"
             android:shadowRadius="6"
             android:shadowDx="0"
@@ -56,6 +57,8 @@
             android:textColor="@color/hud_stats"
             android:textSize="11sp"
             android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:shadowColor="@color/text_shadow"
             android:shadowRadius="6"
             android:shadowDx="0"
@@ -182,14 +185,14 @@
                 android:text="@string/btn_switch_camera" />
             <Button
                 android:id="@+id/btn_mirror_vertical"
-                style="@style/Candy.Row"
+                style="@style/Candy.Row.Wrap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:tag="row"
                 android:text="@string/btn_mirror_vertical" />
             <Button
                 android:id="@+id/btn_mirror_horizontal"
-                style="@style/Candy.Row"
+                style="@style/Candy.Row.Wrap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:tag="row"

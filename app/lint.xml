@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <lint>
     <issue id="IconLauncherShape" severity="ignore" />
+    <issue id="MissingTranslation">
+        <ignore regexp="^(app_name|app_name_service|map_details_ar_info|map_details_meta_json|perm_use_slam_group)$" />
+    </issue>
 </lint>
