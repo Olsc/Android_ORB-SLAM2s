@@ -12,8 +12,6 @@ Engine (MenthaAR, GPLv3 module)
                              https://github.com/opencv/opencv
 - Eigen3                     Mozilla Public License 2.0
                              https://eigen.tuxfamily.org
-- DBoW2                      BSD 3-Clause License
-                             https://github.com/dorian3d/DBoW2
 - g2o                        BSD 3-Clause License (core modules)
                              https://github.com/RainerKuemmerle/g2o
 - srrg_hbst                  BSD 3-Clause License
