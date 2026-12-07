@@ -32,22 +32,17 @@
  * version 3, together with ORB-SLAM2.
  */
 
-#include "LoopClosing.h"
-
-#include "Sim3Solver.h"
-
-#include "Converter.h"
-
-#include "Optimizer.h"
-
-#include "ORBmatcher.h"
 #include "Config.h"
 #include "Common.h"
-
-#include<mutex>
-#include<thread>
-#include<chrono>
-#include<cstring>
+#include "LoopClosing.h"
+#include "Sim3Solver.h"
+#include "Converter.h"
+#include "Optimizer.h"
+#include "ORBmatcher.h"
+#include <mutex>
+#include <thread>
+#include <chrono>
+#include <cstring>
 
 namespace {
 // RAII：发出一份停止请求并等待建图线程停下；release()/析构只撤销自己这一份请求（停止请求按计数配对）

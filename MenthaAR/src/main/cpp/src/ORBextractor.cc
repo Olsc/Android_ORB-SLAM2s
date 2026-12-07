@@ -68,19 +68,18 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
+#include "Common.h"
+#include "ORBextractor.h"
+#include "MenthaProfiler.h"
 #include "mcv/mcv.h"
+#include "mcv/fast.h"
+#include "mcv/imgproc.h"
 #include <vector>
 #include <algorithm>
 #include <memory>
 #include <climits>
-
-#include "ORBextractor.h"
-#include "Config.h"
-#include "Common.h"
-#include "MenthaProfiler.h"
 #include <iterator>
-#include "mcv/fast.h"
-#include "mcv/imgproc.h"
 
 using namespace mcv;
 using namespace std;

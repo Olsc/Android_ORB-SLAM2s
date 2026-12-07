@@ -32,18 +32,17 @@
  * version 3, together with ORB-SLAM2.
  */
 
+#include "Config.h"
+#include "Common.h"
 #include "LocalMapping.h"
 #include "LoopClosing.h"
 #include "ORBmatcher.h"
 #include "Optimizer.h"
-#include "Config.h"
 #include "Converter.h"
-
-#include<mutex>
-#include<chrono>
-#include<algorithm>
 #include "MenthaProfiler.h"
-#include "Common.h"
+#include <mutex>
+#include <chrono>
+#include <algorithm>
 
 namespace ORB_SLAM2
 {

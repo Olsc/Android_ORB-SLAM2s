@@ -21,6 +21,17 @@
  * 由Olsc于2025/8/25开始进行修改
  */
 
+#include "ArAnchor.h"
+#include "include/System.h"
+#include "Common.h"
+#include "Plane.h"
+#include "UIUtils.h"
+#include "Matrix.h"
+#include "MapPoint.h"
+#include "include/Config.h"
+#include "MenthaProfiler.h"
+#include "mcv/mcv.h"
+#include "mcv/imgproc.h"
 #include <jni.h>
 #include <string>
 #include <sstream>
@@ -37,18 +48,6 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <sched.h>
-#include "mcv/mcv.h"
-
-#include "include/System.h"
-#include "Common.h"
-#include "Plane.h"
-#include "UIUtils.h"
-#include "Matrix.h"
-#include "MapPoint.h"
-#include "include/Config.h"
-#include "MenthaProfiler.h"
-#include "mcv/imgproc.h"
-#include "ArAnchor.h"
 
 extern "C" {
 

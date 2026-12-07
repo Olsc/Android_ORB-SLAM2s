@@ -32,16 +32,12 @@
  * version 3, together with ORB-SLAM2.
  */
 
-#include "ORBmatcher.h"
-
-#include <climits>
-
-#include "mcv/mcv.h"
-
 #include "Config.h"
-
+#include "ORBmatcher.h"
+#include "mcv/mcv.h"
 //#include<stdint-gcc.h>
 #include <cstdint>
+#include <climits>
 
 #if defined(_MSC_VER)
 #  include <intrin.h>   // __popcnt64 (MSVC 映射为单条 POPCNT 指令)

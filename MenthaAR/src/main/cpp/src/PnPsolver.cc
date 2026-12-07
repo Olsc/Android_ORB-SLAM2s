@@ -62,19 +62,15 @@
  * version 3, together with ORB-SLAM2.
  */
 
-#include <iostream>
 #include "Common.h"
-
 #include "PnPsolver.h"
-
 #include "mcv/linalg.h"
 #include "mcv/types.h"
-
+#include "mcv/mcv.h"
 #include <vector>
 #include <cmath>
-#include "mcv/mcv.h"
-#include "Thirdparty/DBoW2/DUtils/Random.h"
 #include <algorithm>
+#include <iostream>
 
 using namespace std;
 

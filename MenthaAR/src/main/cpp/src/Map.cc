@@ -36,10 +36,9 @@
 #include "Common.h"
 #include "MapPoint.h"
 #include "KeyFrame.h"
-
-#include<mutex>
-#include<vector>
-#include<map>
+#include <mutex>
+#include <vector>
+#include <map>
 #include <mutex>
 
 using namespace std;

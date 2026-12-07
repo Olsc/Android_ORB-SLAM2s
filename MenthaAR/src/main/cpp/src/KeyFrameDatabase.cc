@@ -32,12 +32,10 @@
  * version 3, together with ORB-SLAM2.
  */
 
-#include "KeyFrameDatabase.h"
-
-#include "KeyFrame.h"
 #include "Config.h"
-
-#include<mutex>
+#include "KeyFrame.h"
+#include "KeyFrameDatabase.h"
+#include <mutex>
 
 using namespace std;
 
