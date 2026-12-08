@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR-voorwerp</string>
     <string name="btn_save">Stoor</string>
     <string name="btn_load">Laai</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kamera-aansig geaktiveer</string>
     <string name="hint_camera_preview_disabled">Kamera-aansig gedeaktiveer</string>
 
-    <string name="hint_service_missing">MenthaAR-diens is nie geïnstalleer nie. Installeer asseblief eers die MenthaAR-diensspan.</string>
-    <string name="hint_service_blocked">Die MenthaAR-diens is deur die stelsel geblokkeer. Laat MenthaAR toe om outomaties te begin in Instellings en keer dan terug na die toepassing.</string>
+    <string name="hint_service_missing">MenthaAR-diens is nie geïnstalleer nie. Installeer asseblief eers die MenthaAR-Service-diensspan.</string>
+    <string name="hint_service_blocked">Die MenthaAR-diens is deur die stelsel geblokkeer. Laat MenthaAR-Service toe om outomaties te begin in Instellings en keer dan terug na die toepassing.</string>
 </resources>

@@ -199,15 +199,15 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 | 패키지 | 모듈 | applicationId | 라이선스 | 설명 |
 |---|---|---|---|---|
 | **app**(전체 버전) | `:app` | `com.orb.slam2s` | GPLv3 조건으로 배포(엔진 포함) | 모든 내용을 포함하며 다른 APK 없이 사용 가능 |
-| **MenthaAR**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 서비스 전용이며 런처 진입점이 없음(아이콘은 시스템 설정의 앱 목록에만 표시). 바인딩은 서명 수준 권한으로 보호 |
+| **MenthaAR-Service**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 서비스 전용이며 런처 진입점이 없음(아이콘은 시스템 설정의 앱 목록에만 표시). 바인딩은 서명 수준 권한으로 보호 |
 | **app 서비스 버전**(app-lite) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | app만 포함하고 엔진 코드는 없음. MenthaAR 서비스 패키지 설치 필요. app 부분을 완전히 분리하여 다른 라이선스에 대응 가능. 서비스 패키지와 동일한 서명 필요 |
 
 전체 버전과 서비스 버전은 `applicationId`가 같아 동시에 설치할 수 없습니다. 빌드 명령: `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`.
 
 ### 서비스 버전 설치
 
-1. 먼저 `MenthaAR` 서비스 패키지를 설치한 뒤 app 서비스 버전을 설치합니다(동일한 서명 필요).
-2. 제조사 자동 시작 관리 기능이 있는 기기에서는 한 번도 실행된 적 없는 서비스가 차단될 수 있습니다. 이 경우 앱이 안내 메시지를 표시하고 해당 설정 화면을 엽니다. **MenthaAR**(앱과 같은 아이콘의 항목)의 자동 시작을 허용한 뒤 앱으로 돌아오세요.
+1. 먼저 `MenthaAR-Service` 서비스 패키지를 설치한 뒤 app 서비스 버전을 설치합니다(동일한 서명 필요).
+2. 제조사 자동 시작 관리 기능이 있는 기기에서는 한 번도 실행된 적 없는 서비스가 차단될 수 있습니다. 이 경우 앱이 안내 메시지를 표시하고 해당 설정 화면을 엽니다. **MenthaAR-Service**의 자동 시작을 허용한 뒤 앱으로 돌아오세요.
 
 ### App 배포
 

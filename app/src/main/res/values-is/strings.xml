@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR hlutur</string>
     <string name="btn_save">Vista</string>
     <string name="btn_load">Hlaða</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Myndavélarsýn virkjuð</string>
     <string name="hint_camera_preview_disabled">Myndavélarsýn óvirkjuð</string>
 
-    <string name="hint_service_missing">MenthaAR-þjónustan er ekki uppsett. Settu fyrst upp MenthaAR-þjónustupakkann.</string>
-    <string name="hint_service_blocked">Kerfið lokaði á MenthaAR-þjónustuna. Leyfðu sjálfvirka ræsingu MenthaAR í stillingum og farðu aftur í forritið.</string>
+    <string name="hint_service_missing">MenthaAR-þjónustan er ekki uppsett. Settu fyrst upp MenthaAR-Service-þjónustupakkann.</string>
+    <string name="hint_service_blocked">Kerfið lokaði á MenthaAR-þjónustuna. Leyfðu sjálfvirka ræsingu MenthaAR-Service í stillingum og farðu aftur í forritið.</string>
 </resources>

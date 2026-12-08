@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR объектиси</string>
     <string name="btn_save">Сактоо</string>
     <string name="btn_load">Жүктөө</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Камера көрүнүшү күйгүзүлдү</string>
     <string name="hint_camera_preview_disabled">Камера көрүнүшү өчүрүлдү</string>
 
-    <string name="hint_service_missing">MenthaAR кызматы орнотулган эмес. Адегенде MenthaAR кызмат пакетин орнотуңуз.</string>
-    <string name="hint_service_blocked">MenthaAR кызматын система бөгөттөдү. Жөндөөлөрдөн MenthaAR автоматтык ишке киргизүүгө уруксат берип, колдонмого кайтыңыз.</string>
+    <string name="hint_service_missing">MenthaAR кызматы орнотулган эмес. Адегенде MenthaAR-Service кызмат пакетин орнотуңуз.</string>
+    <string name="hint_service_blocked">MenthaAR кызматын система бөгөттөдү. Жөндөөлөрдөн MenthaAR-Service автоматтык ишке киргизүүгө уруксат берип, колдонмого кайтыңыз.</string>
 </resources>

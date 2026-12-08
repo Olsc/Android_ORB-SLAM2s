@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR объект</string>
     <string name="btn_save">Хадгалах</string>
     <string name="btn_load">Ачаалах</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Камерын дүрс асаалттай</string>
     <string name="hint_camera_preview_disabled">Камерын дүрс унтраалттай</string>
 
-    <string name="hint_service_missing">MenthaAR үйлчилгээ суулгагдаагүй байна. Эхлээд MenthaAR үйлчилгээний багцыг суулгана уу.</string>
-    <string name="hint_service_blocked">MenthaAR үйлчилгээг систем хаасан байна. Тохиргоонд MenthaAR-г автоматаар эхлүүлэхийг зөвшөөрч, аппдаа буцна уу.</string>
+    <string name="hint_service_missing">MenthaAR үйлчилгээ суулгагдаагүй байна. Эхлээд MenthaAR-Service үйлчилгээний багцыг суулгана уу.</string>
+    <string name="hint_service_blocked">MenthaAR үйлчилгээг систем хаасан байна. Тохиргоонд MenthaAR-Service-г автоматаар эхлүүлэхийг зөвшөөрч, аппдаа буцна уу.</string>
 </resources>

@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">АР објекат</string>
     <string name="btn_save">Захаваць</string>
     <string name="btn_load">Загрузіць</string>
@@ -107,6 +106,6 @@
     <string name="hint_camera_preview_enabled">Прагляд камеры ўключаны</string>
     <string name="hint_camera_preview_disabled">Прагляд камеры выключаны</string>
 
-    <string name="hint_service_missing">Служба MenthaAR не ўсталяваная. Спачатку ўсталюйце пакет службы MenthaAR.</string>
-    <string name="hint_service_blocked">Служба MenthaAR заблакаваная сістэмай. Дазвольце аўтазапуск MenthaAR у наладах і вярніцеся ў праграму.</string>
+    <string name="hint_service_missing">Служба MenthaAR не ўсталяваная. Спачатку ўсталюйце пакет службы MenthaAR-Service.</string>
+    <string name="hint_service_blocked">Служба MenthaAR заблакаваная сістэмай. Дазвольце аўтазапуск MenthaAR-Service у наладах і вярніцеся ў праграму.</string>
 </resources>

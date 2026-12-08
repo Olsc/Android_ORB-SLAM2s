@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR objektua</string>
     <string name="btn_save">Gorde</string>
     <string name="btn_load">Kargatu</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kameraren bista gaituta</string>
     <string name="hint_camera_preview_disabled">Kameraren bista desgaituta</string>
 
-    <string name="hint_service_missing">MenthaAR zerbitzua ez dago instalatuta. Instalatu lehenik MenthaAR zerbitzu-paketea.</string>
-    <string name="hint_service_blocked">Sistemak MenthaAR zerbitzua blokeatu du. Baimendu MenthaAR automatikoki abiaraztea Ezarpenetan eta itzuli aplikaziora.</string>
+    <string name="hint_service_missing">MenthaAR zerbitzua ez dago instalatuta. Instalatu lehenik MenthaAR-Service zerbitzu-paketea.</string>
+    <string name="hint_service_blocked">Sistemak MenthaAR zerbitzua blokeatu du. Baimendu MenthaAR-Service automatikoki abiaraztea Ezarpenetan eta itzuli aplikaziora.</string>
 </resources>

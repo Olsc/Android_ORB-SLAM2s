@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR objektum</string>
     <string name="btn_save">Mentés</string>
     <string name="btn_load">Betöltés</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kamerakép bekapcsolva</string>
     <string name="hint_camera_preview_disabled">Kamerakép kikapcsolva</string>
 
-    <string name="hint_service_missing">A MenthaAR szolgáltatás nincs telepítve. Kérjük, előbb telepítse a MenthaAR szolgáltatáscsomagot.</string>
-    <string name="hint_service_blocked">A rendszer letiltotta a MenthaAR szolgáltatást. Engedélyezze a MenthaAR automatikus indítását a Beállításokban, majd térjen vissza az alkalmazáshoz.</string>
+    <string name="hint_service_missing">A MenthaAR szolgáltatás nincs telepítve. Kérjük, előbb telepítse a MenthaAR-Service szolgáltatáscsomagot.</string>
+    <string name="hint_service_blocked">A rendszer letiltotta a MenthaAR szolgáltatást. Engedélyezze a MenthaAR-Service automatikus indítását a Beállításokban, majd térjen vissza az alkalmazáshoz.</string>
 </resources>

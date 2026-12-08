@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR বস্তু</string>
     <string name="btn_save">সংৰক্ষণ কৰক</string>
     <string name="btn_load">লোড কৰক</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">কেমেৰা দৃশ্য সক্ৰিয় কৰা হৈছে</string>
     <string name="hint_camera_preview_disabled">কেমেৰা দৃশ্য নিষ্ক্ৰিয় কৰা হৈছে</string>
 
-    <string name="hint_service_missing">MenthaAR সেৱা ইনষ্টল কৰা হোৱা নাই। অনুগ্ৰহ কৰি প্ৰথমে MenthaAR সেৱা পেকেজ ইনষ্টল কৰক।</string>
-    <string name="hint_service_blocked">MenthaAR সেৱা ছিষ্টেমে অৱৰোধ কৰিছে। অনুগ্ৰহ কৰি ছেটিংত MenthaAR ক স্বয়ংক্ৰিয়ভাৱে আৰম্ভ হ’বলৈ অনুমতি দিয়ক আৰু এপলৈ উভতি আহক।</string>
+    <string name="hint_service_missing">MenthaAR সেৱা ইনষ্টল কৰা হোৱা নাই। অনুগ্ৰহ কৰি প্ৰথমে MenthaAR-Service সেৱা পেকেজ ইনষ্টল কৰক।</string>
+    <string name="hint_service_blocked">MenthaAR সেৱা ছিষ্টেমে অৱৰোধ কৰিছে। অনুগ্ৰহ কৰি ছেটিংত MenthaAR-Service ক স্বয়ংক্ৰিয়ভাৱে আৰম্ভ হ’বলৈ অনুমতি দিয়ক আৰু এপলৈ উভতি আহক।</string>
 </resources>

@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR objekt</string>
     <string name="btn_save">Spremi</string>
     <string name="btn_load">Učitaj</string>
@@ -105,6 +104,6 @@
     <string name="hint_camera_preview_enabled">Prikaz kamere je omogućen</string>
     <string name="hint_camera_preview_disabled">Prikaz kamere je onemogućen</string>
 
-    <string name="hint_service_missing">MenthaAR usluga nije instalirana. Prvo instalirajte paket usluge MenthaAR.</string>
-    <string name="hint_service_blocked">Sistem je blokirao uslugu MenthaAR. Dozvolite MenthaAR automatsko pokretanje u postavkama, a zatim se vratite u aplikaciju.</string>
+    <string name="hint_service_missing">MenthaAR usluga nije instalirana. Prvo instalirajte paket usluge MenthaAR-Service.</string>
+    <string name="hint_service_blocked">Sistem je blokirao uslugu MenthaAR. Dozvolite MenthaAR-Service automatsko pokretanje u postavkama, a zatim se vratite u aplikaciju.</string>
 </resources>

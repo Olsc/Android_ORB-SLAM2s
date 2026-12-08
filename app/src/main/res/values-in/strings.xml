@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">Objek AR</string>
     <string name="btn_save">Simpan</string>
     <string name="btn_load">Muat</string>
@@ -101,6 +100,6 @@
     <string name="hint_camera_preview_enabled">Tampilan kamera diaktifkan</string>
     <string name="hint_camera_preview_disabled">Tampilan kamera dinonaktifkan</string>
 
-    <string name="hint_service_missing">Layanan MenthaAR belum terinstal. Silakan instal paket layanan MenthaAR terlebih dahulu.</string>
-    <string name="hint_service_blocked">Layanan MenthaAR diblokir oleh sistem. Izinkan MenthaAR untuk mulai otomatis di Setelan, lalu kembali ke aplikasi.</string>
+    <string name="hint_service_missing">Layanan MenthaAR belum terinstal. Silakan instal paket layanan MenthaAR-Service terlebih dahulu.</string>
+    <string name="hint_service_blocked">Layanan MenthaAR diblokir oleh sistem. Izinkan MenthaAR-Service untuk mulai otomatis di Setelan, lalu kembali ke aplikasi.</string>
 </resources>

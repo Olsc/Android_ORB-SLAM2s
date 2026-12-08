@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR Object</string>
     <string name="btn_save">Save</string>
     <string name="btn_load">Load</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Camera view enabled</string>
     <string name="hint_camera_preview_disabled">Camera view disabled</string>
 
-    <string name="hint_service_missing">MenthaAR service is not installed. Please install the MenthaAR service package first.</string>
-    <string name="hint_service_blocked">MenthaAR service was blocked by the system. Please allow MenthaAR to auto-start in Settings, then return to the app.</string>
+    <string name="hint_service_missing">MenthaAR service is not installed. Please install the MenthaAR-Service service package first.</string>
+    <string name="hint_service_blocked">MenthaAR service was blocked by the system. Please allow MenthaAR-Service to auto-start in Settings, then return to the app.</string>
 </resources>

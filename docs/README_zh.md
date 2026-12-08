@@ -199,15 +199,15 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 | 包 | 模块 | applicationId | 许可证 | 说明 |
 |---|---|---|---|---|
 | **app**（完整版） | `:app` | `com.orb.slam2s` | 含引擎，按 GPLv3 条款分发 | 包含全部内容，无需安装其他 APK 即可使用 |
-| **MenthaAR**（服务包） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 仅服务、无桌面启动入口（图标只出现在系统设置的应用列表中）；绑定受签名级权限保护 |
+| **MenthaAR-Service**（服务包） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 仅服务、无桌面启动入口（图标只出现在系统设置的应用列表中）；绑定受签名级权限保护 |
 | **app 服务版**（app-lite） | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | 仅含 app、不含引擎代码，需手机内已安装 MenthaAR 服务包；app 部分彻底隔离，可适配不同开源协议。须与服务包使用同一签名 |
 
 完整版与服务版 `applicationId` 相同，不能同时安装。构建命令：`./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`。
 
 ### 安装服务版
 
-1. 先安装 `MenthaAR` 服务包，再安装 app 服务版（两者须使用同一签名）。
-2. 部分带有厂商自启动管理的手机可能拦截从未运行过的服务包。此时 app 会弹出提示并跳转到对应的设置页，请为 **MenthaAR**（与 app 图标相同的那一项）开启自启动，然后返回 app。
+1. 先安装 `MenthaAR-Service` 服务包，再安装 app 服务版（两者须使用同一签名）。
+2. 部分带有厂商自启动管理的手机可能拦截从未运行过的服务包。此时 app 会弹出提示并跳转到对应的设置页，请为 **MenthaAR-Service** 开启自启动，然后返回 app。
 
 ### 分发 App
 

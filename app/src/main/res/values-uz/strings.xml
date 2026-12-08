@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR obyekti</string>
     <string name="btn_save">Saqlash</string>
     <string name="btn_load">Yuklash</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kamera koʻrinishi yoqildi</string>
     <string name="hint_camera_preview_disabled">Kamera koʻrinishi oʼchirildi</string>
 
-    <string name="hint_service_missing">MenthaAR xizmati o‘rnatilmagan. Avval MenthaAR xizmat paketini o‘rnating.</string>
-    <string name="hint_service_blocked">MenthaAR xizmati tizim tomonidan bloklandi. Sozlamalarda MenthaAR avtomatik ishga tushishiga ruxsat bering va ilovaga qayting.</string>
+    <string name="hint_service_missing">MenthaAR xizmati o‘rnatilmagan. Avval MenthaAR-Service xizmat paketini o‘rnating.</string>
+    <string name="hint_service_blocked">MenthaAR xizmati tizim tomonidan bloklandi. Sozlamalarda MenthaAR-Service avtomatik ishga tushishiga ruxsat bering va ilovaga qayting.</string>
 </resources>
