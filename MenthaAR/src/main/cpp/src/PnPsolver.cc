@@ -998,12 +998,9 @@ void PnPsolver::qr_solve(DMat * A, DMat * b, DMat * X)
 
   double * pA = A->db, * ppAkk = pA;
   for(int k = 0; k < nc; k++) {
-    double * ppAik = ppAkk, eta = fabs(*ppAik);
-    for(int i = k + 1; i < nr; i++) {
-      double elt = fabs(*ppAik);
-      if (eta < elt) eta = elt;
-      ppAik += nc;
-    }
+    double eta = fabs(*ppAkk);
+    for(int i = k + 1; i < nr; i++)
+      eta = std::max(eta, fabs(ppAkk[(i - k) * nc]));
 
     if (eta == 0) {
       // 退化列：把增量置零（本次高斯牛顿步不更新），结果有定义且与"奇异系统无解"一致
