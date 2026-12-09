@@ -61,6 +61,8 @@ It shares similar performance optimization concepts with this project, though it
 
 ---
 
+![Banner](docs/img/note1.svg)
+
 ## 📋 Project Overview
 
 **ORB-SLAM2s** is an enhanced spatial computing tool based on ORB-SLAM2 for Android. It supports real-time sparse point cloud mapping, map saving/loading, and relocation matching. By combining computer vision, inertial navigation (IMU), and Augmented Reality (AR) technologies, this project provides stable **6DoF** (Six Degrees of Freedom) spatial positioning for mobile devices.
