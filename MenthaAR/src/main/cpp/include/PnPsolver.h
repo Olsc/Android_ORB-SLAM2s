@@ -173,7 +173,7 @@ class PnPsolver {
   int N;
 
   // 随机选择的索引 [0 .. N-1]
-  vector<size_t> mvAllIndices;
+  vector<int> mvRansacSample;
 
   // RANSAC概率
   double mRansacProb;

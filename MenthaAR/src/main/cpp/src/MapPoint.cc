@@ -47,7 +47,7 @@ MapPoint::MapPoint(const mcv::Mat &Pos, KeyFrame *pRefKF, Map* pMap):
     mnFirstKFid(pRefKF->mnId), mnFirstFrame(pRefKF->mnFrameId), nObs(0), mnTrackReferenceForFrame(0),
     mnLastFrameSeen(0), mnBALocalForKF(0), mnFuseCandidateForKF(0), mnLoopPointForKF(0), mnCorrectedByKF(0),
     mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(pRefKF), mnVisible(1), mnFound(1), mbBad(false),
-    mpReplaced(nullptr), mfMinDistance(0), mfMaxDistance(0), mpMap(pMap), mnMapId(-1)
+    mpReplaced(nullptr), mfMinDistance(0), mfMaxDistance(0), mpMap(pMap)
 {
     Pos.copyTo(mWorldPos);
     mNormalVector = mcv::Mat::zeros(3,1,MCV_32F);
@@ -99,7 +99,7 @@ MapPoint::MapPoint(const mcv::Mat &Pos, Map* pMap):
     mnFirstKFid(-1), mnFirstFrame(-1), nObs(0), mnTrackReferenceForFrame(0), mnLastFrameSeen(0),
     mnBALocalForKF(0), mnFuseCandidateForKF(0),mnLoopPointForKF(0), mnCorrectedByKF(0),
     mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(nullptr), mnVisible(1),
-    mnFound(1), mbBad(false), mpReplaced(nullptr), mpMap(pMap), mnMapId(-1)
+    mnFound(1), mbBad(false), mpReplaced(nullptr), mpMap(pMap)
 {
     Pos.copyTo(mWorldPos);
     // 默认法向，供视锥角度检查使用

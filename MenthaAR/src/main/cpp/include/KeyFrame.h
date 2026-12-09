@@ -176,10 +176,10 @@ public:
     // 关键帧数据库使用的变量
     long unsigned int mnLoopQuery;
     int mnLoopWords;
-    float mLoopScore;
+    float mLoopScore = 0.0f;
     long unsigned int mnRelocQuery;
     int mnRelocWords;
-    float mRelocScore;
+    float mRelocScore = 0.0f;
 
     // 回环闭合使用的变量
     mcv::Mat mTcwGBA;

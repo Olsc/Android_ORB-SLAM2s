@@ -50,13 +50,7 @@ float Frame::cx, Frame::cy, Frame::fx, Frame::fy, Frame::invfx, Frame::invfy;
 float Frame::mnMinX, Frame::mnMinY, Frame::mnMaxX, Frame::mnMaxY;
 float Frame::mfGridElementWidthInv, Frame::mfGridElementHeightInv;
 
-Frame::Frame()
-    : mpTree(nullptr)
-{
-    std::memset(mRcw_arr, 0, sizeof(mRcw_arr));
-    std::memset(mtcw_arr, 0, sizeof(mtcw_arr));
-    std::memset(mOw_arr, 0, sizeof(mOw_arr));
-}
+Frame::Frame() = default;
 
 // 复制构造函数
 Frame::Frame(const Frame &frame)
@@ -72,11 +66,6 @@ Frame::Frame(const Frame &frame)
      mvLevelSigma2(frame.mvLevelSigma2), mvInvLevelSigma2(frame.mvInvLevelSigma2),
      mpTree(frame.mpTree)
 {
-    // 紧凑位姿缓存不在初始化列表中，先清零供未调用 SetPose 的帧使用
-    std::memset(mRcw_arr, 0, sizeof(mRcw_arr));
-    std::memset(mtcw_arr, 0, sizeof(mtcw_arr));
-    std::memset(mOw_arr, 0, sizeof(mOw_arr));
-
     mGridStart = frame.mGridStart;
     mGridIdx = frame.mGridIdx;
 

@@ -669,6 +669,7 @@ JNIEXPORT void JNICALL
 Java_com_orb_slam2s_slamar_NativeHelper_loadMapWithId(JNIEnv *env, jobject instance,
                                                jstring path_, jint mapId, jboolean append) {
     const char *path = env->GetStringUTFChars(path_, nullptr);
+    if (!path) return;
     if(slamSys){
         std::unique_lock<std::mutex> lock(gSlamPtrLock);
         gCvProcessingFrames.wait(lock, []{
@@ -677,16 +678,16 @@ Java_com_orb_slam2s_slamar_NativeHelper_loadMapWithId(JNIEnv *env, jobject insta
 
         auto t0 = std::chrono::steady_clock::now();
 
-        if (!append) {
-             std::lock_guard<std::mutex> lock(gMapDataMutex);
-             gMapAnchors.clear();
-             gAnchor.Reset();
-             gActiveMapId = mapId;
-             AR_ResetAlignHold();
+        if (slamSys->LoadMap(path, mapId, append)) {
+            if (!append) {
+                std::lock_guard<std::mutex> lock(gMapDataMutex);
+                gMapAnchors.clear();
+                gAnchor.Reset();
+                gActiveMapId = mapId;
+                AR_ResetAlignHold();
+            }
+            LoadPlaneAndArInfo(path, mapId);
         }
-
-        slamSys->LoadMap(std::string(path), mapId, append);
-        LoadPlaneAndArInfo(std::string(path), mapId);
 
         auto t1 = std::chrono::steady_clock::now();
         double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();

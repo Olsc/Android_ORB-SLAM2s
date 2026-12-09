@@ -102,8 +102,8 @@ public:
     // 保存地图到文件，maxMapPoints 限制最大特征点数（超限时按时间裁剪保留最新）
     void SaveMap(const string &filename, int maxMapPoints = SYSTEM_MAX_MPS_SAVE);
 
-    // 加载地图，mapId 为地图ID，bAppend 为追加模式
-    void LoadMap(const string &filename, int mapId = 0, bool bAppend = false);
+    // 加载地图，mapId 为地图ID，bAppend 为追加模式；文件读取失败时返回 false
+    bool LoadMap(const string &filename, int mapId = 0, bool bAppend = false);
 
     // 获取地图中的关键帧数量
     int GetNumKeyFrames();

@@ -160,7 +160,7 @@ public:
     std::atomic<int> nObs;
 
     // 地图ID，用于多地图支持
-    int mnMapId;
+    int mnMapId = -1;
 
     void SetMapId(int id);
     int GetMapId();
@@ -168,12 +168,12 @@ public:
     // 标记从持久化地图加载的点
     bool mbFromLoadedMap = false;
     // 跟踪使用的变量
-    float mTrackProjX;
-    float mTrackProjY;
-    float mTrackProjXR;
-    bool mbTrackInView;
-    int mnTrackScaleLevel;
-    float mTrackViewCos;
+    float mTrackProjX = 0.0f;
+    float mTrackProjY = 0.0f;
+    float mTrackProjXR = 0.0f;
+    bool mbTrackInView = false;
+    int mnTrackScaleLevel = 0;
+    float mTrackViewCos = 0.0f;
     long unsigned int mnTrackReferenceForFrame;
     long unsigned int mnLastFrameSeen;
 

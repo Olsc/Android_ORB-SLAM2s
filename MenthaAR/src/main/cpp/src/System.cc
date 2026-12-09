@@ -39,6 +39,7 @@
 #include "Map.h"
 #include "KeyFrame.h"
 #include "MapPoint.h"
+#include "HBSTTypes.h"
 #include "ORBextractor.h"
 #include "MenthaProfiler.h"
 #include <fstream>
@@ -49,12 +50,14 @@
 #include <iomanip>
 #include <sstream>
 #include <atomic>
+#include <memory>
 #include <unordered_set>
 
 namespace ORB_SLAM2
 {
 
-System::System(const std::string &strSettingsFile, const eSensor sensor):mSensor(sensor),  mbReset(false),mbResetKeepMap(false)
+System::System(const std::string &strSettingsFile, const eSensor sensor):
+    mSensor(sensor), mbReset(false), mbResetKeepMap(false), mTrackingState(Tracking::NO_IMAGES_YET)
 {
     // 以下欢迎信息暂时注释，勿删
     // std::cout << std::endl <<
@@ -680,34 +683,35 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
     LOGD("保存地图: 完成写入 %s (KF=%u, MP=%u)", filename.c_str(), nKFs, nMPs);
 }
 
-void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
+bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
 {
     LOGD("加载地图: %s (ID=%d, 追加=%d)", filename.c_str(), mapId, bAppend);
     std::ifstream ifs(filename, std::ios::binary);
     if(!ifs.is_open()){
         LOGE("加载地图: 无法打开文件 %s", filename.c_str());
-        return;
+        return false;
     }
     uint32_t magic=0, version=0;
-    ifs.read(reinterpret_cast<char*>(&magic),4);
-    ifs.read(reinterpret_cast<char*>(&version),4);
+    uint32_t nKFs=0, nMPs=0;
+    if(!ifs.read(reinterpret_cast<char*>(&magic), sizeof(magic)) ||
+       !ifs.read(reinterpret_cast<char*>(&version), sizeof(version)) ||
+       !ifs.read(reinterpret_cast<char*>(&nKFs), sizeof(nKFs)) ||
+       !ifs.read(reinterpret_cast<char*>(&nMPs), sizeof(nMPs))) {
+        LOGE("加载地图: 文件头不完整");
+        return false;
+    }
 
     // 只支持MAP1格式
     if(magic != SYSTEM_MAP_FILE_MAGIC) {
         LOGE("加载地图: 无效的地图文件格式 (魔数=0x%08X)，只支持MAP1格式", magic);
         LOGE("加载地图: 请重新保存地图以使用MAP1格式");
-        ifs.close();
-        return;
+        return false;
     }
     if(version != SYSTEM_MAP_FILE_VERSION) {
         LOGE("加载地图: 不支持的版本 v%u，只支持 v%u", version, SYSTEM_MAP_FILE_VERSION);
-        ifs.close();
-        return;
+        return false;
     }
     LOGD("加载地图: 格式 MAP1 v%u", version);
-    uint32_t nKFs=0, nMPs=0;
-    ifs.read(reinterpret_cast<char*>(&nKFs),4);
-    ifs.read(reinterpret_cast<char*>(&nMPs),4);
     LOGD("加载地图: 关键帧=%u 地图点=%u", nKFs, nMPs);
 
     // 地图规模检查：超过上限时仅告警，仍继续加载
@@ -723,6 +727,44 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         LOGD("加载地图: 建议：将地图分割或精简后再加载");
         // 但仍尝试加载，只是警告
     }
+
+    // 完整读取新地图后再替换现有地图点和重定位缓存。
+    constexpr uint32_t descriptorSize = HBSTTree::Matchable::raw_descriptor_size_bytes;
+    std::vector<std::unique_ptr<MapPoint>> loadedPoints;
+    for(uint32_t i=0; i<nMPs; i++)
+    {
+        uint32_t savedId, dlen;
+        float xyz[3], n3[3], mind, maxd;
+        uint8_t descriptor[descriptorSize];
+        if(!ifs.read(reinterpret_cast<char*>(&savedId), sizeof(savedId)) ||
+           !ifs.read(reinterpret_cast<char*>(xyz), sizeof(xyz)) ||
+           !ifs.read(reinterpret_cast<char*>(&dlen), sizeof(dlen)) ||
+           (dlen != 0 && dlen != descriptorSize) ||
+           (dlen != 0 && !ifs.read(reinterpret_cast<char*>(descriptor), sizeof(descriptor))) ||
+           !ifs.read(reinterpret_cast<char*>(n3), sizeof(n3)) ||
+           !ifs.read(reinterpret_cast<char*>(&mind), sizeof(mind)) ||
+           !ifs.read(reinterpret_cast<char*>(&maxd), sizeof(maxd))) {
+            LOGE("加载地图: 地图点 %u 的数据不完整或描述子大小无效", i);
+            return false;
+        }
+
+        mcv::Mat Pw = (mcv::Mat_<float>(3,1) << xyz[0], xyz[1], xyz[2]);
+        std::unique_ptr<MapPoint> pMP(new MapPoint(Pw, mpMap));
+        pMP->mbFromLoadedMap = true;
+        pMP->SetMapId(mapId);
+        if(dlen != 0) {
+            pMP->SetDescriptor(mcv::Mat(1, descriptorSize, MCV_8U, descriptor));
+        }
+        mcv::Mat nrm = (mcv::Mat_<float>(3,1) << n3[0], n3[1], n3[2]);
+        pMP->SetNormalAndDepth(nrm, mind, maxd);
+
+        // 保持发现比例为 1，避免刚加载的点被视为跟踪质量低。
+        const int initialObservations = dlen != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
+        pMP->IncreaseVisible(initialObservations);
+        pMP->IncreaseFound(initialObservations);
+        loadedPoints.push_back(std::move(pMP));
+    }
+    mvpLoadedMapPoints.reserve((bAppend ? mvpLoadedMapPoints.size() : 0) + loadedPoints.size());
 
     if(!bAppend)
     {
@@ -753,48 +795,11 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
     // 调整重定位配置以提高加载地图后的跟踪稳定性
     mpTracker->SetRelocConfig(SYSTEM_RELOC_CONFIG_TOP_K, SYSTEM_RELOC_CONFIG_MAX_CANDIDATES, SYSTEM_RELOC_CONFIG_MATCH_CHUNK, SYSTEM_RELOC_CONFIG_BG_SLEEP_US, SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS, SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS);
 
-    // 加载地图点：创建点并恢复完整的描述子和几何信息用于匹配
-    uint32_t createdMPs = 0;
-    for(uint32_t i=0;i<nMPs;i++)
+    for(auto& point : loadedPoints)
     {
-        uint32_t id; float xyz[3];
-        ifs.read(reinterpret_cast<char*>(&id),4);
-        ifs.read(reinterpret_cast<char*>(xyz),sizeof(xyz));
-        mcv::Mat Pw = (mcv::Mat_<float>(3,1) << xyz[0], xyz[1], xyz[2]);
-        MapPoint* pMP = new MapPoint(Pw, mpMap);
-        pMP->mbFromLoadedMap = true;
-        pMP->SetMapId(mapId);
-
-        // 读取描述子
-        uint32_t dlen=0; ifs.read(reinterpret_cast<char*>(&dlen),4);
-        if(dlen>0){
-            std::vector<uint8_t> buf(dlen);
-            ifs.read(reinterpret_cast<char*>(buf.data()), dlen);
-            mcv::Mat desc(1, dlen, MCV_8U, buf.data());
-            pMP->SetDescriptor(desc);
-        }
-
-        // 读取法线和深度范围
-        float n3[3]; ifs.read(reinterpret_cast<char*>(n3), sizeof(n3));
-        float mind=0, maxd=0;
-        ifs.read(reinterpret_cast<char*>(&mind),4);
-        ifs.read(reinterpret_cast<char*>(&maxd),4);
-        mcv::Mat nrm = (mcv::Mat_<float>(3,1) << n3[0], n3[1], n3[2]);
-        pMP->SetNormalAndDepth(nrm, mind, maxd);
-
-        // 可见性与发现次数按 1:1 初始化，使已加载点不被 MapPointCulling 剔除
-        if(pMP->HasDescriptor()) {
-            pMP->IncreaseVisible(LOADED_MP_INIT_VISIBLE); // 有描述子的点
-            pMP->IncreaseFound(LOADED_MP_INIT_VISIBLE); // 保持比例=1.0
-        } else {
-            pMP->IncreaseVisible(LOADED_MP_INIT_VISIBLE_NO_DESC); // 无描述子的点
-            pMP->IncreaseFound(LOADED_MP_INIT_VISIBLE_NO_DESC); // 保持比例=1.0
-        }
-        mpMap->AddMapPoint(pMP);
-        mvpLoadedMapPoints.push_back(pMP);
-        createdMPs++;
+        mpMap->AddMapPoint(point.get());
+        mvpLoadedMapPoints.push_back(point.release());
     }
-    ifs.close();
 
     // 验证加载的地图点
     {
@@ -827,6 +832,7 @@ void System::LoadMap(const std::string &filename, int mapId, bool bAppend)
 
     LOGD("加载地图: 完成 KF=%lu MP=%lu",
          mpMap->KeyFramesInMap(), mpMap->MapPointsInMap());
+    return true;
 }
 
 int System::GetCurrentMapId() {

@@ -51,7 +51,6 @@ public:
     static std::vector<mcv::Mat> toDescriptorVector(const mcv::Mat &Descriptors);
 
     static g2o::SE3Quat toSE3Quat(const mcv::Mat &cvT);
-    static g2o::SE3Quat toSE3Quat(const g2o::Sim3 &gSim3);
 
     static mcv::Mat toCvMat(const g2o::SE3Quat &SE3);
     static mcv::Mat toCvMat(const g2o::Sim3 &Sim3);
