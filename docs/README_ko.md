@@ -311,6 +311,8 @@ Android 기기 외에도, 본 프로젝트는 동일한 핵심 SLAM 알고리즘
 
 _캐릭터: 박하_
 
+![Banner](img/note2.svg)
+
 </div>
 
 ---

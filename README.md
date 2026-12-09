@@ -311,6 +311,8 @@ Beyond Android, this project provides standalone SLAM implementations and offlin
 
 _Character: Mentha_
 
+![Banner](docs/img/note2.svg)
+
 </div>
 
 ---

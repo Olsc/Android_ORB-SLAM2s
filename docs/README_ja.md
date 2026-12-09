@@ -311,6 +311,8 @@ Android 端末に加え、本プロジェクトでは `MenthaAR/src/main/cpp/Thi
 
 _キャラクター：ハッカ_
 
+![Banner](img/note2.svg)
+
 </div>
 
 ---
