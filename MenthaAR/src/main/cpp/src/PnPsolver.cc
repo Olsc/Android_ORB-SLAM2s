@@ -109,9 +109,6 @@ PnPsolver::PnPsolver(const Frame &F, const vector<MapPoint*> &vpMapPointMatches)
     mvSigma2.reserve(F.mvpMapPoints.size());
     mvP3Dw.reserve(F.mvpMapPoints.size());
     mvKeyPointIndices.reserve(F.mvpMapPoints.size());
-    mvAllIndices.reserve(F.mvpMapPoints.size());
-
-    int idx=0;
     for(size_t i=0, iend=vpMapPointMatches.size(); i<iend; i++)
     {
         MapPoint* pMP = vpMapPointMatches[i];
@@ -130,9 +127,6 @@ PnPsolver::PnPsolver(const Frame &F, const vector<MapPoint*> &vpMapPointMatches)
                 mvP3Dw.push_back(Pw);
 
                 mvKeyPointIndices.push_back(i);
-                mvAllIndices.push_back(idx);
-
-                idx++;
             }
         }
     }
@@ -154,6 +148,7 @@ PnPsolver::PnPsolver(double _fu, double _fv, double _uc, double _vc):
     fv = _fv;
     uc = _uc;
     vc = _vc;
+    SetRansacParameters();
 }
 
 PnPsolver::~PnPsolver()
@@ -168,9 +163,9 @@ void PnPsolver::SetRansacParameters(double probability, int minInliers, int maxI
 {
     mRansacProb = probability;
     mRansacMinInliers = minInliers;
-    mRansacMaxIts = maxIterations;
-    mRansacEpsilon = epsilon;
-    mRansacMinSet = minSet;
+    mRansacMaxIts = max(1, maxIterations);
+    mRansacEpsilon = std::isfinite(epsilon) ? max(0.0f, min(epsilon, 1.0f)) : PNP_RANSAC_EPSILON;
+    mRansacMinSet = max(4, minSet);
 
     N = mvP2D.size();
 
@@ -180,22 +175,20 @@ void PnPsolver::SetRansacParameters(double probability, int minInliers, int maxI
     int nMinInliers = N*mRansacEpsilon;
     if(nMinInliers<mRansacMinInliers)
         nMinInliers=mRansacMinInliers;
-    if(nMinInliers<minSet)
-        nMinInliers=minSet;
+    if(nMinInliers<mRansacMinSet)
+        nMinInliers=mRansacMinSet;
     mRansacMinInliers = nMinInliers;
+    mvRansacSample.resize(N >= mRansacMinInliers ? mRansacMinSet : 0);
 
-    if(mRansacEpsilon<(float)mRansacMinInliers/N)
-        mRansacEpsilon=(float)mRansacMinInliers/N;
-
-    // 根据概率、epsilon 和最大迭代次数设置 RANSAC 迭代次数
-    int nIterations;
-
-    if(mRansacMinInliers==N)
-        nIterations=1;
-    else
-        nIterations = ceil(log(1-mRansacProb)/log(1-pow(mRansacEpsilon,mRansacMinSet))); // 指数必须等于最小样本数
-
-    mRansacMaxIts = max(1,min(nIterations,mRansacMaxIts));
+    // 对应点不足时 iterate 会直接返回，无需计算内点比例。
+    if(N <= mRansacMinInliers || mRansacEpsilon >= 1.0f) {
+        mRansacMaxIts = 1;
+    } else {
+        mRansacEpsilon = max(mRansacEpsilon, static_cast<float>(mRansacMinInliers) / N);
+        const double nIterations = std::ceil(std::log1p(-mRansacProb) / std::log1p(-std::pow(mRansacEpsilon, mRansacMinSet)));
+        if(std::isfinite(nIterations) && nIterations < mRansacMaxIts)
+            mRansacMaxIts = static_cast<int>(max(1.0, nIterations));
+    }
     mnAdaptiveMaxIts = mRansacMaxIts;
 
     mvMaxError.resize(mvSigma2.size());
@@ -216,8 +209,6 @@ mcv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
         vbInliers.clear();
         nInliers=0;
 
-        set_maximum_number_of_correspondences(mRansacMinSet);
-
         if(N<mRansacMinInliers)
         {
             bNoMore = true;
@@ -225,6 +216,7 @@ mcv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
         }
 
         // 采样去重使用 used 位图
+        set_maximum_number_of_correspondences(mRansacMinSet);
         vector<bool> vUsed(N, false);
 
         int nCurrentIterations = 0;
@@ -236,20 +228,19 @@ mcv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
             reset_correspondences();
 
             // 获取最小点集
-            int picked[16];
-            for(short i = 0; i < mRansacMinSet; ++i)
+            for(int i = 0; i < mRansacMinSet; ++i)
             {
                 int idx;
                 do {
                     idx = mLcg.randomInt(0, N-1);
                 } while(vUsed[idx]);
                 vUsed[idx] = true;
-                picked[i] = idx;
+                mvRansacSample[i] = idx;
 
                 add_correspondence(mvP3Dw[idx].x,mvP3Dw[idx].y,mvP3Dw[idx].z,mvP2D[idx].x,mvP2D[idx].y);
             }
-            for(short i = 0; i < mRansacMinSet; ++i)
-                vUsed[picked[i]] = false;
+            for(int idx : mvRansacSample)
+                vUsed[idx] = false;
 
             // 计算相机位姿
             compute_pose(mRi, mti);
@@ -1007,12 +998,9 @@ void PnPsolver::qr_solve(DMat * A, DMat * b, DMat * X)
 
   double * pA = A->db, * ppAkk = pA;
   for(int k = 0; k < nc; k++) {
-    double * ppAik = ppAkk, eta = fabs(*ppAik);
-    for(int i = k + 1; i < nr; i++) {
-      double elt = fabs(*ppAik);
-      if (eta < elt) eta = elt;
-      ppAik += nc;
-    }
+    double eta = fabs(*ppAkk);
+    for(int i = k + 1; i < nr; i++)
+      eta = std::max(eta, fabs(ppAkk[(i - k) * nc]));
 
     if (eta == 0) {
       // 退化列：把增量置零（本次高斯牛顿步不更新），结果有定义且与"奇异系统无解"一致
@@ -1247,7 +1235,11 @@ bool PnPsolver::SolveEpnpRansac(const vector<mcv::Point3f> &pts3d, const vector<
             const double Xc = Rm[0][0] * X + Rm[0][1] * Y + Rm[0][2] * Z + tm[0];
             const double Yc = Rm[1][0] * X + Rm[1][1] * Y + Rm[1][2] * Z + tm[1];
             const double Zc = Rm[2][0] * X + Rm[2][1] * Y + Rm[2][2] * Z + tm[2];
-            const double invZ = Zc ? 1. / Zc : 1;
+            if(!(Zc > 0.0)) {
+                mask[i] = 0;
+                continue;
+            }
+            const double invZ = 1.0 / Zc;
             const float pu = (float)(fu * (Xc * invZ) + uc);
             const float pv = (float)(fv * (Yc * invZ) + vc);
             const float dx = pts2d[i].x - pu, dy = pts2d[i].y - pv;

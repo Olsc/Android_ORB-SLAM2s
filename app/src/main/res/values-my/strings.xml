@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR အရာဝတ္ထု</string>
     <string name="btn_save">သိမ်းဆည်းရန်</string>
     <string name="btn_load">ဖွင့်ရန်</string>
@@ -101,6 +100,6 @@
     <string name="hint_camera_preview_enabled">ကင်မရာမြင်ကွင်း ဖွင့်ထားသည်</string>
     <string name="hint_camera_preview_disabled">ကင်မရာမြင်ကွင်း ပိတ်ထားသည်</string>
 
-    <string name="hint_service_missing">MenthaAR ဝန်ဆောင်မှုကို ထည့်သွင်းမထားပါ။ ကျေးဇူးပြု၍ MenthaAR ဝန်ဆောင်မှုပက်ကေ့ချ်ကို အရင်ထည့်သွင်းပါ။</string>
-    <string name="hint_service_blocked">MenthaAR ဝန်ဆောင်မှုကို စနစ်က ပိတ်ဆို့ထားသည်။ ဆက်တင်တွင် MenthaAR ကို အလိုအလျောက်စတင်ခွင့်ပြုပြီး အက်ပ်သို့ ပြန်လာပါ။</string>
+    <string name="hint_service_missing">MenthaAR ဝန်ဆောင်မှုကို ထည့်သွင်းမထားပါ။ ကျေးဇူးပြု၍ MenthaAR-Service ဝန်ဆောင်မှုပက်ကေ့ချ်ကို အရင်ထည့်သွင်းပါ။</string>
+    <string name="hint_service_blocked">MenthaAR ဝန်ဆောင်မှုကို စနစ်က ပိတ်ဆို့ထားသည်။ ဆက်တင်တွင် MenthaAR-Service ကို အလိုအလျောက်စတင်ခွင့်ပြုပြီး အက်ပ်သို့ ပြန်လာပါ။</string>
 </resources>

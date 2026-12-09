@@ -74,7 +74,7 @@ public:
     mcv::Mat Tpw;
 
     // OpenGL格式的平面变换矩阵（列主序，16个float）
-    float glTpw[16];
+    float glTpw[16]{};
 
     // 定义平面的地图点集合
     std::vector<ORB_SLAM2::MapPoint*> mvMPs;

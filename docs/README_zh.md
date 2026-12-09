@@ -61,6 +61,8 @@ pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
 
 ---
 
+![Banner](img/note1.svg)
+
 ## 📋 项目概述
 
 **ORB-SLAM2s** 是基于 ORB-SLAM2 的 Android 增强空间计算工具。它支持实时稀疏点云地图、地图保存/加载和重定位匹配。通过结合计算机视觉、惯性导航（IMU）和增强现实（AR）技术，本项目为移动设备提供稳定的 **6DoF**（六自由度）空间定位。
@@ -199,15 +201,15 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 | 包 | 模块 | applicationId | 许可证 | 说明 |
 |---|---|---|---|---|
 | **app**（完整版） | `:app` | `com.orb.slam2s` | 含引擎，按 GPLv3 条款分发 | 包含全部内容，无需安装其他 APK 即可使用 |
-| **MenthaAR**（服务包） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 仅服务、无桌面启动入口（图标只出现在系统设置的应用列表中）；绑定受签名级权限保护 |
+| **MenthaAR-Service**（服务包） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 仅服务、无桌面启动入口（图标只出现在系统设置的应用列表中）；绑定受签名级权限保护 |
 | **app 服务版**（app-lite） | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | 仅含 app、不含引擎代码，需手机内已安装 MenthaAR 服务包；app 部分彻底隔离，可适配不同开源协议。须与服务包使用同一签名 |
 
 完整版与服务版 `applicationId` 相同，不能同时安装。构建命令：`./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`。
 
 ### 安装服务版
 
-1. 先安装 `MenthaAR` 服务包，再安装 app 服务版（两者须使用同一签名）。
-2. 部分带有厂商自启动管理的手机可能拦截从未运行过的服务包。此时 app 会弹出提示并跳转到对应的设置页，请为 **MenthaAR**（与 app 图标相同的那一项）开启自启动，然后返回 app。
+1. 先安装 `MenthaAR-Service` 服务包，再安装 app 服务版（两者须使用同一签名）。
+2. 部分带有厂商自启动管理的手机可能拦截从未运行过的服务包。此时 app 会弹出提示并跳转到对应的设置页，请为 **MenthaAR-Service** 开启自启动，然后返回 app。
 
 ### 分发 App
 
@@ -270,9 +272,9 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 # ⚙️ 先决条件
 
-## mcv（自带视觉库）
+## mcv
 
-SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。OpenCV 仅用于桌面演示程序的视频采集与界面。
+SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
@@ -301,17 +303,6 @@ g2o 所需（见下文）。下载和安装说明可在以下网址找到：http
 
 ---
 
-# 🧭 关于惯性导航（IMU）与传感器融合
-
-参考研究项目：https://github.com/Olsc/Android_3dof
-
-基于上述研究，本项目已初步集成内置传感器 3DoF 姿态解算与传感器辅助跟踪：
-- **多级传感器回退策略**：优先采用 `TYPE_ROTATION_VECTOR`，无地磁传感器时自动回退至 `TYPE_GAME_ROTATION_VECTOR`，缺少复合传感器时依次通过加速度计+磁力计或陀螺仪时间积分进行互补滤波解算；无陀螺仪的设备以重力矢量解算俯仰与滚转作为最终兜底，确保在各类移动设备上均可工作。
-- **SLAM 姿态补偿**：在单目视觉因快速旋转或遮挡短暂丢失时，利用传感器方向变化提供位姿推算与连续性平滑，提高 AR 体验稳定性。
-- **未来演进**：紧耦合视觉惯性里程计（VIO）及时间戳硬件级同步仍在持续演进中。
-
----
-
 # 🐳吉祥物
 
 <div align="center">
@@ -319,6 +310,10 @@ g2o 所需（见下文）。下载和安装说明可在以下网址找到：http
 ![Mascot](img/mascot-q.png)
 
 _角色：薄荷_
+
+![Banner](img/note2.svg)
+
+_示例效果：《薄荷岛奇遇》_
 
 </div>
 

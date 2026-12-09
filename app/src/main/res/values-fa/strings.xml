@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">شیء AR</string>
     <string name="btn_save">ذخیره</string>
     <string name="btn_load">بارگذاری</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">نمای دوربین فعال شد</string>
     <string name="hint_camera_preview_disabled">نمای دوربین غیرفعال شد</string>
 
-    <string name="hint_service_missing">سرویس MenthaAR نصب نشده است. لطفاً ابتدا بسته سرویس MenthaAR را نصب کنید.</string>
-    <string name="hint_service_blocked">سرویس MenthaAR توسط سیستم مسدود شد. لطفاً در تنظیمات اجازه راه‌اندازی خودکار MenthaAR را بدهید و سپس به برنامه برگردید.</string>
+    <string name="hint_service_missing">سرویس MenthaAR نصب نشده است. لطفاً ابتدا بسته سرویس MenthaAR-Service را نصب کنید.</string>
+    <string name="hint_service_blocked">سرویس MenthaAR توسط سیستم مسدود شد. لطفاً در تنظیمات اجازه راه‌اندازی خودکار MenthaAR-Service را بدهید و سپس به برنامه برگردید.</string>
 </resources>

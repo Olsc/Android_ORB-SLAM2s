@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR-objekt</string>
     <string name="btn_save">Spara</string>
     <string name="btn_load">Ladda</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kameravy aktiverad</string>
     <string name="hint_camera_preview_disabled">Kameravy inaktiverad</string>
 
-    <string name="hint_service_missing">MenthaAR-tjänsten är inte installerad. Installera MenthaAR-tjänstpaketet först.</string>
-    <string name="hint_service_blocked">MenthaAR-tjänsten blockerades av systemet. Tillåt automatisk start av MenthaAR i Inställningar och återvänd sedan till appen.</string>
+    <string name="hint_service_missing">MenthaAR-tjänsten är inte installerad. Installera MenthaAR-Service-tjänstpaketet först.</string>
+    <string name="hint_service_blocked">MenthaAR-tjänsten blockerades av systemet. Tillåt automatisk start av MenthaAR-Service i Inställningar och återvänd sedan till appen.</string>
 </resources>

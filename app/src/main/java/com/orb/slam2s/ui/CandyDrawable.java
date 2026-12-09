@@ -123,7 +123,7 @@ public class CandyDrawable extends Drawable {
     }
 
     @Override
-    protected void onBoundsChange(Rect b) {
+    protected void onBoundsChange(@NonNull Rect b) {
         super.onBoundsChange(b);
         mRect.set(b.left + mInset, b.top + mInset, b.right - mInset, b.bottom - mInset);
         float w = mRect.width();

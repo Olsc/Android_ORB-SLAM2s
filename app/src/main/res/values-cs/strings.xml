@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR objekt</string>
     <string name="btn_save">Uložit</string>
     <string name="btn_load">Načíst</string>
@@ -107,6 +106,6 @@
     <string name="hint_camera_preview_enabled">Zobrazení kamery zapnuto</string>
     <string name="hint_camera_preview_disabled">Zobrazení kamery vypnuto</string>
 
-    <string name="hint_service_missing">Služba MenthaAR není nainstalována. Nejprve nainstalujte balíček služby MenthaAR.</string>
-    <string name="hint_service_blocked">Systém zablokoval službu MenthaAR. Povolte v nastavení automatické spuštění MenthaAR a vraťte se do aplikace.</string>
+    <string name="hint_service_missing">Služba MenthaAR není nainstalována. Nejprve nainstalujte balíček služby MenthaAR-Service.</string>
+    <string name="hint_service_blocked">Systém zablokoval službu MenthaAR. Povolte v nastavení automatické spuštění MenthaAR-Service a vraťte se do aplikace.</string>
 </resources>

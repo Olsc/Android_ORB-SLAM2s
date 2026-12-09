@@ -66,9 +66,6 @@ public:
     // 使用 HBST 用于重定位和回环检测
     int SearchByHBST(KeyFrame *pKF, Frame &F, std::vector<MapPoint*> &vpMapPointMatches);
 
-    // 从特征点描述子构造 HBST 的 Matchable 格式
-    static HBSTTree::MatchableVector getMatchables(const mcv::Mat &descriptors, const std::vector<size_t>& objects);
-
     // 在帧关键点和投影地图点之间搜索匹配，返回匹配数量
     // 用于跟踪局部地图
     int SearchByProjection(Frame &F, const std::vector<MapPoint*> &vpMapPoints, const float th=ORB_MATCHER_DEFAULT_PROJ_TH);

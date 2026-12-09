@@ -61,6 +61,8 @@ pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
 
 ---
 
+![Banner](img/note1.svg)
+
 ## 📋 프로젝트 개요
 
 **ORB-SLAM2s**는 ORB-SLAM2를 기반으로 한 Android용 확장 공간 컴퓨팅 도구입니다. 실시간 희소 포인트 클라우드 매핑, 지도 저장/로드 및 재로컬라이제이션 매칭을 지원합니다. 컴퓨터 비전, 관성 항법(IMU), 증강 현실(AR) 기술을 결합함으로써 이 프로젝트는 모바일 기기용으로 안정적인 **6DoF**(6자유도) 공간 포지셔닝을 제공합니다.
@@ -199,15 +201,15 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 | 패키지 | 모듈 | applicationId | 라이선스 | 설명 |
 |---|---|---|---|---|
 | **app**(전체 버전) | `:app` | `com.orb.slam2s` | GPLv3 조건으로 배포(엔진 포함) | 모든 내용을 포함하며 다른 APK 없이 사용 가능 |
-| **MenthaAR**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 서비스 전용이며 런처 진입점이 없음(아이콘은 시스템 설정의 앱 목록에만 표시). 바인딩은 서명 수준 권한으로 보호 |
+| **MenthaAR-Service**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 서비스 전용이며 런처 진입점이 없음(아이콘은 시스템 설정의 앱 목록에만 표시). 바인딩은 서명 수준 권한으로 보호 |
 | **app 서비스 버전**(app-lite) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | app만 포함하고 엔진 코드는 없음. MenthaAR 서비스 패키지 설치 필요. app 부분을 완전히 분리하여 다른 라이선스에 대응 가능. 서비스 패키지와 동일한 서명 필요 |
 
 전체 버전과 서비스 버전은 `applicationId`가 같아 동시에 설치할 수 없습니다. 빌드 명령: `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`.
 
 ### 서비스 버전 설치
 
-1. 먼저 `MenthaAR` 서비스 패키지를 설치한 뒤 app 서비스 버전을 설치합니다(동일한 서명 필요).
-2. 제조사 자동 시작 관리 기능이 있는 기기에서는 한 번도 실행된 적 없는 서비스가 차단될 수 있습니다. 이 경우 앱이 안내 메시지를 표시하고 해당 설정 화면을 엽니다. **MenthaAR**(앱과 같은 아이콘의 항목)의 자동 시작을 허용한 뒤 앱으로 돌아오세요.
+1. 먼저 `MenthaAR-Service` 서비스 패키지를 설치한 뒤 app 서비스 버전을 설치합니다(동일한 서명 필요).
+2. 제조사 자동 시작 관리 기능이 있는 기기에서는 한 번도 실행된 적 없는 서비스가 차단될 수 있습니다. 이 경우 앱이 안내 메시지를 표시하고 해당 설정 화면을 엽니다. **MenthaAR-Service**의 자동 시작을 허용한 뒤 앱으로 돌아오세요.
 
 ### App 배포
 
@@ -270,9 +272,9 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 # ⚙️ 필수 조건
 
-## mcv (자체 비전 라이브러리)
+## mcv
 
-SLAM 엔진은 OpenCV에 의존하지 않습니다. 행렬, 특징점, 이미지 리사이즈/경계 확장/그레이 변환, FAST-9, SVD/고유값 분해, EPnP + RANSAC, Rodrigues는 `MenthaAR/src/main/cpp/mcv/`(순수 C++11, CPU 전용 명령 없음)에서 구현되며 Android, Linux, Windows, macOS, PS Vita가 공유합니다. OpenCV는 데스크톱 데모의 영상 캡처와 UI에만 사용합니다.
+SLAM 엔진은 OpenCV에 의존하지 않습니다. 행렬, 특징점, 이미지 리사이즈/경계 확장/그레이 변환, FAST-9, SVD/고유값 분해, EPnP + RANSAC, Rodrigues는 `MenthaAR/src/main/cpp/mcv/`(순수 C++11, CPU 전용 명령 없음)에서 구현되며 Android, Linux, Windows, macOS, PS Vita가 공유합니다.
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
@@ -301,17 +303,6 @@ Android 기기 외에도, 본 프로젝트는 동일한 핵심 SLAM 알고리즘
 
 ---
 
-# 🧭 관성 항법(IMU) 및 센서 퓨전 정보
-
-참고 연구 프로젝트: https://github.com/Olsc/Android_3dof
-
-위 연구를 바탕으로 본 프로젝트는 내장 센서 3DoF 자세 추정 및 센서 보조 트래킹을 통합 구현하였습니다:
-- **다단계 센서 폴백 전략**: `TYPE_ROTATION_VECTOR`를 최우선으로 사용하며, 지자기 센서가 없는 기기에서는 `TYPE_GAME_ROTATION_VECTOR`로 자동 대체됩니다. 복합 센서가 없는 경우 가속도계+지자기계 또는 자이로스코프 수치 적분과 상보 필터를 통해 자세를 계산하며, 자이로스코프가 없는 기기에서는 중력 벡터만으로 피치와 롤을 계산하는 최종 폴백을 통해 광범위한 Android 기기 호환성을 보장합니다.
-- **SLAM 자세 보정**: 급격한 카메라 회전이나 시야 차폐로 인해 단안 시각 트래킹이 일시적으로 중단되었을 때, 센서 회전량을 활용하여 자세 추측 항법(Dead Reckoning)과 연속성 스무딩을 제공하여 AR 흔들림을 방지합니다.
-- **향후 계획**: 하드웨어 타임스탬프 동기화를 적용한 긴밀 결합 시각 관성 주행계(VIO)는 지속적으로 연구 및 개발 진행 중입니다.
-
----
-
 # 🐳 마스코트
 
 <div align="center">
@@ -319,6 +310,10 @@ Android 기기 외에도, 본 프로젝트는 동일한 핵심 SLAM 알고리즘
 ![Mascot](img/mascot-q.png)
 
 _캐릭터: 박하_
+
+![Banner](img/note2.svg)
+
+_데모: 「박하섬의 모험」_
 
 </div>
 

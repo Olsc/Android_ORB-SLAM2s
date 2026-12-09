@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR objekt</string>
     <string name="btn_save">Salvesta</string>
     <string name="btn_load">Laadi</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kaameravaade on lubatud</string>
     <string name="hint_camera_preview_disabled">Kaameravaade on keelatud</string>
 
-    <string name="hint_service_missing">MenthaAR-teenus pole installitud. Installige kõigepealt MenthaAR-teenuse pakett.</string>
-    <string name="hint_service_blocked">Süsteem blokeeris MenthaAR-teenuse. Lubage seadetes MenthaAR automaatne käivitamine ja naaske rakendusse.</string>
+    <string name="hint_service_missing">MenthaAR-teenus pole installitud. Installige kõigepealt MenthaAR-Service-teenuse pakett.</string>
+    <string name="hint_service_blocked">Süsteem blokeeris MenthaAR-teenuse. Lubage seadetes MenthaAR-Service automaatne käivitamine ja naaske rakendusse.</string>
 </resources>

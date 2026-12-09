@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">Obiect AR</string>
     <string name="btn_save">Salvare</string>
     <string name="btn_load">Încărcare</string>
@@ -105,6 +104,6 @@
     <string name="hint_camera_preview_enabled">Vizualizare cameră activată</string>
     <string name="hint_camera_preview_disabled">Vizualizare cameră dezactivată</string>
 
-    <string name="hint_service_missing">Serviciul MenthaAR nu este instalat. Instalați mai întâi pachetul serviciului MenthaAR.</string>
-    <string name="hint_service_blocked">Serviciul MenthaAR a fost blocat de sistem. Permiteți pornirea automată a MenthaAR în Setări, apoi reveniți în aplicație.</string>
+    <string name="hint_service_missing">Serviciul MenthaAR nu este instalat. Instalați mai întâi pachetul serviciului MenthaAR-Service.</string>
+    <string name="hint_service_blocked">Serviciul MenthaAR a fost blocat de sistem. Permiteți pornirea automată a MenthaAR-Service în Setări, apoi reveniți în aplicație.</string>
 </resources>

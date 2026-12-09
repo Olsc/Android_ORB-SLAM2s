@@ -131,8 +131,8 @@ Sim3Solver::Sim3Solver(KeyFrame *pKF1, KeyFrame *pKF2, const vector<MapPoint *> 
 void Sim3Solver::SetRansacParameters(double probability, int minInliers, int maxIterations)
 {
     mRansacProb = probability;
-    mRansacMinInliers = minInliers;
-    mRansacMaxIts = maxIterations;
+    mRansacMinInliers = max(minInliers, SIM3_RANSAC_MIN_SET);
+    mRansacMaxIts = max(1, maxIterations);
 
     N = mvpMapPoints1.size(); // 对应点的数量
 
@@ -140,19 +140,14 @@ void Sim3Solver::SetRansacParameters(double probability, int minInliers, int max
     mvP2im1.resize(N);
     mvP1im2.resize(N);
 
-    // 根据对应点的数量调整参数
-    float epsilon = (float)mRansacMinInliers/N;
-
-    // 根据概率、epsilon 和最大迭代次数设置 RANSAC 迭代次数
-    int nIterations;
-
-    if(mRansacMinInliers==N)
-        nIterations=1;
-    else
-        nIterations = ceil(log(1-mRansacProb)/log(1-pow(epsilon,SIM3_RANSAC_MIN_SET)));
-
-    mRansacMaxIts = max(1,min(nIterations,mRansacMaxIts));
-
+    if(N <= mRansacMinInliers) {
+        mRansacMaxIts = 1;
+    } else {
+        const double epsilon = static_cast<double>(mRansacMinInliers) / N;
+        const double nIterations = std::ceil(std::log1p(-mRansacProb) / std::log1p(-std::pow(epsilon, SIM3_RANSAC_MIN_SET)));
+        if(std::isfinite(nIterations) && nIterations < mRansacMaxIts)
+            mRansacMaxIts = static_cast<int>(max(1.0, nIterations));
+    }
     mnIterations = 0;
 }
 

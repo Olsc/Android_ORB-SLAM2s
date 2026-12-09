@@ -119,10 +119,10 @@ public:
 public:
 
     // 特征提取器。
-    ORBextractor* mpORBextractorLeft;
+    ORBextractor* mpORBextractorLeft = nullptr;
 
     // 帧时间戳。
-    double mTimeStamp;
+    double mTimeStamp = 0.0;
 
     // 相机内参矩阵与畸变系数。
     mcv::Mat mK;
@@ -135,13 +135,13 @@ public:
     mcv::Mat mDistCoef;
 
     // 立体基线乘以fx。
-    float mbf;
+    float mbf = 0.0f;
 
     // 立体基线（米）。
-    float mb;
+    float mb = 0.0f;
 
     // 关键点数量。
-    int N;
+    int N = 0;
 
     // 关键点向量：原始（仅可视化）与去畸变（系统实际使用）。
     std::vector<mcv::KeyPoint> mvKeys;
@@ -172,15 +172,15 @@ public:
 
     // 当前和下一帧id。
     static long unsigned int nNextId;
-    long unsigned int mnId;
+    long unsigned int mnId = 0;
 
     // 参考关键帧。
-    KeyFrame* mpReferenceKF;
+    KeyFrame* mpReferenceKF = nullptr;
 
     // 尺度金字塔信息。
-    int mnScaleLevels;
-    float mfScaleFactor;
-    float mfLogScaleFactor;
+    int mnScaleLevels = 0;
+    float mfScaleFactor = 1.0f;
+    float mfLogScaleFactor = 0.0f;
     std::vector<float> mvScaleFactors;
     std::vector<float> mvInvScaleFactors;
     std::vector<float> mvLevelSigma2;
@@ -209,9 +209,9 @@ private:
     mcv::Mat mOw; // 相机光心在世界系下的坐标
 
     // 连续紧凑平坦浮点数组缓存
-    float mRcw_arr[9];
-    float mtcw_arr[3];
-    float mOw_arr[3];
+    float mRcw_arr[9]{};
+    float mtcw_arr[3]{};
+    float mOw_arr[3]{};
 };
 
 }// namespace ORB_SLAM2

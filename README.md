@@ -61,6 +61,8 @@ It shares similar performance optimization concepts with this project, though it
 
 ---
 
+![Banner](docs/img/note1.svg)
+
 ## 📋 Project Overview
 
 **ORB-SLAM2s** is an enhanced spatial computing tool based on ORB-SLAM2 for Android. It supports real-time sparse point cloud mapping, map saving/loading, and relocation matching. By combining computer vision, inertial navigation (IMU), and Augmented Reality (AR) technologies, this project provides stable **6DoF** (Six Degrees of Freedom) spatial positioning for mobile devices.
@@ -199,15 +201,15 @@ This project adopts a modular license architecture based on Android IPC process 
 | Package | Module | applicationId | License | Description |
 |---|---|---|---|---|
 | **app** (full) | `:app` | `com.orb.slam2s` | GPLv3 terms (bundles the engine) | Everything in one APK, no other APK needed |
-| **MenthaAR** (service) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | Service-only APK with no launcher entry (its icon only appears in the system settings app list); binding is protected by a signature-level permission |
+| **MenthaAR-Service** (service) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | Service-only APK with no launcher entry (its icon only appears in the system settings app list); binding is protected by a signature-level permission |
 | **app-lite** (service edition) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | App only, no engine code; requires the MenthaAR service APK, so the app part stays fully separated and can use a different license. Must be signed with the same key as the service APK |
 
 The full and service editions share the same `applicationId`, so they cannot be installed side by side. Build with `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`.
 
 ### Installing the Service Edition
 
-1. Install the `MenthaAR` service APK, then the app-lite APK (both must be signed with the same key).
-2. On phones with a vendor auto-start manager, the system may block a service that has never been launched. The app then shows a prompt and opens the matching settings page: allow auto-start for **MenthaAR** (the entry with the same icon as the app) and return to the app.
+1. Install the `MenthaAR-Service` service APK, then the app-lite APK (both must be signed with the same key).
+2. On phones with a vendor auto-start manager, the system may block a service that has never been launched. The app then shows a prompt and opens the matching settings page: allow auto-start for **MenthaAR-Service** and return to the app.
 
 ### Distributing the App
 
@@ -270,9 +272,9 @@ If you use this Android adaptation (ORB-SLAM2s) in an academic work, please ackn
 
 # ⚙️ Prerequisites
 
-## mcv (in-house vision library)
+## mcv
 
-The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/border/gray conversion, FAST-9, SVD / eigen decomposition, EPnP + RANSAC and Rodrigues are implemented in `MenthaAR/src/main/cpp/mcv/` (plain C++11, no CPU-specific intrinsics), shared by Android, Linux, Windows, macOS and PS Vita builds. OpenCV is only used by the desktop demo programs for video capture and GUI.
+The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/border/gray conversion, FAST-9, SVD / eigen decomposition, EPnP + RANSAC and Rodrigues are implemented in `MenthaAR/src/main/cpp/mcv/` (plain C++11, no CPU-specific intrinsics), shared by Android, Linux, Windows, macOS and PS Vita builds.
 
 ## HBST (Hierarchical Bag of Scalable Trees)
 
@@ -301,17 +303,6 @@ Beyond Android, this project provides standalone SLAM implementations and offlin
 
 ---
 
-# 🧭 About Inertial Navigation (IMU) & Sensor Fusion
-
-Reference Research: https://github.com/Olsc/Android_3dof
-
-Based on the research above, this project has integrated onboard sensor 3DoF orientation tracking and sensor-assisted pose estimation:
-- **Multi-Tier Sensor Fallback Strategy**: Prioritizes `TYPE_ROTATION_VECTOR`, automatically falls back to `TYPE_GAME_ROTATION_VECTOR` when a magnetometer is absent, and utilizes accelerometer + magnetometer or gyroscope numerical integration with complementary filtering as secondary fallbacks. On devices without a gyroscope, the final tier derives pitch and roll from the gravity vector alone, ensuring compatibility across all Android devices.
-- **SLAM Motion Compensation**: When visual tracking degrades or momentarily loses lock during rapid camera movements or occlusion, sensor orientation changes provide pose dead reckoning and continuity smoothing, stabilizing the AR experience.
-- **Future Direction**: Tightly-coupled Visual-Inertial Odometry (VIO) with hardware timestamp synchronization remains under ongoing development.
-
----
-
 # 🐳 Mascot
 
 <div align="center">
@@ -319,6 +310,10 @@ Based on the research above, this project has integrated onboard sensor 3DoF ori
 ![Mascot](docs/img/mascot-q.png)
 
 _Character: Mentha_
+
+![Banner](docs/img/note2.svg)
+
+_Demo: Adventures on Mint Island_
 
 </div>
 

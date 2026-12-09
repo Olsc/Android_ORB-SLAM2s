@@ -61,6 +61,8 @@ pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
 
 ---
 
+![Banner](img/note1.svg)
+
 ## 📋 プロジェクト概要
 
 **ORB-SLAM2s** は、ORB-SLAM2 をベースにした Android 向けの拡張空間コンピューティングツールです。リアルタイムのスパースポイントクラウドマッピング、マップの保存/読み込み、および再ローカライゼーションとマッチングをサポートしています。コンピュータビジョン、慣性航法（IMU）、拡張現実（AR）技術を組み合わせることで、モバイルデバイスに安定した **6DoF**（6自由度）の空間ポジショニングを提供します。
@@ -199,15 +201,15 @@ ORB-SLAM2 コアライブラリは [GPLv3 ライセンス](https://github.com/ra
 | パッケージ | モジュール | applicationId | ライセンス | 説明 |
 |---|---|---|---|---|
 | **app**（フル版） | `:app` | `com.orb.slam2s` | GPLv3 の条件で配布（エンジンを含む） | すべてを含み、他の APK なしで利用可能 |
-| **MenthaAR**（サービスパッケージ） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | サービスのみ。ランチャーからの起動口はなく（アイコンはシステム設定のアプリ一覧にのみ表示）、バインドは署名レベル権限で保護 |
+| **MenthaAR-Service**（サービスパッケージ） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | サービスのみ。ランチャーからの起動口はなく（アイコンはシステム設定のアプリ一覧にのみ表示）、バインドは署名レベル権限で保護 |
 | **app サービス版**（app-lite） | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | app のみでエンジンコードを含まず、MenthaAR サービスパッケージのインストールが必要。app 部分を完全に分離でき、異なるライセンスに対応可能。サービスパッケージと同じ署名が必要 |
 
 フル版とサービス版は `applicationId` が同じため、同時にインストールできません。ビルドコマンド: `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`。
 
 ### サービス版のインストール
 
-1. 先に `MenthaAR` サービスパッケージ、続いて app サービス版をインストールします（同じ署名が必要）。
-2. メーカー独自の自動起動管理を持つ端末では、一度も起動されていないサービスがブロックされることがあります。その場合、アプリがメッセージを表示して該当する設定画面を開きます。**MenthaAR**（アプリと同じアイコンの項目）の自動起動を許可してからアプリに戻ってください。
+1. 先に `MenthaAR-Service` サービスパッケージ、続いて app サービス版をインストールします（同じ署名が必要）。
+2. メーカー独自の自動起動管理を持つ端末では、一度も起動されていないサービスがブロックされることがあります。その場合、アプリがメッセージを表示して該当する設定画面を開きます。**MenthaAR-Service**の自動起動を許可してからアプリに戻ってください。
 
 ### App の配布
 
@@ -270,9 +272,9 @@ ORB-SLAM2 コアライブラリは [GPLv3 ライセンス](https://github.com/ra
 
 # ⚙️ 事前条件
 
-## mcv（内製ビジョンライブラリ）
+## mcv
 
-SLAM エンジンは OpenCV に依存しません。行列、特徴点、画像のリサイズ/境界拡張/グレー変換、FAST-9、SVD/固有値分解、EPnP + RANSAC、Rodrigues は `MenthaAR/src/main/cpp/mcv/`（純 C++11、CPU 固有命令なし）で実装され、Android・Linux・Windows・macOS・PS Vita で共通です。OpenCV はデスクトップのデモでの映像取得と UI にのみ使用します。
+SLAM エンジンは OpenCV に依存しません。行列、特徴点、画像のリサイズ/境界拡張/グレー変換、FAST-9、SVD/固有値分解、EPnP + RANSAC、Rodrigues は `MenthaAR/src/main/cpp/mcv/`（純 C++11、CPU 固有命令なし）で実装され、Android・Linux・Windows・macOS・PS Vita で共通です。
 
 ## HBST（Hierarchical Bag of Scalable Trees）
 
@@ -301,17 +303,6 @@ Android 端末に加え、本プロジェクトでは `MenthaAR/src/main/cpp/Thi
 
 ---
 
-# 🧭 慣性航法（IMU）とセンサーフュージョンについて
-
-参考研究プロジェクト：https://github.com/Olsc/Android_3dof
-
-上記研究に基づき、本プロジェクトでは内蔵センサーによる 3DoF 姿勢推定およびセンサー補助トラッキングを統合しました：
-- **多段階センサーフォールバック戦略**：`TYPE_ROTATION_VECTOR` を優先し、地磁気センサー非搭載端末では `TYPE_GAME_ROTATION_VECTOR` へ自動フォールバック。次段として加速度計＋磁気計、またはジャイロスコープの数値積分と相補フィルターによる姿勢推定を行い、ジャイロスコープ非搭載端末では重力ベクトルのみからピッチとロールを算出する最終段フォールバックにより、あらゆる Android 端末での互換性を確保します。で、あらゆる Android 端末での動作を担保します。
-- **SLAM 姿勢補償**：急激なカメラ回転や遮蔽によって単眼ビジュアルトラッキングが一時的にロストした際、センサーの方向変化を利用して姿勢をデッドレコニング（推測航法）で補完・平滑化し、AR 表示の安定性を高めます。
-- **今後の展望**：ハードウェアタイムスタンプ同期を伴う密結合ビジュアル慣性オドメトリ（VIO）は引き続き研究開発を進めています。
-
----
-
 # 🐳 マスコット
 
 <div align="center">
@@ -319,6 +310,10 @@ Android 端末に加え、本プロジェクトでは `MenthaAR/src/main/cpp/Thi
 ![Mascot](img/mascot-q.png)
 
 _キャラクター：ハッカ_
+
+![Banner](img/note2.svg)
+
+_デモ：「ハッカ島の冒険」_
 
 </div>
 

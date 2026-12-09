@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">كائن AR</string>
     <string name="btn_save">حفظ</string>
     <string name="btn_load">تحميل</string>
@@ -111,6 +110,6 @@
     <string name="hint_camera_preview_enabled">تم تفعيل عرض الكاميرا</string>
     <string name="hint_camera_preview_disabled">تم إيقاف عرض الكاميرا</string>
 
-    <string name="hint_service_missing">خدمة MenthaAR غير مثبتة. يرجى تثبيت حزمة خدمة MenthaAR أولاً.</string>
-    <string name="hint_service_blocked">قام النظام بحظر خدمة MenthaAR. يرجى السماح لـ MenthaAR بالتشغيل التلقائي من الإعدادات ثم العودة إلى التطبيق.</string>
+    <string name="hint_service_missing">خدمة MenthaAR غير مثبتة. يرجى تثبيت حزمة خدمة MenthaAR-Service أولاً.</string>
+    <string name="hint_service_blocked">قام النظام بحظر خدمة MenthaAR. يرجى السماح لـ MenthaAR-Service بالتشغيل التلقائي من الإعدادات ثم العودة إلى التطبيق.</string>
 </resources>

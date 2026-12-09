@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">АР објекат</string>
     <string name="btn_save">Зачувај</string>
     <string name="btn_load">Вчитај</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Приказот на камерата е овозможен</string>
     <string name="hint_camera_preview_disabled">Приказот на камерата е оневозможен</string>
 
-    <string name="hint_service_missing">Услугата MenthaAR не е инсталирана. Прво инсталирајте го пакетот на услугата MenthaAR.</string>
-    <string name="hint_service_blocked">Системот ја блокираше услугата MenthaAR. Дозволете автоматско стартување на MenthaAR во поставките и вратете се во апликацијата.</string>
+    <string name="hint_service_missing">Услугата MenthaAR не е инсталирана. Прво инсталирајте го пакетот на услугата MenthaAR-Service.</string>
+    <string name="hint_service_blocked">Системот ја блокираше услугата MenthaAR. Дозволете автоматско стартување на MenthaAR-Service во поставките и вратете се во апликацијата.</string>
 </resources>

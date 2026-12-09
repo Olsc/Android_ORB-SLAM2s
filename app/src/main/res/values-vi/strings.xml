@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">Đối tượng AR</string>
     <string name="btn_save">Lưu</string>
     <string name="btn_load">Tải</string>
@@ -101,6 +100,6 @@
     <string name="hint_camera_preview_enabled">Đã bật hình ảnh camera</string>
     <string name="hint_camera_preview_disabled">Đã tắt hình ảnh camera</string>
 
-    <string name="hint_service_missing">Dịch vụ MenthaAR chưa được cài đặt. Vui lòng cài đặt gói dịch vụ MenthaAR trước.</string>
-    <string name="hint_service_blocked">Hệ thống đã chặn dịch vụ MenthaAR. Vui lòng cho phép MenthaAR tự khởi động trong Cài đặt rồi quay lại ứng dụng.</string>
+    <string name="hint_service_missing">Dịch vụ MenthaAR chưa được cài đặt. Vui lòng cài đặt gói dịch vụ MenthaAR-Service trước.</string>
+    <string name="hint_service_blocked">Hệ thống đã chặn dịch vụ MenthaAR. Vui lòng cho phép MenthaAR-Service tự khởi động trong Cài đặt rồi quay lại ứng dụng.</string>
 </resources>

@@ -28,6 +28,7 @@
 #include "include/Random.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 // 使用 RANSAC 从 3D 地图点中检测平面，选择中值距离最小的模型
 Plane* detectPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &vMPs, const int iterations)
@@ -147,7 +148,8 @@ Plane* detectPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &
         }
     }
 
-    return new Plane(vInlierMPs,Tcw);
+    auto plane = std::unique_ptr<Plane>(new Plane(vInlierMPs, Tcw));
+    return plane->Tpw.empty() ? nullptr : plane.release();
 }
 
 // 带重力先验的水平面检测
@@ -249,7 +251,8 @@ static Plane* detectHorizontalPlaneOnce(const mcv::Mat &Tcw, const std::vector<O
     if (camH - meanH <= tol)
         return nullptr;
 
-    return new Plane(vInlierMPs, Tcw, upWorld);
+    auto plane = std::unique_ptr<Plane>(new Plane(vInlierMPs, Tcw, upWorld));
+    return plane->Tpw.empty() ? nullptr : plane.release();
 }
 
 // 由严到宽依次尝试几档高度容差：远处地图点深度噪声较大，单一容差下地面簇容易被拆散而放弃重力约束

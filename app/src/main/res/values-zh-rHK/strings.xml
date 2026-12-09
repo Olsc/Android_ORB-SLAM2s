@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">薄荷AR</string>
     <string name="btn_ar_object">AR物件</string>
     <string name="btn_save">儲存</string>
     <string name="btn_load">載入</string>
@@ -101,6 +100,6 @@
     <string name="hint_camera_preview_enabled">相機畫面已開啟</string>
     <string name="hint_camera_preview_disabled">相機畫面已關閉</string>
 
-    <string name="hint_service_missing">未安裝 MenthaAR 服務，請先安裝 MenthaAR 服務套件。</string>
-    <string name="hint_service_blocked">系統攔截了 MenthaAR 服務。請在設定中允許 MenthaAR 自動啟動，然後返回應用程式。</string>
+    <string name="hint_service_missing">未安裝 MenthaAR 服務，請先安裝 MenthaAR-Service 服務套件。</string>
+    <string name="hint_service_blocked">系統攔截了 MenthaAR 服務。請在設定中允許 MenthaAR-Service 自動啟動，然後返回應用程式。</string>
 </resources>

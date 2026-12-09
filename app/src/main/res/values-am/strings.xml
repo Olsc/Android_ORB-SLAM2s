@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR ነገር</string>
     <string name="btn_save">አስቀምጥ</string>
     <string name="btn_load">ጫን</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">የካሜራ እይታ ተከፍቷል</string>
     <string name="hint_camera_preview_disabled">የካሜራ እይታ ተዘግቷል</string>
 
-    <string name="hint_service_missing">የMenthaAR አገልግሎት አልተጫነም። እባክዎ በመጀመሪያ የMenthaAR አገልግሎት ጥቅሉን ይጫኑ።</string>
-    <string name="hint_service_blocked">የMenthaAR አገልግሎት በሲስተሙ ታግዷል። እባክዎ በቅንብሮች ውስጥ MenthaAR በራስ-ሰር እንዲጀምር ይፍቀዱ እና ወደ መተግበሪያው ይመለሱ።</string>
+    <string name="hint_service_missing">የMenthaAR አገልግሎት አልተጫነም። እባክዎ በመጀመሪያ የMenthaAR-Service አገልግሎት ጥቅሉን ይጫኑ።</string>
+    <string name="hint_service_blocked">የMenthaAR አገልግሎት በሲስተሙ ታግዷል። እባክዎ በቅንብሮች ውስጥ MenthaAR-Service በራስ-ሰር እንዲጀምር ይፍቀዱ እና ወደ መተግበሪያው ይመለሱ።</string>
 </resources>

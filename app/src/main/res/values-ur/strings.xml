@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR اشیاء</string>
     <string name="btn_save">محفوظ کریں</string>
     <string name="btn_load">لوڈ کریں</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">کیمرہ منظر فعال ہے</string>
     <string name="hint_camera_preview_disabled">کیمرہ منظر غیر فعال ہے</string>
 
-    <string name="hint_service_missing">MenthaAR سروس انسٹال نہیں ہے۔ براہ کرم پہلے MenthaAR سروس پیکیج انسٹال کریں۔</string>
-    <string name="hint_service_blocked">سسٹم نے MenthaAR سروس کو بلاک کر دیا ہے۔ براہ کرم سیٹنگز میں MenthaAR کو خودکار آغاز کی اجازت دیں، پھر ایپ پر واپس آئیں۔</string>
+    <string name="hint_service_missing">MenthaAR سروس انسٹال نہیں ہے۔ براہ کرم پہلے MenthaAR-Service سروس پیکیج انسٹال کریں۔</string>
+    <string name="hint_service_blocked">سسٹم نے MenthaAR سروس کو بلاک کر دیا ہے۔ براہ کرم سیٹنگز میں MenthaAR-Service کو خودکار آغاز کی اجازت دیں، پھر ایپ پر واپس آئیں۔</string>
 </resources>

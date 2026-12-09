@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">AR-objekti</string>
     <string name="btn_save">Tallenna</string>
     <string name="btn_load">Lataa</string>
@@ -103,6 +102,6 @@
     <string name="hint_camera_preview_enabled">Kameranäkymä käytössä</string>
     <string name="hint_camera_preview_disabled">Kameranäkymä poissa käytöstä</string>
 
-    <string name="hint_service_missing">MenthaAR-palvelua ei ole asennettu. Asenna ensin MenthaAR-palvelupaketti.</string>
-    <string name="hint_service_blocked">Järjestelmä esti MenthaAR-palvelun. Salli MenthaAR:n automaattinen käynnistys asetuksissa ja palaa sovellukseen.</string>
+    <string name="hint_service_missing">MenthaAR-palvelua ei ole asennettu. Asenna ensin MenthaAR-Service-palvelupaketti.</string>
+    <string name="hint_service_blocked">Järjestelmä esti MenthaAR-palvelun. Salli MenthaAR-Service:n automaattinen käynnistys asetuksissa ja palaa sovellukseen.</string>
 </resources>

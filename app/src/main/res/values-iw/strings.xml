@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">אובייקט AR</string>
     <string name="btn_save">שמור</string>
     <string name="btn_load">טען</string>
@@ -105,6 +104,6 @@
     <string name="hint_camera_preview_enabled">תצוגת המצלמה הופעלה</string>
     <string name="hint_camera_preview_disabled">תצוגת המצלמה הושבתה</string>
 
-    <string name="hint_service_missing">שירות MenthaAR אינו מותקן. יש להתקין תחילה את חבילת השירות MenthaAR.</string>
-    <string name="hint_service_blocked">שירות MenthaAR נחסם על ידי המערכת. יש לאפשר ל-MenthaAR הפעלה אוטומטית בהגדרות ולחזור לאפליקציה.</string>
+    <string name="hint_service_missing">שירות MenthaAR אינו מותקן. יש להתקין תחילה את חבילת השירות MenthaAR-Service.</string>
+    <string name="hint_service_blocked">שירות MenthaAR נחסם על ידי המערכת. יש לאפשר ל-MenthaAR-Service הפעלה אוטומטית בהגדרות ולחזור לאפליקציה.</string>
 </resources>

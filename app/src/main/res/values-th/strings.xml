@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MenthaAR</string>
     <string name="btn_ar_object">วัตถุ AR</string>
     <string name="btn_save">บันทึก</string>
     <string name="btn_load">โหลด</string>
@@ -101,6 +100,6 @@
     <string name="hint_camera_preview_enabled">เปิดมุมมองกล้องแล้ว</string>
     <string name="hint_camera_preview_disabled">ปิดมุมมองกล้องแล้ว</string>
 
-    <string name="hint_service_missing">ยังไม่ได้ติดตั้งบริการ MenthaAR โปรดติดตั้งแพ็กเกจบริการ MenthaAR ก่อน</string>
-    <string name="hint_service_blocked">ระบบบล็อกบริการ MenthaAR โปรดอนุญาตให้ MenthaAR เริ่มต้นอัตโนมัติในการตั้งค่า แล้วกลับมาที่แอป</string>
+    <string name="hint_service_missing">ยังไม่ได้ติดตั้งบริการ MenthaAR โปรดติดตั้งแพ็กเกจบริการ MenthaAR-Service ก่อน</string>
+    <string name="hint_service_blocked">ระบบบล็อกบริการ MenthaAR โปรดอนุญาตให้ MenthaAR-Service เริ่มต้นอัตโนมัติในการตั้งค่า แล้วกลับมาที่แอป</string>
 </resources>

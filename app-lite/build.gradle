@@ -2,25 +2,31 @@ plugins {
     id 'com.android.application'
 }
 
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
 android {
     compileSdk 37
-    ndkVersion '27.3.13750724'
+    ndkVersion = '27.3.13750724'
 
     defaultConfig {
         applicationId "com.orb.slam2s"
         minSdk 24
         targetSdk 37
         versionCode 1
-        versionName "0.0.16"
+        versionName "0.0.17"
 
-        multiDexEnabled true
+        multiDexEnabled = true
 
         // 服务版：引擎由独立 APK com.mentha.ar 提供
         buildConfigField 'String', 'MENTHAAR_SERVICE_PACKAGE', '"com.mentha.ar"'
 
         externalNativeBuild {
             cmake {
-                cppFlags "-std=c++17 -O3 -frtti -fexceptions"
+                cppFlags "-std=c++17 -frtti -fexceptions"
                 arguments "-DANDROID_ARM_NEON=TRUE",
                         "-DANDROID_TOOLCHAIN=clang",
                         "-DANDROID_STL=c++_static"
@@ -34,7 +40,7 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging false
+            useLegacyPackaging = false
             pickFirsts += ['lib/**/libc++_shared.so']
         }
         resources {
@@ -52,19 +58,13 @@ android {
         noCompress "tflite", "mindir", "glb", "mtl"
     }
 
-    def keystorePropsFile = rootProject.file('keystore.properties')
-    def keystoreProps = new Properties()
-    if (keystorePropsFile.exists()) {
-        keystoreProps.load(new FileInputStream(keystorePropsFile))
-    }
-
     signingConfigs {
         release {
             if (keystorePropsFile.exists()) {
-                storeFile rootProject.file(keystoreProps['keystore.path'])
-                storePassword keystoreProps['keystore.password']
-                keyAlias keystoreProps['key.alias']
-                keyPassword keystoreProps['key.password']
+                storeFile = rootProject.file(keystoreProps['keystore.path'])
+                storePassword = keystoreProps['keystore.password']
+                keyAlias = keystoreProps['key.alias']
+                keyPassword = keystoreProps['key.password']
             }
         }
     }
@@ -72,12 +72,10 @@ android {
     buildTypes {
         release {
             minifyEnabled true
-            shrinkResources true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../app/proguard-rules.pro'
             if (keystorePropsFile.exists()) {
-                signingConfig signingConfigs.release
-            } else {
-                signingConfig signingConfigs.debug
+                signingConfig = signingConfigs.release
             }
         }
         debug {
@@ -93,10 +91,10 @@ android {
 
     splits {
         abi {
-            enable true
+            enable = true
             reset()
             include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
-            universalApk true
+            universalApk = true
         }
     }
 
@@ -104,7 +102,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-    namespace 'com.orb.slam2s'
+    namespace = 'com.orb.slam2s'
 
     // 与 app（完整版）共用同一份源码、资源与原生代码，仅依赖方式与清单不同
     sourceSets {
@@ -128,19 +126,18 @@ android {
     buildToolsVersion '37.0.0'
 
     lint {
-        lintConfig file('../app/lint.xml')
-        abortOnError false
-        checkReleaseBuilds false
-        disable 'InferredThreadDetector', 'MissingTranslation'
+        lintConfig = file('../app/lint.xml')
+        abortOnError = false
+        checkReleaseBuilds = false
     }
 
     externalNativeBuild {
         cmake {
             path "../app/CMakeLists.txt"
-            version '3.22.1'
+            version = '3.22.1'
         }
     }
-    compileSdkMinor 2
+    compileSdkMinor = 2
 
     //dynamicFeatures = [":slam"]
 }

@@ -49,7 +49,6 @@
 #include <limits>
 #include <cmath>
 #include <cstring>
-#include <type_traits>
 #include <functional>
 
 namespace ORB_SLAM2
@@ -649,17 +648,20 @@ int Optimizer::PoseOptimization(Frame *pFrame)
     return nInitialCorrespondences-nBad;
 }
 
+static bool ReadLocalBAStopFlag(const bool* flag)
+{
+    return flag && *flag;
+}
+
+static bool ReadLocalBAStopFlag(const std::atomic<bool>* flag)
+{
+    return flag && flag->load(std::memory_order_relaxed);
+}
+
 template <typename StopFlagT>
 static void LocalBundleAdjustmentImpl(KeyFrame *pKF, const StopFlagT* pbStopFlag, Map* pMap)
 {
-    auto isStopRequested = [&]() -> bool {
-        if (!pbStopFlag) return false;
-        if constexpr (std::is_same<StopFlagT, std::atomic<bool>>::value) {
-            return pbStopFlag->load(std::memory_order_relaxed);
-        } else {
-            return *pbStopFlag;
-        }
-    };
+    auto isStopRequested = [pbStopFlag]() { return ReadLocalBAStopFlag(pbStopFlag); };
 
     // 局部关键帧：当前关键帧 + 共视最强的若干关键帧（顺序与 g2o 顶点插入顺序一致，不可改变）
     vector<KeyFrame*> vLocalKeyFrames;
