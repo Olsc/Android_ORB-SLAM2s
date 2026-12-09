@@ -313,6 +313,8 @@ _Character: Mentha_
 
 ![Banner](docs/img/note2.svg)
 
+_Demo: Adventures on Mint Island_
+
 </div>
 
 ---
