@@ -28,5 +28,5 @@ jobs:
           branch: "main"
           allowlist: Olsc,Weblate-Samboy-Dev,bot*
 
-          remote-organization-name: Android_ORB-SLAM2s
+          remote-organization-name: Olsc
           remote-repository-name: AgreementSignatures
