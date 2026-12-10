@@ -167,7 +167,8 @@ public final class MenthaAR {
     private final ThreadPoolExecutor holdViewExecutor = new ThreadPoolExecutor(
             0, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
             task -> new Thread(task, "MenthaAR-hold-view"));
-    private final Result holdResult = new Result();
+    private final int[] holdStatus = new int[SharedMemoryBuffer.STATUS_LENGTH];
+    private int holdStatusFrameId = -1;
     private HoldViewRequest lastHoldRequest;
     private boolean holdQueryPending;
     private final float[] queriedHoldView = new float[16];
@@ -178,10 +179,10 @@ public final class MenthaAR {
         final int frameId, mapId, pollGeneration, poseConfigGeneration;
         final long previewTimeNs, queryTimeNs;
 
-        HoldViewRequest(Result result, int pollGeneration, int poseConfigGeneration,
+        HoldViewRequest(int frameId, int mapId, int pollGeneration, int poseConfigGeneration,
                         long previewTimeNs, long queryTimeNs) {
-            frameId = result.frameId;
-            mapId = result.mapId;
+            this.frameId = frameId;
+            this.mapId = mapId;
             this.pollGeneration = pollGeneration;
             this.poseConfigGeneration = poseConfigGeneration;
             this.previewTimeNs = previewTimeNs;
@@ -196,7 +197,7 @@ public final class MenthaAR {
             final int frameId = session.readSlamDoneSeq();
             if (frameId != lastFrameId) {
                 if (frameId < lastFrameId) {
-                    holdResult.frameId = -1;
+                    holdStatusFrameId = -1;
                     lastHoldRequest = null;
                     synchronized (cachedHoldView) {
                         cachedHoldRequest = null;
@@ -353,18 +354,24 @@ public final class MenthaAR {
 
     private void pollHoldView(int frameId) {
         if (holdQueryPending || !poseAssistEnabled || frameId <= 0 || !session.supportsHoldView()) return;
-        if (holdResult.frameId != frameId && !readResult(holdResult)) return;
-        if (!holdResult.drawable || holdResult.isTracked()) return;
+        if (holdStatusFrameId != frameId) {
+            holdStatusFrameId = -1;
+            if (!session.readResult(null, holdStatus)) return;
+            holdStatusFrameId = holdStatus[SharedMemoryBuffer.STATUS_FRAME_ID];
+            if (holdStatusFrameId != frameId) return;
+        }
+        if (holdStatus[SharedMemoryBuffer.STATUS_DRAWABLE] == 0
+                || holdStatus[SharedMemoryBuffer.STATUS_TRACKING] == Result.TRACKING_OK) return;
 
         final long preview = previewTimeNs;
         final long now = SystemClock.elapsedRealtimeNanos();
         HoldViewRequest previous = lastHoldRequest;
         if (previous != null && isCurrentHoldRequest(previous)) {
-            if (preview > 0 && previous.frameId == holdResult.frameId) return;
+            if (preview > 0 && previous.frameId == frameId) return;
             if (preview <= 0 && now - previous.queryTimeNs < HOLD_VIEW_INTERVAL_NS) return;
         }
 
-        HoldViewRequest request = new HoldViewRequest(holdResult, pollGeneration.get(),
+        HoldViewRequest request = new HoldViewRequest(frameId, holdStatus[SharedMemoryBuffer.STATUS_MAP_ID], pollGeneration.get(),
                 poseConfigGeneration.get(), preview, now);
         lastHoldRequest = request;
         holdQueryPending = true;
@@ -508,7 +515,7 @@ public final class MenthaAR {
             if (polling) return;
             polling = true;
             lastFrameId = -1;
-            holdResult.frameId = -1;
+            holdStatusFrameId = -1;
             lastHoldRequest = null;
             Choreographer.getInstance().postFrameCallback(frameCallback);
         });

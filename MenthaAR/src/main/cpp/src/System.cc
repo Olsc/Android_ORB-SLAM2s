@@ -42,6 +42,7 @@
 #include "HBSTTypes.h"
 #include "ORBextractor.h"
 #include "MenthaProfiler.h"
+#include <cstring>
 #include <deque>
 #include <fstream>
 #include <thread>
@@ -729,47 +730,48 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         // 但仍尝试加载，只是警告
     }
 
-    // 先校验完整文件，避免损坏的地图影响当前地图，也避免新地图点与旧索引同时占用内存。
+    // 一次顺序读取并校验所有记录，再替换旧地图点。
     constexpr uint32_t descriptorSize = HBSTTree::Matchable::raw_descriptor_size_bytes;
-    struct StoredMapPoint {
-        float xyz[3], normal[3], minDistance, maxDistance;
-        uint32_t descriptorLength;
-        uint8_t descriptor[descriptorSize];
-    };
-    std::deque<StoredMapPoint> loadedPoints;
-    for(uint32_t i=0; i<nMPs; i++)
-    {
+    struct PointHeader {
         uint32_t savedId;
-        loadedPoints.emplace_back();
-        StoredMapPoint& point = loadedPoints.back();
-        if(!ifs.read(reinterpret_cast<char*>(&savedId), sizeof(savedId)) ||
-           !ifs.read(reinterpret_cast<char*>(point.xyz), sizeof(point.xyz)) ||
-           !ifs.read(reinterpret_cast<char*>(&point.descriptorLength), sizeof(point.descriptorLength)) ||
-           (point.descriptorLength != 0 && point.descriptorLength != descriptorSize) ||
-           (point.descriptorLength != 0 && !ifs.read(reinterpret_cast<char*>(point.descriptor), sizeof(point.descriptor))) ||
-           !ifs.read(reinterpret_cast<char*>(point.normal), sizeof(point.normal)) ||
-           !ifs.read(reinterpret_cast<char*>(&point.minDistance), sizeof(point.minDistance)) ||
-           !ifs.read(reinterpret_cast<char*>(&point.maxDistance), sizeof(point.maxDistance))) {
-            LOGE("加载地图: 地图点 %u 的数据不完整或描述子大小无效", i);
+        float xyz[3];
+        uint32_t descriptorLength;
+    };
+    static_assert(sizeof(PointHeader) == 20, "MAP1 point header must match the file layout");
+    constexpr size_t geometrySize = 5 * sizeof(float);
+    struct StoredMapPoint {
+        float xyz[3];
+        uint32_t descriptorLength;
+        // 保持文件中的顺序：可选描述子、法向量、最小和最大距离。
+        uint8_t payload[descriptorSize + geometrySize];
+    };
+    std::deque<StoredMapPoint> storedPoints;
+    uint32_t pointsWithDescriptor = 0;
+    for(uint32_t i = 0; i < nMPs; ++i) {
+        PointHeader header;
+        if(!ifs.read(reinterpret_cast<char*>(&header), sizeof(header)) ||
+           (header.descriptorLength != 0 && header.descriptorLength != descriptorSize)) {
+            LOGE("加载地图: 地图点 %u 的头不完整或描述子大小无效", i);
             return false;
         }
+        storedPoints.emplace_back();
+        auto& point = storedPoints.back();
+        std::memcpy(point.xyz, header.xyz, sizeof(point.xyz));
+        point.descriptorLength = header.descriptorLength;
+        if(!ifs.read(reinterpret_cast<char*>(point.payload), point.descriptorLength + geometrySize)) {
+            LOGE("加载地图: 地图点 %u 的数据不完整", i);
+            return false;
+        }
+        pointsWithDescriptor += (point.descriptorLength != 0);
     }
-    mvpLoadedMapPoints.reserve((bAppend ? mvpLoadedMapPoints.size() : 0) + loadedPoints.size());
+    ifs.close();
 
+    mvpLoadedMapPoints.reserve((bAppend ? mvpLoadedMapPoints.size() : 0) + storedPoints.size());
     if(!bAppend)
     {
-        // 仅清除已加载地图点，保留当前扫描建立的点
-        std::vector<MapPoint*> vpMPs = mpMap->GetAllMapPoints();
-        int removedLoadedMPs = 0;
-        for(MapPoint* pMP : vpMPs) {
-            if(pMP && pMP->mbFromLoadedMap) {
-                mpMap->EraseMapPoint(pMP);
-                removedLoadedMPs++;
-            }
-        }
-
-        if(removedLoadedMPs > 0) {
-            LOGD("加载地图: 已清除旧的加载地图点=%d，保留当前扫描点", removedLoadedMPs);
+        // 实时扫描点留在地图中。
+        for(MapPoint* p : mpMap->GetAllMapPoints()) {
+            if(p && p->mbFromLoadedMap) mpMap->EraseMapPoint(p);
         }
 
         // 清除旧的重定位缓存，但不清除跟踪状态
@@ -782,21 +784,21 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
     // 不完全清空 KeyFrameDatabase，保留当前扫描建立的关键帧
     // mpKeyFrameDatabase->clear(); // 清空会丢失当前扫描建立的关键帧，故保留
 
-    // 调整重定位配置以提高加载地图后的跟踪稳定性
-    mpTracker->SetRelocConfig(SYSTEM_RELOC_CONFIG_TOP_K, SYSTEM_RELOC_CONFIG_MAX_CANDIDATES, SYSTEM_RELOC_CONFIG_MATCH_CHUNK, SYSTEM_RELOC_CONFIG_BG_SLEEP_US, SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS, SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS);
-
-    while(!loadedPoints.empty())
+    while(!storedPoints.empty())
     {
-        StoredMapPoint& point = loadedPoints.front();
-        mcv::Mat Pw = (mcv::Mat_<float>(3,1) << point.xyz[0], point.xyz[1], point.xyz[2]);
+        auto& point = storedPoints.front();
+        // MapPoint 会拷贝位置、描述子和法向量，调用处只需构造矩阵视图。
+        const mcv::Mat Pw(3, 1, MCV_32F, point.xyz);
         std::unique_ptr<MapPoint> pMP(new MapPoint(Pw, mpMap));
         pMP->mbFromLoadedMap = true;
         pMP->SetMapId(mapId);
         if(point.descriptorLength != 0) {
-            pMP->SetDescriptor(mcv::Mat(1, descriptorSize, MCV_8U, point.descriptor));
+            pMP->SetDescriptor(mcv::Mat(1, descriptorSize, MCV_8U, point.payload));
         }
-        mcv::Mat nrm = (mcv::Mat_<float>(3,1) << point.normal[0], point.normal[1], point.normal[2]);
-        pMP->SetNormalAndDepth(nrm, point.minDistance, point.maxDistance);
+        float geometry[5];
+        std::memcpy(geometry, point.payload + point.descriptorLength, sizeof(geometry));
+        const mcv::Mat nrm(3, 1, MCV_32F, geometry);
+        pMP->SetNormalAndDepth(nrm, geometry[3], geometry[4]);
 
         // 保持发现比例为 1，避免刚加载的点被视为跟踪质量低。
         const int initialObservations = point.descriptorLength != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
@@ -804,27 +806,12 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         pMP->IncreaseFound(initialObservations);
         mpMap->AddMapPoint(pMP.get());
         mvpLoadedMapPoints.push_back(pMP.release());
-        loadedPoints.pop_front();
+        storedPoints.pop_front();
     }
 
-    // 验证加载的地图点
-    {
-        const std::vector<MapPoint*> vAll = mpMap->GetAllMapPoints();
-        int cntLoaded=0, cntLoadedWithDesc=0, cntLoadedWithNormal=0;
-        for(MapPoint* p : vAll){
-            if(!p || p->isBad()) continue;
-            if(p->mbFromLoadedMap){
-                cntLoaded++;
-                if(p->HasDescriptor()) cntLoadedWithDesc++;
-                if(!p->GetNormal().empty()) cntLoadedWithNormal++;
-            }
-        }
-        LOGD("加载地图: 点数=%d, 描述子=%d (%.1f%%), 法线=%d (%.1f%%)",
-             cntLoaded, cntLoadedWithDesc,
-             cntLoaded > 0 ? (100.0f * cntLoadedWithDesc / cntLoaded) : 0.0f,
-             cntLoadedWithNormal,
-             cntLoaded > 0 ? (100.0f * cntLoadedWithNormal / cntLoaded) : 0.0f);
-    }
+    mpTracker->SetRelocConfig(SYSTEM_RELOC_CONFIG_TOP_K, SYSTEM_RELOC_CONFIG_MAX_CANDIDATES, SYSTEM_RELOC_CONFIG_MATCH_CHUNK, SYSTEM_RELOC_CONFIG_BG_SLEEP_US, SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS, SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS);
+
+    LOGD("加载地图: 本次导入 %u 个地图点，其中 %u 个含描述子", nMPs, pointsWithDescriptor);
 
     // 标记重建参考缓存
     if(mpTracker){
