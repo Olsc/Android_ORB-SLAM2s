@@ -1,4 +1,6 @@
+
 name: "CLA Assistant"
+
 on:
   issue_comment:
     types: [created]
@@ -11,22 +13,21 @@ jobs:
     permissions:
       actions: write
       contents: write
+      issues: write
       pull-requests: write
       statuses: write
+
     steps:
       - name: "CLA Assistant"
         if: ( github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA' || github.event_name == 'pull_request_target' ) && github.repository == 'Olsc/Android_ORB-SLAM2s'
-        # Beta Release
-        uses: cla-assistant/github-action@v2.6.1
+        uses: contributor-assistant/github-action@v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
         with:
-          path-to-signatures: "signatures/version1/cla.json"
-          path-to-document: "https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/docs/ContributorLicenseAgreement.md" # e.g. a CLA or a DCO document
-          # branch should not be protected
-          branch: "main"
-          allowlist: Olsc,Weblate-Samboy-Dev,bot*
-
-          remote-organization-name: Olsc
-          remote-repository-name: AgreementSignatures
+          path-to-signatures: ".github/signatures/cla.json"
+          path-to-document: "https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/docs/ContributorLicenseAgreement.md"
+          branch: "cla-signatures"
+          allowlist: "Olsc,Weblate-Samboy-Dev,bot*"
+          use-dco-flag: false
+          lock-pullrequest-aftermerge: true
+          suggest-recheck: true
