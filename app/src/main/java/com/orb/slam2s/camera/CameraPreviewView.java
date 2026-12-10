@@ -88,12 +88,19 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     private int mFrameWidth;
     private int mFrameHeight;
     private Bitmap mCacheBitmap;
+    private long bitmapTimeNs;
+    private DisplayCorrection bitmapCorrection;
+    private DisplayCorrection uploadedCorrection;
+    // 只在相机分析线程访问。
+    private Camera timestampCamera;
+    private boolean realtimeTimestamps;
+    private boolean sentFrontFacing;
     private int mImageTextureId;
     private volatile boolean mRendererSet = false; // setRenderer 后才能 requestRender
     private int mImageTextureW, mImageTextureH; // 当前纹理尺寸，与预览位图不一致时重建
 
     private ProcessCameraProvider mCameraProvider;
-    private Camera mCameraX;
+    private volatile Camera mCameraX;
     private ImageAnalysis mImageAnalysis;
     private ExecutorService mAnalyzerExecutor;
     private ExecutorService mIpcSendExecutor;
@@ -242,6 +249,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     // 相机画面开关：关闭后仅停止预览绘制并保持黑屏，状态持久化，采集与 SLAM 帧推送不受影响
     public void setCameraPreviewEnabled(boolean enabled) {
         mCameraPreviewEnabled = enabled;
+        if (!enabled && mMenthaAR != null) mMenthaAR.setPreviewTimeNs(0);
         mContext.getSharedPreferences(PREFS_DISPLAY, Context.MODE_PRIVATE)
                 .edit().putBoolean(PREF_CAMERA_PREVIEW, enabled).apply();
         requestRender();
@@ -415,6 +423,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                                 return;
                             }
                             try {
+                                final long captureTimeNs = captureTimeNs(image);
                                 int w = image.getWidth();
                                 int h = image.getHeight();
                                 ImageProxy.PlaneProxy[] planes = image.getPlanes();
@@ -456,7 +465,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                                     correction = DisplayCorrection.create(w, h, rotationDegrees,
                                             mMirrorHorizontal, mMirrorVertical);
                                     mDisplayCorrection = correction;
-                                    postDisplayCorrection(correction);
+                                    if (!mCameraPreviewEnabled) postDisplayCorrection(correction);
                                 }
 
                                 // 先申请帧槽位，连接状态、配置下发与背压检查在此完成，只有被接收的帧才需要计算灰度。
@@ -486,6 +495,8 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                                                 frame != null ? frame.gray : null,
                                                 previewVisible ? mCacheBitmap : null, correction);
                                         if (converted && previewVisible) {
+                                            bitmapTimeNs = captureTimeNs;
+                                            bitmapCorrection = correction;
                                             queueEvent(() -> {
                                                 synchronized (mSyncLock) {
                                                     if (mSurfaceExist && mCacheBitmap != null && !mCacheBitmap.isRecycled()) {
@@ -506,7 +517,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                                         if (mIpcSendExecutor != null && !mIpcSendExecutor.isShutdown()) {
                                             mIpcSendExecutor.execute(() -> {
                                                 try {
-                                                    mMenthaAR.submitFrame(pending);
+                                                    mMenthaAR.submitFrame(pending, captureTimeNs);
                                                     if (mPendingDetectPlane) {
                                                         mPendingDetectPlane = false;
                                                         mMenthaAR.detectPlane();
@@ -526,7 +537,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                                     if (ipcTaken) {
                                         mIsIpcProcessing.set(false);
                                     }
-                                    analyzeJavaPath(buf, rowStride, w, h, correction, ipcReady);
+                                    analyzeJavaPath(buf, rowStride, w, h, correction, ipcReady, captureTimeNs);
                                 }
 
                                 if (mFrameListener != null) {
@@ -622,6 +633,27 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         return (rel == 90 || rel == 270) ? new Size(w, h) : new Size(h, w);
     }
 
+    @OptIn(markerClass = ExperimentalCamera2Interop.class)
+    private long captureTimeNs(ImageProxy image) {
+        Camera camera = mCameraX;
+        if (camera != timestampCamera) {
+            timestampCamera = camera;
+            Integer source = null;
+            if (camera != null) {
+                try {
+                    source = Camera2CameraInfo.from(camera.getCameraInfo()).getCameraCharacteristic(
+                            android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
+                } catch (IllegalArgumentException ignored) {
+                    // 非 Camera2 后端使用分析回调到达时刻。
+                }
+            }
+            realtimeTimestamps = source != null && source ==
+                    android.hardware.camera2.CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
+        }
+        long timestamp = image.getImageInfo().getTimestamp();
+        return realtimeTimestamps && timestamp > 0 ? timestamp : android.os.SystemClock.elapsedRealtimeNanos();
+    }
+
     // 当前相机在给定屏幕朝向下的图像顺时针旋转角；相机未就绪时用帧自带角度兜底
     private int sensorRotationDegrees(int surfaceRotation, int fallback) {
         final Camera camera = mCameraX;
@@ -636,9 +668,13 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     // 相机安装角变化(首帧、切换相机)时下发一次
     private void reportMountRotation(int mountDegrees) {
         final MenthaAR client = mMenthaAR;
-        if (client == null || mountDegrees == mSentMountDegrees) return;
+        final Camera camera = mCameraX;
+        if (client == null || camera == null) return;
+        boolean front = camera.getCameraInfo().getLensFacing() == CameraSelector.LENS_FACING_FRONT;
+        if (mountDegrees == mSentMountDegrees && front == sentFrontFacing) return;
+        sentFrontFacing = front;
         mSentMountDegrees = mountDegrees;
-        client.setCameraRotation(mountDegrees);
+        client.setCameraMount(mountDegrees, front);
     }
 
     private int readDisplayRotation() {
@@ -663,7 +699,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                 mMirrorHorizontal, mMirrorVertical);
         mDisplayCorrection = fresh;
         Log.i(TAG, "屏幕朝向变化 -> " + rotation + "，立即应用显示矫正");
-        postDisplayCorrection(fresh);
+        if (!mCameraPreviewEnabled) postDisplayCorrection(fresh);
         requestRender();
     }
 
@@ -809,13 +845,20 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         } else {
             GLUtils.loadTexture(bitmap, mImageTextureId);
         }
+        if (mCameraPreviewEnabled && mMenthaAR != null) {
+            mMenthaAR.setPreviewTimeNs(bitmapTimeNs);
+            if (bitmapCorrection != null && uploadedCorrection != bitmapCorrection) {
+                uploadedCorrection = bitmapCorrection;
+                postDisplayCorrection(bitmapCorrection);
+            }
+        }
         mImageTextureW = bitmap.getWidth();
         mImageTextureH = bitmap.getHeight();
     }
 
     // 原 Java 转换路径（native 转换不可用时的回退）：整帧拷出 RGBA，再一次遍历同时写灰度 byte[] 与预览 int[]
     private void analyzeJavaPath(ByteBuffer buf, int rowStride, int w, int h,
-                                 DisplayCorrection correction, boolean ipcReady) {
+                                 DisplayCorrection correction, boolean ipcReady, long captureTimeNs) {
         int requiredSize = w * h;
         int rgbaSize = w * h * 4;
 
@@ -878,6 +921,8 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             }
 
             if (previewPixels != null) {
+                bitmapTimeNs = captureTimeNs;
+                bitmapCorrection = correction;
                 mCacheBitmap.setPixels(previewPixels, 0, correction.displayWidth, 0, 0,
                         correction.displayWidth, correction.displayHeight);
                 queueEvent(() -> {
@@ -900,7 +945,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                 if (mIpcSendExecutor != null && !mIpcSendExecutor.isShutdown()) {
                     mIpcSendExecutor.execute(() -> {
                         try {
-                            mMenthaAR.submitFrame(sendBuffer, frameW, frameH);
+                            mMenthaAR.submitFrame(sendBuffer, frameW, frameH, captureTimeNs);
                             if (mPendingDetectPlane) {
                                 mPendingDetectPlane = false;
                                 mMenthaAR.detectPlane();
@@ -924,7 +969,14 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             Bitmap bitmap = Bitmap.createBitmap(CameraResolution.width, CameraResolution.height, Bitmap.Config.ARGB_8888);
             bitmap.eraseColor(0xFF000000);
             mImageTextureId = GLUtils.loadTexture(bitmap, 0);
-            mImageTextureW = bitmap.getWidth();
+            if (mCameraPreviewEnabled && mMenthaAR != null) {
+            mMenthaAR.setPreviewTimeNs(bitmapTimeNs);
+            if (bitmapCorrection != null && uploadedCorrection != bitmapCorrection) {
+                uploadedCorrection = bitmapCorrection;
+                postDisplayCorrection(bitmapCorrection);
+            }
+        }
+        mImageTextureW = bitmap.getWidth();
             mImageTextureH = bitmap.getHeight();
             bitmap.recycle();
 

@@ -137,6 +137,8 @@ public final class MenthaAR {
 
     // 配置缓存：连接（含重连）后由 applySettings 统一重新下发，调用方无需关心重连
     private volatile int cameraRotation;
+    private volatile boolean frontFacing;
+    private volatile long previewTimeNs;
     private volatile boolean poseAssistEnabled;
     private volatile boolean poseAssistReversed;
     private volatile boolean pointCloudVisible = true;
@@ -219,6 +221,7 @@ public final class MenthaAR {
             running = false;
         }
         stopResultPolling();
+        previewTimeNs = 0;
         session.unbind();
     }
 
@@ -241,7 +244,11 @@ public final class MenthaAR {
     // 提交一帧灰度图，长度至少 width*height；false 表示未就绪或背压丢帧。
     @SuppressWarnings("UnusedReturnValue")
     public boolean submitFrame(byte[] gray, int width, int height) {
-        return session.submitFrame(gray, width, height);
+        return submitFrame(gray, width, height, android.os.SystemClock.elapsedRealtimeNanos());
+    }
+
+    public boolean submitFrame(byte[] gray, int width, int height, long captureTimeNs) {
+        return session.submitFrame(gray, width, height, captureTimeNs);
     }
 
     // 申请可写帧槽位实现零拷贝；返回 null 表示本帧未被接收，可跳过灰度转换。
@@ -252,7 +259,11 @@ public final class MenthaAR {
     // 提交 beginFrame 得到的帧。
     @SuppressWarnings("UnusedReturnValue")
     public boolean submitFrame(Frame frame) {
-        return session.submitFrame(frame);
+        return submitFrame(frame, android.os.SystemClock.elapsedRealtimeNanos());
+    }
+
+    public boolean submitFrame(Frame frame, long captureTimeNs) {
+        return session.submitFrame(frame, captureTimeNs);
     }
 
     // 读取结果快照并返回新对象；高频路径请改用 readResult(Result)。
@@ -278,6 +289,18 @@ public final class MenthaAR {
         return true;
     }
 
+    // 预览图层报告当前纹理的拍摄时间。纯虚拟画面使用最新姿态。
+    public void setPreviewTimeNs(long timeNs) {
+        previewTimeNs = timeNs;
+    }
+
+    public boolean updateHoldView(Result result, float[] outView) {
+        if (!poseAssistEnabled || !result.drawable || result.isTracked()) return false;
+        long target = previewTimeNs;
+        if (target <= 0) target = android.os.SystemClock.elapsedRealtimeNanos();
+        return session.readHoldView(result.frameId, target, outView);
+    }
+
     // 读取点云，每点 7 个 float：x, y, z, r, g, b, size；返回点数。
     public int readPointCloud(float[] out) {
         if (out == null) return 0;
@@ -291,9 +314,14 @@ public final class MenthaAR {
 
     // 设置相机图像相对设备坐标系的旋转角，取值 0/90/180/270。
     public void setCameraRotation(int degrees) {
+        setCameraMount(degrees, false);
+    }
+
+    public void setCameraMount(int degrees, boolean front) {
+        frontFacing = front;
         final int normalized = ((degrees % 360) + 360) % 360;
         cameraRotation = normalized;
-        session.setCameraRotation(normalized);
+        session.setCameraMount(normalized, front);
     }
 
     // 姿态辅助开关，默认关闭；无可用姿态传感器时不生效。
@@ -302,7 +330,7 @@ public final class MenthaAR {
         session.setPoseAssistEnabled(enabled);
     }
 
-    // 反向姿态传感器方向，用于前后摄像头光学朝向与传感器相反的场景。
+    // 用户手动反转姿态增量。镜头朝向由 setCameraMount 提供。
     public void setPoseAssistReversed(boolean reversed) {
         poseAssistReversed = reversed;
         session.setPoseAssistReversed(reversed);
@@ -371,7 +399,7 @@ public final class MenthaAR {
 
     // 连接（含重连）后统一下发缓存配置；在 onConnected（主线程）内调用，均为常数级 Binder 调用。
     private void applySettings() {
-        session.setCameraRotation(cameraRotation);
+        session.setCameraMount(cameraRotation, frontFacing);
         session.setPoseAssistReversed(poseAssistReversed);
         session.setPoseAssistEnabled(poseAssistEnabled);
         session.setPointCloudVisible(pointCloudVisible);
