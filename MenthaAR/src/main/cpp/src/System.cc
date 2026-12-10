@@ -42,6 +42,7 @@
 #include "HBSTTypes.h"
 #include "ORBextractor.h"
 #include "MenthaProfiler.h"
+#include <deque>
 #include <fstream>
 #include <thread>
 #include <chrono>
@@ -728,41 +729,30 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         // 但仍尝试加载，只是警告
     }
 
-    // 完整读取新地图后再替换现有地图点和重定位缓存。
+    // 先校验完整文件，避免损坏的地图影响当前地图，也避免新地图点与旧索引同时占用内存。
     constexpr uint32_t descriptorSize = HBSTTree::Matchable::raw_descriptor_size_bytes;
-    std::vector<std::unique_ptr<MapPoint>> loadedPoints;
+    struct StoredMapPoint {
+        float xyz[3], normal[3], minDistance, maxDistance;
+        uint32_t descriptorLength;
+        uint8_t descriptor[descriptorSize];
+    };
+    std::deque<StoredMapPoint> loadedPoints;
     for(uint32_t i=0; i<nMPs; i++)
     {
-        uint32_t savedId, dlen;
-        float xyz[3], n3[3], mind, maxd;
-        uint8_t descriptor[descriptorSize];
+        uint32_t savedId;
+        loadedPoints.emplace_back();
+        StoredMapPoint& point = loadedPoints.back();
         if(!ifs.read(reinterpret_cast<char*>(&savedId), sizeof(savedId)) ||
-           !ifs.read(reinterpret_cast<char*>(xyz), sizeof(xyz)) ||
-           !ifs.read(reinterpret_cast<char*>(&dlen), sizeof(dlen)) ||
-           (dlen != 0 && dlen != descriptorSize) ||
-           (dlen != 0 && !ifs.read(reinterpret_cast<char*>(descriptor), sizeof(descriptor))) ||
-           !ifs.read(reinterpret_cast<char*>(n3), sizeof(n3)) ||
-           !ifs.read(reinterpret_cast<char*>(&mind), sizeof(mind)) ||
-           !ifs.read(reinterpret_cast<char*>(&maxd), sizeof(maxd))) {
+           !ifs.read(reinterpret_cast<char*>(point.xyz), sizeof(point.xyz)) ||
+           !ifs.read(reinterpret_cast<char*>(&point.descriptorLength), sizeof(point.descriptorLength)) ||
+           (point.descriptorLength != 0 && point.descriptorLength != descriptorSize) ||
+           (point.descriptorLength != 0 && !ifs.read(reinterpret_cast<char*>(point.descriptor), sizeof(point.descriptor))) ||
+           !ifs.read(reinterpret_cast<char*>(point.normal), sizeof(point.normal)) ||
+           !ifs.read(reinterpret_cast<char*>(&point.minDistance), sizeof(point.minDistance)) ||
+           !ifs.read(reinterpret_cast<char*>(&point.maxDistance), sizeof(point.maxDistance))) {
             LOGE("加载地图: 地图点 %u 的数据不完整或描述子大小无效", i);
             return false;
         }
-
-        mcv::Mat Pw = (mcv::Mat_<float>(3,1) << xyz[0], xyz[1], xyz[2]);
-        std::unique_ptr<MapPoint> pMP(new MapPoint(Pw, mpMap));
-        pMP->mbFromLoadedMap = true;
-        pMP->SetMapId(mapId);
-        if(dlen != 0) {
-            pMP->SetDescriptor(mcv::Mat(1, descriptorSize, MCV_8U, descriptor));
-        }
-        mcv::Mat nrm = (mcv::Mat_<float>(3,1) << n3[0], n3[1], n3[2]);
-        pMP->SetNormalAndDepth(nrm, mind, maxd);
-
-        // 保持发现比例为 1，避免刚加载的点被视为跟踪质量低。
-        const int initialObservations = dlen != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
-        pMP->IncreaseVisible(initialObservations);
-        pMP->IncreaseFound(initialObservations);
-        loadedPoints.push_back(std::move(pMP));
     }
     mvpLoadedMapPoints.reserve((bAppend ? mvpLoadedMapPoints.size() : 0) + loadedPoints.size());
 
@@ -795,10 +785,26 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
     // 调整重定位配置以提高加载地图后的跟踪稳定性
     mpTracker->SetRelocConfig(SYSTEM_RELOC_CONFIG_TOP_K, SYSTEM_RELOC_CONFIG_MAX_CANDIDATES, SYSTEM_RELOC_CONFIG_MATCH_CHUNK, SYSTEM_RELOC_CONFIG_BG_SLEEP_US, SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS, SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS);
 
-    for(auto& point : loadedPoints)
+    while(!loadedPoints.empty())
     {
-        mpMap->AddMapPoint(point.get());
-        mvpLoadedMapPoints.push_back(point.release());
+        StoredMapPoint& point = loadedPoints.front();
+        mcv::Mat Pw = (mcv::Mat_<float>(3,1) << point.xyz[0], point.xyz[1], point.xyz[2]);
+        std::unique_ptr<MapPoint> pMP(new MapPoint(Pw, mpMap));
+        pMP->mbFromLoadedMap = true;
+        pMP->SetMapId(mapId);
+        if(point.descriptorLength != 0) {
+            pMP->SetDescriptor(mcv::Mat(1, descriptorSize, MCV_8U, point.descriptor));
+        }
+        mcv::Mat nrm = (mcv::Mat_<float>(3,1) << point.normal[0], point.normal[1], point.normal[2]);
+        pMP->SetNormalAndDepth(nrm, point.minDistance, point.maxDistance);
+
+        // 保持发现比例为 1，避免刚加载的点被视为跟踪质量低。
+        const int initialObservations = point.descriptorLength != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
+        pMP->IncreaseVisible(initialObservations);
+        pMP->IncreaseFound(initialObservations);
+        mpMap->AddMapPoint(pMP.get());
+        mvpLoadedMapPoints.push_back(pMP.release());
+        loadedPoints.pop_front();
     }
 
     // 验证加载的地图点

@@ -61,6 +61,9 @@ final class Session {
     private final Context appContext;
 
     private volatile ISlamService service;
+    private volatile boolean timedPose;
+    private volatile int mountDegrees;
+    private volatile boolean frontFacing;
     private volatile boolean bindRequested;
 
     private volatile Observer observer;
@@ -88,6 +91,11 @@ final class Session {
                 Log.e(TAG, "初始化 SLAM 失败: " + e.getMessage());
             }
             // service 在初始化指令下发后才发布：帧提交一定排在 initSLAM 后
+            try {
+                timedPose = s.getPoseProtocolVersion() >= 1;
+            } catch (RemoteException | RuntimeException oldService) {
+                timedPose = false;
+            }
             service = s;
             framesAllowed = false;
             // 新服务进程没有旧共享内存映射：标记待重连，下一帧提交时重新交出 fd（不在主线程做 Binder 调用）
@@ -227,7 +235,12 @@ final class Session {
         }
     }
 
-    void setCameraRotation(int degrees) {
+    void setCameraMount(int degrees, boolean front) {
+        synchronized (frameLock) {
+            mountDegrees = degrees;
+            frontFacing = front;
+        }
+        if (timedPose) return;
         ISlamService s = service;
         if (s == null) return;
         try {
@@ -363,14 +376,14 @@ final class Session {
     }
 
     // 提交一帧灰度图（内部拷贝到共享内存）。
-    boolean submitFrame(byte[] gray, int width, int height) {
+    boolean submitFrame(byte[] gray, int width, int height, long captureTimeNs) {
         if (gray == null || width <= 0 || height <= 0 || gray.length < width * height) return false;
         synchronized (frameLock) {
             final int seq = prepareFrameLocked(width, height);
             if (seq <= 0) return false;
             final int index = seq & 1;
             if (!frameBuffer.writeFrame(gray, index, width, height)) return false;
-            commitFrameLocked(seq, index, width, height);
+            commitFrameLocked(seq, index, width, height, captureTimeNs);
             return true;
         }
     }
@@ -398,7 +411,7 @@ final class Session {
     }
 
     // 提交 acquireFrame 得到的帧。
-    boolean submitFrame(MenthaAR.Frame frame) {
+    boolean submitFrame(MenthaAR.Frame frame, long captureTimeNs) {
         if (frame == null) return false;
         synchronized (frameLock) {
             if (frameBuffer == null || service == null) return false;
@@ -419,8 +432,22 @@ final class Session {
                     return false;
                 }
             }
-            commitFrameLocked(frame.seq, frame.bufferIndex, frame.width, frame.height);
+            commitFrameLocked(frame.seq, frame.bufferIndex, frame.width, frame.height, captureTimeNs);
             return true;
+        }
+    }
+
+    boolean supportsHoldView() {
+        return timedPose && service != null;
+    }
+
+    boolean readHoldView(int seq, long targetTimeNs, float[] view) {
+        final ISlamService s = service;
+        if (s == null || !timedPose) return false;
+        try {
+            return s.readHoldView(seq, targetTimeNs, view);
+        } catch (RemoteException | RuntimeException e) {
+            return false;
         }
     }
 
@@ -479,13 +506,17 @@ final class Session {
     }
 
     // 持 frameLock：写入帧序号并以单向 Binder 投递，不阻塞调用线程。
-    private void commitFrameLocked(int seq, int bufferIndex, int width, int height) {
+    private void commitFrameLocked(int seq, int bufferIndex, int width, int height, long captureTimeNs) {
         frameBuffer.writeUiWriteSeq(seq);
         lastSeq = seq;
         final ISlamService s = service;
         if (s == null) return;
         try {
-            s.processFrame(seq, bufferIndex, width, height);
+            if (timedPose) {
+                s.processTimedFrame(seq, bufferIndex, width, height, captureTimeNs, mountDegrees, frontFacing);
+            } else {
+                s.processFrame(seq, bufferIndex, width, height);
+            }
         } catch (RemoteException e) {
             Log.e(TAG, "投递帧失败: " + e.getMessage());
         }

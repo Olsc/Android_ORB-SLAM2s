@@ -153,10 +153,7 @@ public class MainActivity extends ComponentActivity
 
         // 恢复进程被回收前的用户状态（如 3DOF 模式）
         if (savedInstanceState != null && savedInstanceState.containsKey(KEY_3DOF_MODE)) {
-            boolean savedMode = savedInstanceState.getBoolean(KEY_3DOF_MODE, true);
-            if (savedMode != mIs3DofMode) {
-                set3DofMode(savedMode, false);
-            }
+            mIs3DofMode = savedInstanceState.getBoolean(KEY_3DOF_MODE, true);
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -260,6 +257,11 @@ public class MainActivity extends ComponentActivity
             @Override
             public void onTrackingResult() {
                 if (mCameraPreviewView != null) mCameraPreviewView.requestRender();
+                onHoldViewUpdated();
+            }
+
+            @Override
+            public void onHoldViewUpdated() {
                 final GlbModelRenderer renderer = mModelRenderer;
                 if (renderer != null) renderer.requestRender();
             }
@@ -869,7 +871,7 @@ public class MainActivity extends ComponentActivity
 
     private boolean isSensorReverseEnabled() {
         return getSharedPreferences(PREFS_3DOF, MODE_PRIVATE)
-                .getBoolean(PREF_SENSOR_REVERSE, true);
+                .getBoolean(PREF_SENSOR_REVERSE, false);
     }
 
     // 开关按钮文案：开启时加对勾前缀，与点云按钮的激活反馈保持一致

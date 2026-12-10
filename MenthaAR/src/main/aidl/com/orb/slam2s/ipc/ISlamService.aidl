@@ -55,4 +55,9 @@ interface ISlamService {
 
     // 姿态传感器可观测自由度：3 含航向，2 仅俯仰与滚转，0 表示不可用
     int getSensorDof();
+
+    int getPoseProtocolVersion();
+    oneway void processTimedFrame(int seq, int bufIndex, int width, int height,
+                                  long captureTimeNs, int mountDegrees, boolean frontFacing);
+    boolean readHoldView(int seq, long targetTimeNs, out float[] view);
 }

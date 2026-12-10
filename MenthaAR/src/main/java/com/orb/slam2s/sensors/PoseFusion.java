@@ -33,17 +33,12 @@ public final class PoseFusion {
     // 视觉失效后沿用冻结位姿的宽限时间，仅用于平滑切换
     private static final long LOST_GRACE_NANOS = 250_000_000L;
 
-    // 切入保持态与视觉恢复时的过渡时长：抑制位姿瞬时跳变
-    private static final long ENTER_BLEND_NANOS = 200_000_000L;
-    private static final long RECOVER_BLEND_NANOS = 300_000_000L;
-
-    // 只在设备近似静止时刷新对齐基准：传感器与图像存在数十毫秒时间差，
-    // 快速转动时刷新会把 ω·Δt 的偏差写进基准；基准本身是常量(仅随陀螺漂移缓变)，沿用旧值没有问题
-    private static final float STABLE_RATE_RAD_PER_SEC = 0.8f; // 约 45°/s
-    private static final long MAX_ALIGN_STALE_NANOS = 1_500_000_000L;
+    // 恢复视觉时衰减残余偏差
+    private static final long RECOVER_BLEND_NANOS = 100_000_000L;
 
     private boolean mEnabled = false;
-    private boolean mSensorReverse = true; // 默认反向，与 App 默认开关保持一致
+    private boolean mSensorReverse;
+    private boolean frontFacing;
     private int mCameraImageDegrees = -1;
 
     private final float[] mMountRot = new float[16];
@@ -54,18 +49,8 @@ public final class PoseFusion {
     private final float[] mAnchorSensorView = new float[16];
     private final float[] mAnchorVisionRot = new float[16];
     private boolean mHasAlignment = false;
-    private long mAlignNanos = 0L;
-
-    // 相邻视觉帧间的传感器角速度估计
-    private final float[] mPrevSensorRot = new float[16];
-    private long mPrevSensorNanos = 0L;
-    private boolean mHasPrevSensor = false;
-    private float mSensorRate = 0f;
-
     private final float[] mLastValidModel = new float[16];
     private final float[] mLastValidView = new float[16];
-    private final float[] mLastValidProj = new float[16];
-    private final float[] mLastValidTranslation = new float[3];
     private int mLastMapId = -1;
     private int mAnchorMapId = -1;
     private boolean mHasValidState = false;
@@ -76,7 +61,7 @@ public final class PoseFusion {
     // 过渡状态：源位姿(四元数 + 相机中心)与起始时刻
     private boolean mBlendActive = false;
     private long mBlendStartNanos = 0L;
-    private long mBlendDurationNanos = 0L;
+    private static final float[] IDENTITY_Q = {1f, 0f, 0f, 0f};
     private final float[] mBlendFromQ = new float[4];
     private final float[] mBlendFromC = new float[3];
     private boolean mHolding = false;       // 上一帧由传感器保持态输出
@@ -87,7 +72,6 @@ public final class PoseFusion {
     // 矩阵运算复用缓存，每帧不产生临时对象
     private final float[] mTempSensorTrans = new float[16];
     private final float[] mTempSensorView = new float[16];
-    private final float[] mTempOffsetInst = new float[16];
     private final float[] mTempFusedRot = new float[16];
     private final float[] mTempPureRot = new float[16];
     private final float[] mTempA = new float[16];
@@ -103,7 +87,6 @@ public final class PoseFusion {
         Matrix.setIdentityM(mAnchorSensorView, 0);
         Matrix.setIdentityM(mAnchorVisionRot, 0);
         Matrix.setIdentityM(mLastValidModel, 0);
-        Matrix.setIdentityM(mLastValidProj, 0);
         Matrix.setIdentityM(mLastOutView, 0);
     }
 
@@ -119,10 +102,8 @@ public final class PoseFusion {
 
     // 传感器重启后姿态基准已重置，冻结偏移随之失效，需由下一帧视觉重建
     public synchronized void resetAlignment() {
-        mHasAlignment = false;
-        mHasValidState = false;
-        mHasPrevSensor = false;
-        mBlendActive = false;
+        resetHoldState();
+        mAnchorMapId = -1;
     }
 
     public synchronized boolean isEnabled() {
@@ -130,17 +111,22 @@ public final class PoseFusion {
     }
 
     // 相机图像相对设备坐标系的旋转角，来自 CameraX 的 rotationDegrees
-    public synchronized void setCameraImageRotation(int rotationDegrees) {
+    public void setCameraImageRotation(int degrees) {
+        setCameraMount(degrees, false);
+    }
+
+    public synchronized void setCameraMount(int rotationDegrees, boolean front) {
         final int degrees = ((rotationDegrees % 360) + 360) % 360;
-        if (degrees == mCameraImageDegrees) {
+        if (degrees == mCameraImageDegrees && front == frontFacing) {
             return;
         }
         mCameraImageDegrees = degrees;
+        frontFacing = front;
         buildMountRotation(degrees);
         Log.i(TAG, "相机图像旋转角: " + degrees);
     }
 
-    // 反向传感器方向，用于前后摄像头光学朝向相反的场景
+    // 用户指定反转相对旋转增量。
     public synchronized void setSensorReverse(boolean reversed) {
         if (mSensorReverse != reversed) {
             mSensorReverse = reversed;
@@ -176,15 +162,11 @@ public final class PoseFusion {
             return false;
         }
 
-        if (!mEnabled) {
-            if (!rawDraw) {
-                return false;
-            }
-            System.arraycopy(rawPose, 0, outModel, 0, 16);
-            System.arraycopy(rawPose, VIEW_OFFSET, outView, 0, 16);
-            System.arraycopy(rawPose, PROJ_OFFSET, outProjection, 0, 16);
-            return true;
-        }
+        // 点云始终使用当前相机投影，即使这一帧没有可绘制的 AR 锚点。
+        System.arraycopy(rawPose, PROJ_OFFSET, outProjection, 0, 16);
+        System.arraycopy(rawPose, VIEW_OFFSET, outView, 0, 16);
+        System.arraycopy(rawPose, 0, outModel, 0, 16);
+        if (!mEnabled) return rawDraw;
 
         // 视觉是否有效只看跟踪状态，锚点缺失不应被当作仍在丢失
         final boolean visionTrackingOk = (trackingState == 2);
@@ -203,27 +185,37 @@ public final class PoseFusion {
 
         if (visionTrackingOk) {
             // Model 仅在视觉实际绘制时缓存，未绘制帧为占位矩阵
-            if (rawDraw) {
-                System.arraycopy(rawPose, 0, mLastValidModel, 0, 16);
+            if (!rawDraw) {
+                resetAlignment();
+                return false;
             }
+            System.arraycopy(rawPose, 0, mLastValidModel, 0, 16);
 
             // 从保持态恢复：以上一帧输出为起点平滑过渡到视觉位姿
-            if (mPrevNonVision && mHasLastOut && rawDraw) {
+            if (mPrevNonVision && mHasLastOut) {
                 viewToQC(mLastOutView, mBlendFromQ, mBlendFromC);
                 mBlendActive = true;
                 mBlendStartNanos = nowNanos;
-                mBlendDurationNanos = RECOVER_BLEND_NANOS;
+                // 只衰减恢复瞬间的差值，随后的视觉运动直接生效。
+                System.arraycopy(rawPose, VIEW_OFFSET, mTempPureRot, 0, 16);
+                viewToQC(mTempPureRot, mTq, mTc);
+                Matrix.transposeM(mTempA, 0, mTempPureRot, 0);
+                // 只参与旋转运算，清除转置产生的底行平移。
+                mTempA[3] = mTempA[7] = mTempA[11] = 0f;
+                Matrix.multiplyMM(mTempB, 0, mLastOutView, 0, mTempA, 0);
+                matToQuat(mTempB, mBlendFromQ);
+                for (int i = 0; i < 3; i++) mBlendFromC[i] -= mTc[i];
             }
             mPrevNonVision = false;
             mHolding = false;
 
-            System.arraycopy(rawPose, VIEW_OFFSET, mLastValidView, 0, 16);
-            System.arraycopy(rawPose, PROJ_OFFSET, mLastValidProj, 0, 16);
-            mLastValidTranslation[0] = rawPose[VIEW_OFFSET + 12];
-            mLastValidTranslation[1] = rawPose[VIEW_OFFSET + 13];
-            mLastValidTranslation[2] = rawPose[VIEW_OFFSET + 14];
-
-            System.arraycopy(rawPose, VIEW_OFFSET, mTempPureRot, 0, 16);
+            if (mBlendActive) {
+                viewToQC(outView, mTq, mTc);
+                applyBlend(mTq, mTc, nowNanos, outView);
+            }
+            // 再次丢失跟踪时从实际输出的视觉姿态接续，包含尚未消退的恢复偏差。
+            System.arraycopy(outView, 0, mLastValidView, 0, 16);
+            System.arraycopy(outView, 0, mTempPureRot, 0, 16);
             mTempPureRot[12] = 0.0f;
             mTempPureRot[13] = 0.0f;
             mTempPureRot[14] = 0.0f;
@@ -232,89 +224,42 @@ public final class PoseFusion {
             final boolean hasSensor = sensorReady && sensorRotation != null;
             if (hasSensor) {
                 buildSensorView(sensorRotation);
-                updateSensorRate(sensorRotation, nowNanos);
-                final boolean stable = mHasPrevSensor && mSensorRate <= STABLE_RATE_RAD_PER_SEC;
-                final boolean stale = (nowNanos - mAlignNanos) > MAX_ALIGN_STALE_NANOS;
-                if (!mHasAlignment || stable || stale) {
-                    Matrix.transposeM(mTempSensorTrans, 0, mTempSensorView, 0);
-                    Matrix.multiplyMM(mTempOffsetInst, 0, mTempSensorTrans, 0, mTempPureRot, 0);
-                    System.arraycopy(mTempOffsetInst, 0, mAlignmentOffset, 0, 16);
-                    System.arraycopy(mTempSensorView, 0, mAnchorSensorView, 0, 16);
-                    System.arraycopy(mTempPureRot, 0, mAnchorVisionRot, 0, 16);
-                    mHasAlignment = true;
-                    mAlignNanos = nowNanos;
-                }
-            } else {
-                mHasPrevSensor = false;
+                Matrix.transposeM(mTempSensorTrans, 0, mTempSensorView, 0);
+                Matrix.multiplyMM(mAlignmentOffset, 0, mTempSensorTrans, 0, mTempPureRot, 0);
+                System.arraycopy(mTempSensorView, 0, mAnchorSensorView, 0, 16);
+                System.arraycopy(mTempPureRot, 0, mAnchorVisionRot, 0, 16);
+                mHasAlignment = true;
             }
             mHasValidState = hasSensor;
             mHasLastPose = true;
             mLastVisionOkNanos = nowNanos;
             mHoldUnavailableLogged = false;
 
-            if (rawDraw && mAnchorMapId != activeMapId) {
+            if (mAnchorMapId != activeMapId) {
                 Log.i(TAG, "锚点绑定到地图 " + activeMapId);
                 mAnchorMapId = activeMapId;
             }
 
-            System.arraycopy(rawPose, 0, outModel, 0, 16);
-            System.arraycopy(rawPose, PROJ_OFFSET, outProjection, 0, 16);
-            System.arraycopy(rawPose, VIEW_OFFSET, outView, 0, 16);
-            if (mBlendActive) {
-                viewToQC(outView, mTq, mTc);
-                applyBlend(mTq, mTc, nowNanos, outView);
-            }
-            return rawDraw;
+            return true;
         }
-
-        mHasPrevSensor = false;
 
         // 视觉丢失：视图旋转跟随传感器，且仅在锚点所属地图内保持
         if (anchorOnActiveMap && mHasValidState && mHasAlignment && sensorReady && sensorRotation != null) {
             System.arraycopy(mLastValidModel, 0, outModel, 0, 16);
-            System.arraycopy(mLastValidProj, 0, outProjection, 0, 16);
 
-            buildSensorView(sensorRotation);
-            if (mSensorReverse) {
-                // 只反转增量 Δ = M(t)*M0^T：fused = Δ^T * R0 = M0 * M(t)^T * R0，
-                // 切换瞬间 Δ=I，输出严格等于取基准时刻的视觉旋转 R0
-                Matrix.transposeM(mTempA, 0, mTempSensorView, 0);
-                Matrix.multiplyMM(mTempB, 0, mAnchorSensorView, 0, mTempA, 0);
-                Matrix.multiplyMM(mTempFusedRot, 0, mTempB, 0, mAnchorVisionRot, 0);
-            } else {
-                Matrix.multiplyMM(mTempFusedRot, 0, mTempSensorView, 0, mAlignmentOffset, 0);
-            }
-
-            // 相机中心固定为最后一帧视觉的中心 C = -R0^T * t，随后 t' = -R' * C
-            final float tx = mLastValidTranslation[0];
-            final float ty = mLastValidTranslation[1];
-            final float tz = mLastValidTranslation[2];
-            final float[] v0 = mLastValidView;
-            mTc[0] = -(v0[0] * tx + v0[1] * ty + v0[2] * tz);
-            mTc[1] = -(v0[4] * tx + v0[5] * ty + v0[6] * tz);
-            mTc[2] = -(v0[8] * tx + v0[9] * ty + v0[10] * tz);
-
-            if (!mHolding) {
-                // 刚切入保持态：从最后一帧视觉位姿平滑过渡到传感器位姿
-                viewToQC(mLastValidView, mBlendFromQ, mBlendFromC);
-                mBlendActive = true;
-                mBlendStartNanos = nowNanos;
-                mBlendDurationNanos = ENTER_BLEND_NANOS;
-                mHolding = true;
-            }
+            mHolding = true;
+            mBlendActive = false;
             mPrevNonVision = true;
-
-            matToQuat(mTempFusedRot, mTq);
-            applyBlend(mTq, mTc, nowNanos, outView);
+            writeHoldView(sensorRotation, outView);
             mHoldUnavailableLogged = false;
             return true;
         }
 
+        mHolding = false;
         // 冻结位姿兜底：仅在锚点所属地图内、且处于宽限时间内续画
         if (anchorOnActiveMap && mHasLastPose
                 && (nowNanos - mLastVisionOkNanos) <= LOST_GRACE_NANOS) {
             System.arraycopy(mLastValidModel, 0, outModel, 0, 16);
-            System.arraycopy(mLastValidProj, 0, outProjection, 0, 16);
             System.arraycopy(mLastValidView, 0, outView, 0, 16);
             mPrevNonVision = true;
             if (!mHoldUnavailableLogged) {
@@ -336,42 +281,53 @@ public final class PoseFusion {
         return false;
     }
 
-    // 用相邻两帧传感器旋转估计角速度(rad/s)
-    private void updateSensorRate(float[] sensorRotation, long nowNanos) {
-        if (mHasPrevSensor) {
-            final float[] a = mPrevSensorRot;
-            final float[] b = sensorRotation;
-            // trace(Rprev^T * Rcur) = 对应列点积之和
-            final float tr = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-                    + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]
-                    + a[8] * b[8] + a[9] * b[9] + a[10] * b[10];
-            final float cos = Math.max(-1f, Math.min(1f, (tr - 1f) * 0.5f));
-            final float angle = (float) Math.acos(cos);
-            final float dt = (nowNanos - mPrevSensorNanos) * 1.0e-9f;
-            mSensorRate = dt > 1e-4f ? angle / dt : 0f;
-        }
-        System.arraycopy(sensorRotation, 0, mPrevSensorRot, 0, 16);
-        mPrevSensorNanos = nowNanos;
-        mHasPrevSensor = true;
+    public synchronized boolean updateHoldView(float[] rotation, float[] view) {
+        if (!mHolding || !mHasAlignment || !mEnabled) return false;
+        writeHoldView(rotation, view);
+        System.arraycopy(view, 0, mLastOutView, 0, 16);
+        return true;
     }
 
-    // 过渡：旋转球面插值、相机中心线性插值，平移由混合后的旋转与中心统一算出，保证刚体一致
-    private void applyBlend(float[] targetQ, float[] targetC, long nowNanos, float[] outView) {
-        if (mBlendActive) {
-            float t = (float) (nowNanos - mBlendStartNanos) / (float) mBlendDurationNanos;
-            if (t >= 1f) {
-                mBlendActive = false;
-            } else {
-                t = t * t * (3f - 2f * t);
-                slerp(mBlendFromQ, targetQ, t, mBq);
-                for (int i = 0; i < 3; i++) {
-                    mBc[i] = mBlendFromC[i] + (targetC[i] - mBlendFromC[i]) * t;
-                }
-                qcToView(mBq, mBc, outView);
-                return;
-            }
+    private void writeHoldView(float[] sensorRotation, float[] outView) {
+        buildSensorView(sensorRotation);
+        if (mSensorReverse) {
+            // 只反转增量 Δ = M(t)*M0^T：fused = Δ^T * R0 = M0 * M(t)^T * R0，
+            // 切换瞬间 Δ=I，输出严格等于取基准时刻的视觉旋转 R0
+            Matrix.transposeM(mTempA, 0, mTempSensorView, 0);
+            Matrix.multiplyMM(mTempB, 0, mAnchorSensorView, 0, mTempA, 0);
+            Matrix.multiplyMM(mTempFusedRot, 0, mTempB, 0, mAnchorVisionRot, 0);
+        } else {
+            Matrix.multiplyMM(mTempFusedRot, 0, mTempSensorView, 0, mAlignmentOffset, 0);
         }
-        qcToView(targetQ, targetC, outView);
+
+        // 相机中心固定为最后一帧视觉的中心 C = -R0^T * t，随后 t' = -R' * C
+        final float tx = mLastValidView[12];
+        final float ty = mLastValidView[13];
+        final float tz = mLastValidView[14];
+        final float[] v0 = mLastValidView;
+        mTc[0] = -(v0[0] * tx + v0[1] * ty + v0[2] * tz);
+        mTc[1] = -(v0[4] * tx + v0[5] * ty + v0[6] * tz);
+        mTc[2] = -(v0[8] * tx + v0[9] * ty + v0[10] * tz);
+        matToQuat(mTempFusedRot, mTq);
+        qcToView(mTq, mTc, outView);
+    }
+
+    private void applyBlend(float[] targetQ, float[] targetC, long nowNanos, float[] outView) {
+        float t = (float)(nowNanos - mBlendStartNanos) / RECOVER_BLEND_NANOS;
+        if (t >= 1f) {
+            mBlendActive = false;
+            return;
+        }
+        t = t * t * (3f - 2f * t);
+        slerp(mBlendFromQ, IDENTITY_Q, t, mBq);
+        Matrix.setIdentityM(mTempB, 0);
+        quatToMat(targetQ, mTempB);
+        Matrix.setIdentityM(mTempA, 0);
+        quatToMat(mBq, mTempA);
+        Matrix.multiplyMM(mTempFusedRot, 0, mTempA, 0, mTempB, 0);
+        matToQuat(mTempFusedRot, mBq);
+        for (int i = 0; i < 3; i++) mBc[i] = targetC[i] + (1f - t) * mBlendFromC[i];
+        qcToView(mBq, mBc, outView);
     }
 
     // 视图矩阵(列主序) -> 单位四元数(w,x,y,z) 与相机中心 C = -R^T * t
@@ -395,7 +351,7 @@ public final class PoseFusion {
     }
 
     // 列主序 3x3 旋转 -> 四元数(w,x,y,z)
-    private static void matToQuat(float[] m, float[] q) {
+    static void matToQuat(float[] m, float[] q) {
         final float m00 = m[0], m10 = m[1], m20 = m[2];
         final float m01 = m[4], m11 = m[5], m21 = m[6];
         final float m02 = m[8], m12 = m[9], m22 = m[10];
@@ -435,7 +391,7 @@ public final class PoseFusion {
     }
 
     // 四元数 -> 列主序 3x3 旋转(其余元素不改动)
-    private static void quatToMat(float[] q, float[] m) {
+    static void quatToMat(float[] q, float[] m) {
         final float w = q[0], x = q[1], y = q[2], z = q[3];
         m[0] = 1f - 2f * (y * y + z * z);
         m[1] = 2f * (x * y + z * w);
@@ -448,7 +404,7 @@ public final class PoseFusion {
         m[10] = 1f - 2f * (x * x + y * y);
     }
 
-    private static void slerp(float[] a, float[] b, float t, float[] out) {
+    static void slerp(float[] a, float[] b, float t, float[] out) {
         float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
         float sign = 1f;
         if (dot < 0f) {
@@ -482,7 +438,7 @@ public final class PoseFusion {
         mHasValidState = false;
         mHasLastPose = false;
         mHoldUnavailableLogged = false;
-        mHasPrevSensor = false;
+
         mBlendActive = false;
         mHolding = false;
         mPrevNonVision = false;
@@ -495,18 +451,19 @@ public final class PoseFusion {
         Matrix.multiplyMM(mTempSensorView, 0, mMountRot, 0, mTempSensorTrans, 0);
     }
 
-    // 绕光轴构造安装角，列主序：设备 y/z 轴与相机 y/z 轴反向，合成后为 Rz(degrees)
+    // 设备轴转换到未经显示旋转的相机 RUB 轴。
     private void buildMountRotation(int degrees) {
         final double rad = Math.toRadians(degrees);
         final float c = (float) Math.cos(rad);
         final float s = (float) Math.sin(rad);
         Matrix.setIdentityM(mMountRot, 0);
-        mMountRot[0] = c;
-        mMountRot[1] = s;
+        // 前摄光轴与后摄相反，先绕设备 Y 轴翻转，再转入原始图像轴。
+        mMountRot[0] = frontFacing ? -c : c;
+        mMountRot[1] = frontFacing ? -s : s;
+        mMountRot[10] = frontFacing ? -1f : 1f;
         mMountRot[4] = -s;
         mMountRot[5] = c;
-        mHasAlignment = false;
-        mHasValidState = false;
-        mHasPrevSensor = false;
+        resetAlignment();
+
     }
 }

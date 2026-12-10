@@ -680,7 +680,8 @@ struct OctNode
 {
     int ulx, uly, urx, ury, blx, bly, brx, bry;
     int begin, count;
-    int prev, next;
+    int prev = -1;
+    int next = -1;
     bool noMore;
 };
 

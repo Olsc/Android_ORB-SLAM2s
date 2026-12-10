@@ -3032,6 +3032,7 @@ void Tracking::Reset()
     // Reset 后进入冷却期，待新扫描点积累后再重定位
     mRelocCooldownFrames = RESET_COOLDOWN_FRAMES;
     mConsecutiveFail = 0;
+    mnMatchesInliers = mnLocalMatchesInliers = mnLoadedMapInliers = 0;
 
     // 清除地图前，先将已加载的地图点从地图中移出（仅移出，不 delete）
     std::vector<MapPoint*> savedLoadedMPs;
@@ -3189,6 +3190,7 @@ void Tracking::ClearTrackingState()
     mRelocMatchScore.store(0.0f);
     mRelocCooldownFrames = 0;
     mConsecutiveFail = 0;
+    mnMatchesInliers = mnLocalMatchesInliers = mnLoadedMapInliers = 0;
 
     LOGD("跟踪::清除跟踪状态: 运行时状态已清除，地图点已保留");
 }
@@ -3216,6 +3218,7 @@ void Tracking::PrepareForNewMap()
     mlbLost.clear();
     mConsecutiveLostFrames = 0;
     mConsecutiveFail = 0;
+    mnMatchesInliers = mnLocalMatchesInliers = mnLoadedMapInliers = 0;
     mnLastRelocFrameId = 0;
     mLastInitAttemptTime = 0.0;
     mlpTemporalPoints.clear();

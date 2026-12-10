@@ -202,15 +202,17 @@ final class SharedMemoryBuffer {
                     fullFence();
                     mappedFloatView.position(OFF_MVP / 4);
                     mappedFloatView.get(outMvp, 0, 48);
+                    readStatus(outStatus);
                     fullFence();
                     if (s1 != mappedBuffer.getInt(OFF_MVP_SEQ)) continue;
-                    readStatus(outStatus);
                     return true;
                 }
                 return false;
             }
             if (memoryFile != null) {
                 try {
+                    int version = readInt(OFF_MVP_SEQ);
+                    if ((version & 1) != 0) return false;
                     byte[] bytes = new byte[48 * 4];
                     memoryFile.readBytes(bytes, OFF_MVP, 0, bytes.length);
                     ByteBuffer bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
@@ -218,7 +220,7 @@ final class SharedMemoryBuffer {
                         outMvp[i] = bb.getFloat(i * 4);
                     }
                     readStatus(outStatus);
-                    return true;
+                    return version == readInt(OFF_MVP_SEQ);
                 } catch (Exception e) {
                     Log.e(TAG, "读取追踪结果失败: " + e.getMessage());
                 }

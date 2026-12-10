@@ -49,6 +49,8 @@ public class SlamService extends Service {
     private volatile boolean assistEnabled;
     private final float[] rawPose = new float[48];
     private final int[] poseInfo = new int[3];
+    private int publishedPoseSeq;
+    private final float[] renderRotation = new float[16];
     private final float[] sensorRotation = new float[16];
     // 平面检测的重力方向缓存(设备系与相机系)，仅在 SLAM 处理线程使用
     private final float[] gravityUpDevice = new float[3];
@@ -155,7 +157,30 @@ public class SlamService extends Service {
         @Override
         public void processFrame(int seq, int bufIndex, int width, int height) {
             if (nativeHelper == null || framePfd == null || width <= 0 || height <= 0) return;
-            enqueueFrame(seq, bufIndex, width, height);
+            final long received = android.os.SystemClock.elapsedRealtimeNanos();
+            postTask(() -> processFrameInternal(seq, bufIndex, width, height, received));
+        }
+
+        @Override
+        public int getPoseProtocolVersion() { return 1; }
+
+        @Override
+        public void processTimedFrame(int seq, int bufIndex, int width, int height,
+                                      long captureTimeNs, int mountDegrees, boolean frontFacing) {
+            postTask(() -> {
+                poseFusion.setCameraMount(mountDegrees, frontFacing);
+                processFrameInternal(seq, bufIndex, width, height, captureTimeNs);
+            });
+        }
+
+        @Override
+        public boolean readHoldView(int seq, long targetTimeNs, float[] view) {
+            synchronized (poseFusion) {
+                if (view == null || view.length != 16 || publishedPoseSeq != seq || !assistEnabled) return false;
+                OrientationSensor sensor = orientationSensor;
+                return sensor != null && sensor.copyRotationAt(targetTimeNs, renderRotation)
+                        && poseFusion.updateHoldView(renderRotation, view);
+            }
         }
 
         @Override
@@ -214,6 +239,7 @@ public class SlamService extends Service {
                         //noinspection ResultOfMethodCallIgnored
                         tmpInfo.delete();
                         if (arInfoIn != null) copyFromPfd(arInfoIn, tmpInfo);
+                        if (!append) poseFusion.resetAlignment();
                         nativeHelper.loadMapWithId(tmp.getAbsolutePath(), mapId, append);
                     }
                 } catch (Exception e) {
@@ -257,7 +283,7 @@ public class SlamService extends Service {
 
         @Override
         public void setCameraImageRotation(int degrees) {
-            poseFusion.setCameraImageRotation(degrees);
+            poseFusion.setCameraMount(degrees, false);
         }
 
         @Override
@@ -312,9 +338,9 @@ public class SlamService extends Service {
                 poseFusion.setEnabled(false);
                 return;
             }
-            assistEnabled = true;
-            poseFusion.setEnabled(true);
             sensor.start(this);
+            assistEnabled = sensor.getRotationDof() > 0;
+            poseFusion.setEnabled(assistEnabled);
             // 传感器重启会重置姿态基准，旧冻结偏移必须丢弃，否则首帧会出现可见偏移
             poseFusion.resetAlignment();
         } else {
@@ -343,10 +369,6 @@ public class SlamService extends Service {
             queueLock.notifyAll();
             return true;
         }
-    }
-
-    private void enqueueFrame(int seq, int bufIndex, int w, int h) {
-        postTask(() -> processFrameInternal(seq, bufIndex, w, h));
     }
 
     private void startSlamThread() {
@@ -403,14 +425,17 @@ public class SlamService extends Service {
         }
     }
 
-    private void processFrameInternal(int seq, int bufIndex, int w, int h) {
+    private void processFrameInternal(int seq, int bufIndex, int w, int h, long captureTimeNs) {
         boolean processed = false;
         try {
             // native 处理共享内存中的帧，把 tracking/点云写回共享内存、原始位姿写进共享缓冲；
             // MVP 与 slamDoneSeq 由下面的发布一次性写出（App 端只会看到最终结果，不会先看到原始位姿再看到融合位姿）
             nativeHelper.processFrameSharedMem(bufIndex, seq, w, h);
             processed = true;
-            publishArPose();
+            synchronized (poseFusion) {
+                publishArPose(captureTimeNs);
+                publishedPoseSeq = seq;
+            }
         } catch (Exception e) {
             Log.e(TAG, "处理共享内存帧异常: " + e.getMessage());
             // 发布失败时仍要推进序号，否则 App 端背压会在两帧后永久停发
@@ -421,18 +446,13 @@ public class SlamService extends Service {
     }
 
     // 读取原始位姿并融合后发布；融合关闭或不可用时直接发布原始位姿
-    private void publishArPose() {
+    private void publishArPose(long captureTimeNs) {
         if (!poseFusion.isEnabled() || nativeHelper == null || !nativeHelper.getArPose(rawPose, poseInfo)) {
             if (nativeHelper != null) nativeHelper.publishRawArPose();
             return;
         }
-        final boolean sensorReady = orientationSensor != null && orientationSensor.isReady();
-        if (sensorReady) {
-            // 保持态只需相对最后一帧视觉的旋转，取陀螺积分加重力校倾的相对姿态，不含磁力计航向。
-            if (!orientationSensor.copyRelativeRotationMatrix(sensorRotation)) {
-                orientationSensor.copyRotationMatrix(sensorRotation);
-            }
-        }
+        final boolean sensorReady = orientationSensor != null
+                && orientationSensor.copyRotationAt(captureTimeNs, sensorRotation);
         final boolean draw = poseFusion.fuse(poseInfo[1] != 0, poseInfo[0], poseInfo[2], rawPose,
                 sensorReady ? sensorRotation : null, sensorReady,
                 fusedModel, fusedView, fusedProj);
