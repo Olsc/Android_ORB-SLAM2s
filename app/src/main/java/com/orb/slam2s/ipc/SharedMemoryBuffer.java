@@ -33,6 +33,7 @@ import android.os.SharedMemory;
 import android.util.Log;
 
 import java.io.FileDescriptor;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -75,6 +76,7 @@ final class SharedMemoryBuffer {
 
     private SharedMemory sharedMemory;          // API 27+ 共享内存
     private MemoryFile memoryFile;              // API < 27 匿名内存文件
+    private ByteBuffer legacyHeader;            // MemoryFile 读端复用，受 readLock 保护
     private ByteBuffer mappedBuffer;            // API 27+ 本进程映射的直接内存
     private FloatBuffer mappedFloatView;        // mappedBuffer 的 float 视图
     private ParcelFileDescriptor pfd;           // 传递给 SLAM 进程的 fd
@@ -119,6 +121,7 @@ final class SharedMemoryBuffer {
             } else {
                 // API 23~26: 使用系统 MemoryFile（纯内存匿名文件）
                 memoryFile = new MemoryFile(SHARED_MEMORY_NAME, size);
+                legacyHeader = ByteBuffer.allocate(HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN);
                 @SuppressLint("DiscouragedPrivateApi")
                 Method getFdMethod = MemoryFile.class.getDeclaredMethod("getFileDescriptor");
                 getFdMethod.setAccessible(true);
@@ -189,9 +192,9 @@ final class SharedMemoryBuffer {
         }
     }
 
-    // 一次 seqlock 读窗口内读取 48 个矩阵 float，校验序号后读取状态字段，失败返回 false
+    // outMvp 为空时只读保持态需要的状态；两种快照都在同一个 seqlock 窗口内校验。
     boolean readResult(float[] outMvp, int[] outStatus) {
-        if (outMvp == null || outMvp.length < 48 || outStatus == null || outStatus.length < STATUS_LENGTH) {
+        if ((outMvp != null && outMvp.length < 48) || outStatus == null || outStatus.length < STATUS_LENGTH) {
             return false;
         }
         synchronized (readLock) {
@@ -200,9 +203,11 @@ final class SharedMemoryBuffer {
                     final int s1 = mappedBuffer.getInt(OFF_MVP_SEQ);
                     if ((s1 & 1) != 0) continue;
                     fullFence();
-                    mappedFloatView.position(OFF_MVP / 4);
-                    mappedFloatView.get(outMvp, 0, 48);
-                    readStatus(outStatus);
+                    if (outMvp != null) {
+                        mappedFloatView.position(OFF_MVP / 4);
+                        mappedFloatView.get(outMvp, 0, 48);
+                    }
+                    readStatus(mappedBuffer, outStatus, outMvp != null);
                     fullFence();
                     if (s1 != mappedBuffer.getInt(OFF_MVP_SEQ)) continue;
                     return true;
@@ -211,16 +216,17 @@ final class SharedMemoryBuffer {
             }
             if (memoryFile != null) {
                 try {
-                    int version = readInt(OFF_MVP_SEQ);
+                    int version = readLegacyInt(OFF_MVP_SEQ);
                     if ((version & 1) != 0) return false;
-                    byte[] bytes = new byte[48 * 4];
-                    memoryFile.readBytes(bytes, OFF_MVP, 0, bytes.length);
-                    ByteBuffer bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-                    for (int i = 0; i < 48; i++) {
-                        outMvp[i] = bb.getFloat(i * 4);
+                    final int end = outMvp == null ? OFF_MVP : OFF_POINT_CLOUD_SEQ + 4;
+                    readLegacyHeader(OFF_SLAM_DONE_SEQ, end - OFF_SLAM_DONE_SEQ);
+                    if (outMvp != null) {
+                        for (int i = 0; i < 48; i++) {
+                            outMvp[i] = legacyHeader.getFloat(OFF_MVP + i * 4);
+                        }
                     }
-                    readStatus(outStatus);
-                    return version == readInt(OFF_MVP_SEQ);
+                    readStatus(legacyHeader, outStatus, outMvp != null);
+                    return version == readLegacyInt(OFF_MVP_SEQ);
                 } catch (Exception e) {
                     Log.e(TAG, "读取追踪结果失败: " + e.getMessage());
                 }
@@ -267,12 +273,12 @@ final class SharedMemoryBuffer {
     }
 
     // 读状态字段(调用方已持 readLock)，frameId 取 SLAM_DONE_SEQ，可能比快照领先一帧
-    private void readStatus(int[] outStatus) {
-        outStatus[STATUS_TRACKING] = readInt(OFF_TRACKING_STATE);
-        outStatus[STATUS_DRAWABLE] = readInt(OFF_DRAW_FLAG);
-        outStatus[STATUS_MAP_ID] = readInt(OFF_ACTIVE_MAP_ID);
-        outStatus[STATUS_POINT_CLOUD_SEQ] = readInt(OFF_POINT_CLOUD_SEQ);
-        outStatus[STATUS_FRAME_ID] = readInt(OFF_SLAM_DONE_SEQ);
+    private static void readStatus(ByteBuffer header, int[] outStatus, boolean includePointCloud) {
+        outStatus[STATUS_TRACKING] = header.getInt(OFF_TRACKING_STATE);
+        outStatus[STATUS_DRAWABLE] = header.getInt(OFF_DRAW_FLAG);
+        outStatus[STATUS_MAP_ID] = header.getInt(OFF_ACTIVE_MAP_ID);
+        outStatus[STATUS_FRAME_ID] = header.getInt(OFF_SLAM_DONE_SEQ);
+        if (includePointCloud) outStatus[STATUS_POINT_CLOUD_SEQ] = header.getInt(OFF_POINT_CLOUD_SEQ);
     }
 
     // 返回 Y 缓冲的直接切片供零拷贝写入；API 27 以下无映射时返回 null。
@@ -340,16 +346,24 @@ final class SharedMemoryBuffer {
             return mappedBuffer.getInt(offset);
         }
         if (memoryFile != null) {
-            byte[] bytes = new byte[4];
             try {
-                memoryFile.readBytes(bytes, offset, 0, 4);
-                return (bytes[0] & 0xFF) | ((bytes[1] & 0xFF) << 8)
-                        | ((bytes[2] & 0xFF) << 16) | ((bytes[3] & 0xFF) << 24);
+                return readLegacyInt(offset);
             } catch (Exception e) {
                 Log.e(TAG, "读取头字段失败: " + e.getMessage());
             }
         }
         return 0;
+    }
+
+    private int readLegacyInt(int offset) throws IOException {
+        readLegacyHeader(offset, 4);
+        return legacyHeader.getInt(offset);
+    }
+
+    private void readLegacyHeader(int offset, int length) throws IOException {
+        if (memoryFile.readBytes(legacyHeader.array(), offset, offset, length) != length) {
+            throw new IOException("共享内存头读取不完整");
+        }
     }
 
     // 释放映射；与读取共用 readLock，写入侧由调用方保证已停止。
