@@ -247,9 +247,7 @@ public class GlbModelRenderer implements GLSurfaceView.Renderer {
                 effectiveDraw = resultSnapshot.drawable;
                 if (effectiveDraw) {
                     System.arraycopy(resultSnapshot.model, 0, modelMatrix, 0, 16);
-                    if (menthaAR.updateHoldView(resultSnapshot, viewMatrix)) {
-                        arObjectView.postOnAnimation(this::requestRender);
-                    } else {
+                    if (!menthaAR.updateHoldView(resultSnapshot, viewMatrix)) {
                         System.arraycopy(resultSnapshot.view, 0, viewMatrix, 0, 16);
                     }
                     System.arraycopy(resultSnapshot.projection, 0, projectionMatrix, 0, 16);

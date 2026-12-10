@@ -27,16 +27,23 @@ package com.orb.slam2s.ipc;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Choreographer;
 
 import java.io.File;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 // MenthaAR 空间定位 SDK 入口：生命周期、送帧、结果读取与地图操作。
 public final class MenthaAR {
     private static final String TAG = "MenthaAR";
+    private static final long HOLD_VIEW_INTERVAL_NS = 16_000_000L;
 
     // 点云中每个点的 float 个数：x, y, z, r, g, b, size。
     public static final int POINT_CLOUD_FLOATS_PER_POINT = 7;
@@ -54,6 +61,9 @@ public final class MenthaAR {
 
         // SLAM 产出新结果，可调用 readResult 读取；用于触发重绘。
         default void onTrackingResult() {}
+
+        // 3DOF 保持态更新，仅需重绘 AR 模型。
+        default void onHoldViewUpdated() {}
     }
 
     // 可写灰度槽位：写满 gray 后调用 submitFrame(Frame) 提交。
@@ -150,19 +160,54 @@ public final class MenthaAR {
     private volatile boolean polling;
     private int lastFrameId = -1;
     // start/stop 快速交替时用代次号作废尚未执行的启动任务，stop 后不会残留回调链
-    private final java.util.concurrent.atomic.AtomicInteger pollGeneration =
-            new java.util.concurrent.atomic.AtomicInteger();
+    private final AtomicInteger pollGeneration = new AtomicInteger();
+    private final AtomicInteger poseConfigGeneration = new AtomicInteger();
+
+    // 请求由主线程调度，最多一个 Binder 调用在途，工作线程空闲后退出。
+    private final ThreadPoolExecutor holdViewExecutor = new ThreadPoolExecutor(
+            0, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+            task -> new Thread(task, "MenthaAR-hold-view"));
+    private final Result holdResult = new Result();
+    private HoldViewRequest lastHoldRequest;
+    private boolean holdQueryPending;
+    private final float[] queriedHoldView = new float[16];
+    private final float[] cachedHoldView = new float[16];
+    private HoldViewRequest cachedHoldRequest;
+
+    private static final class HoldViewRequest {
+        final int frameId, mapId, pollGeneration, poseConfigGeneration;
+        final long previewTimeNs, queryTimeNs;
+
+        HoldViewRequest(Result result, int pollGeneration, int poseConfigGeneration,
+                        long previewTimeNs, long queryTimeNs) {
+            frameId = result.frameId;
+            mapId = result.mapId;
+            this.pollGeneration = pollGeneration;
+            this.poseConfigGeneration = poseConfigGeneration;
+            this.previewTimeNs = previewTimeNs;
+            this.queryTimeNs = queryTimeNs;
+        }
+    }
+
     private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
             if (!polling) return;
             final int frameId = session.readSlamDoneSeq();
             if (frameId != lastFrameId) {
+                if (frameId < lastFrameId) {
+                    holdResult.frameId = -1;
+                    lastHoldRequest = null;
+                    synchronized (cachedHoldView) {
+                        cachedHoldRequest = null;
+                    }
+                }
                 lastFrameId = frameId;
                 final Listener l = listener;
                 if (l != null) l.onTrackingResult();
             }
             if (polling) {
+                pollHoldView(frameId);
                 Choreographer.getInstance().postFrameCallback(this);
             }
         }
@@ -294,11 +339,60 @@ public final class MenthaAR {
         previewTimeNs = timeNs;
     }
 
+    // GL 线程只拷贝与当前 SLAM 结果、预览帧配对的缓存。
     public boolean updateHoldView(Result result, float[] outView) {
         if (!poseAssistEnabled || !result.drawable || result.isTracked()) return false;
-        long target = previewTimeNs;
-        if (target <= 0) target = android.os.SystemClock.elapsedRealtimeNanos();
-        return session.readHoldView(result.frameId, target, outView);
+        synchronized (cachedHoldView) {
+            HoldViewRequest request = cachedHoldRequest;
+            if (request == null || request.frameId != result.frameId || request.mapId != result.mapId
+                    || !isCurrentHoldRequest(request)) return false;
+            System.arraycopy(cachedHoldView, 0, outView, 0, 16);
+            return true;
+        }
+    }
+
+    private void pollHoldView(int frameId) {
+        if (holdQueryPending || !poseAssistEnabled || frameId <= 0 || !session.supportsHoldView()) return;
+        if (holdResult.frameId != frameId && !readResult(holdResult)) return;
+        if (!holdResult.drawable || holdResult.isTracked()) return;
+
+        final long preview = previewTimeNs;
+        final long now = SystemClock.elapsedRealtimeNanos();
+        HoldViewRequest previous = lastHoldRequest;
+        if (previous != null && isCurrentHoldRequest(previous)) {
+            if (preview > 0 && previous.frameId == holdResult.frameId) return;
+            if (preview <= 0 && now - previous.queryTimeNs < HOLD_VIEW_INTERVAL_NS) return;
+        }
+
+        HoldViewRequest request = new HoldViewRequest(holdResult, pollGeneration.get(),
+                poseConfigGeneration.get(), preview, now);
+        lastHoldRequest = request;
+        holdQueryPending = true;
+        holdViewExecutor.execute(() -> {
+            boolean available = session.readHoldView(request.frameId,
+                    request.previewTimeNs > 0 ? request.previewTimeNs : request.queryTimeNs, queriedHoldView);
+            mainHandler.post(() -> publishHoldView(request, available));
+        });
+    }
+
+    private boolean isCurrentHoldRequest(HoldViewRequest request) {
+        return request.previewTimeNs == previewTimeNs && request.pollGeneration == pollGeneration.get()
+                && request.poseConfigGeneration == poseConfigGeneration.get();
+    }
+
+    private void publishHoldView(HoldViewRequest request, boolean available) {
+        holdQueryPending = false;
+        if (!available || !polling || !isCurrentHoldRequest(request)
+                || request != lastHoldRequest || request.frameId != session.readSlamDoneSeq()) return;
+        synchronized (cachedHoldView) {
+            HoldViewRequest previous = cachedHoldRequest;
+            if (previous != null && previous.frameId == request.frameId && previous.mapId == request.mapId
+                    && isCurrentHoldRequest(previous) && Arrays.equals(cachedHoldView, queriedHoldView)) return;
+            System.arraycopy(queriedHoldView, 0, cachedHoldView, 0, 16);
+            cachedHoldRequest = request;
+        }
+        Listener l = listener;
+        if (l != null) l.onHoldViewUpdated();
     }
 
     // 读取点云，每点 7 个 float：x, y, z, r, g, b, size；返回点数。
@@ -326,12 +420,14 @@ public final class MenthaAR {
 
     // 姿态辅助开关，默认关闭；无可用姿态传感器时不生效。
     public void setPoseAssistEnabled(boolean enabled) {
+        if (poseAssistEnabled != enabled) poseConfigGeneration.incrementAndGet();
         poseAssistEnabled = enabled;
         session.setPoseAssistEnabled(enabled);
     }
 
     // 用户手动反转姿态增量。镜头朝向由 setCameraMount 提供。
     public void setPoseAssistReversed(boolean reversed) {
+        if (poseAssistReversed != reversed) poseConfigGeneration.incrementAndGet();
         poseAssistReversed = reversed;
         session.setPoseAssistReversed(reversed);
     }
@@ -412,6 +508,8 @@ public final class MenthaAR {
             if (polling) return;
             polling = true;
             lastFrameId = -1;
+            holdResult.frameId = -1;
+            lastHoldRequest = null;
             Choreographer.getInstance().postFrameCallback(frameCallback);
         });
     }

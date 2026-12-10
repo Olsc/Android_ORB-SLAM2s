@@ -257,6 +257,11 @@ public class MainActivity extends ComponentActivity
             @Override
             public void onTrackingResult() {
                 if (mCameraPreviewView != null) mCameraPreviewView.requestRender();
+                onHoldViewUpdated();
+            }
+
+            @Override
+            public void onHoldViewUpdated() {
                 final GlbModelRenderer renderer = mModelRenderer;
                 if (renderer != null) renderer.requestRender();
             }

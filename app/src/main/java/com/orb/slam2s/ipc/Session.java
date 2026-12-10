@@ -437,12 +437,16 @@ final class Session {
         }
     }
 
+    boolean supportsHoldView() {
+        return timedPose && service != null;
+    }
+
     boolean readHoldView(int seq, long targetTimeNs, float[] view) {
         final ISlamService s = service;
         if (s == null || !timedPose) return false;
         try {
             return s.readHoldView(seq, targetTimeNs, view);
-        } catch (RemoteException e) {
+        } catch (RemoteException | RuntimeException e) {
             return false;
         }
     }
