@@ -49,7 +49,7 @@ public class SlamService extends Service {
     private volatile boolean assistEnabled;
     private final float[] rawPose = new float[48];
     private final int[] poseInfo = new int[3];
-    private int publishedPoseSeq; // guarded by poseFusion
+    private int publishedPoseSeq;
     private final float[] renderRotation = new float[16];
     private final float[] sensorRotation = new float[16];
     // 平面检测的重力方向缓存(设备系与相机系)，仅在 SLAM 处理线程使用

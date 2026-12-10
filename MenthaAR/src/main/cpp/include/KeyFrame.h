@@ -213,10 +213,10 @@ public:
     const std::vector<float> mvInvLevelSigma2;
 
     // 图像边界和标定
-    const int mnMinX;
-    const int mnMinY;
-    const int mnMaxX;
-    const int mnMaxY;
+    const float mnMinX;
+    const float mnMinY;
+    const float mnMaxX;
+    const float mnMaxY;
     const mcv::Mat mK;
 
 protected:

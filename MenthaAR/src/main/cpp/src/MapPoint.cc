@@ -35,6 +35,7 @@
 #include "Config.h"
 #include "MapPoint.h"
 #include "ORBmatcher.h"
+#include <algorithm>
 #include <climits>
 #include <mutex>
 
@@ -440,15 +441,10 @@ bool MapPoint::IsInKeyFrame(KeyFrame *pKF)
 
 void MapPoint::UpdateNormalAndDepth()
 {
-    struct ObsItem {
-        KeyFrame* pKF;
-        size_t idx;
-        mcv::Point3f Owi;
-    };
-    ObsItem obsItems[64];
-    size_t nObs = 0;
-    KeyFrame* pRefKF = nullptr;
-    size_t refIdx = 0;
+    mcv::Point3f cameraCenters[64];
+    size_t nSampledObservations = 0;
+    KeyFrame* pRefKF;
+    size_t refIdx;
     mcv::Point3f pos;
 
     {
@@ -456,40 +452,41 @@ void MapPoint::UpdateNormalAndDepth()
         unique_lock<mutex> lock2(mMutexPos);
         if(mbBad || mObservations.empty())
             return;
-        pRefKF = mpRefKF;
         pos = mcv::Point3f(mWorldPos.at<float>(0), mWorldPos.at<float>(1), mWorldPos.at<float>(2));
 
-        if(!pRefKF || pRefKF->isBad())
+        // 采样上限只用于平均法向，参考关键帧的观测索引始终单独查找。
+        auto reference = mObservations.find(mpRefKF);
+        if(reference == mObservations.end() || !reference->first || reference->first->isBad())
         {
-            pRefKF = mObservations.begin()->first;
-            mpRefKF = pRefKF;
+            reference = std::find_if(mObservations.begin(), mObservations.end(),
+                                     [](const KeyFrameMap<size_t>::value_type& observation) {
+                return observation.first && !observation.first->isBad();
+            });
+            if(reference == mObservations.end())
+                return;
         }
+        pRefKF = mpRefKF = reference->first;
+        refIdx = reference->second;
 
-        for(const auto& mit : mObservations)
+        for(const auto& observation : mObservations)
         {
-            KeyFrame* pKF = mit.first;
-            if(pKF && !pKF->isBad() && nObs < 64)
-            {
-                obsItems[nObs].pKF = pKF;
-                obsItems[nObs].idx = mit.second;
-                pKF->GetCameraCenter(obsItems[nObs].Owi);
-                if(pKF == pRefKF) {
-                    refIdx = mit.second;
-                }
-                nObs++;
-            }
+            if(nSampledObservations == sizeof(cameraCenters) / sizeof(cameraCenters[0]))
+                break;
+            KeyFrame* pKF = observation.first;
+            if(pKF && !pKF->isBad())
+                pKF->GetCameraCenter(cameraCenters[nSampledObservations++]);
         }
     }
 
-    if(nObs == 0 || !pRefKF)
+    if(nSampledObservations == 0)
         return;
 
     mcv::Mat normal = mcv::Mat::zeros(3,1,MCV_32F);
-    for(size_t i = 0; i < nObs; ++i)
+    for(size_t i = 0; i < nSampledObservations; ++i)
     {
-        const float nx = pos.x - obsItems[i].Owi.x;
-        const float ny = pos.y - obsItems[i].Owi.y;
-        const float nz = pos.z - obsItems[i].Owi.z;
+        const float nx = pos.x - cameraCenters[i].x;
+        const float ny = pos.y - cameraCenters[i].y;
+        const float nz = pos.z - cameraCenters[i].z;
         const float normSq = nx*nx + ny*ny + nz*nz;
         if(normSq > 1e-12f) {
             const float invNorm = 1.0f / sqrt(normSq);
@@ -515,7 +512,7 @@ void MapPoint::UpdateNormalAndDepth()
         unique_lock<mutex> lock3(mMutexPos);
         mfMaxDistance = dist*levelScaleFactor;
         mfMinDistance = mfMaxDistance/pRefKF->mvScaleFactors[nLevels-1];
-        mNormalVector = normal / static_cast<float>(nObs);
+        mNormalVector = normal / static_cast<float>(nSampledObservations);
         mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*mfMinDistance, std::memory_order_relaxed);
         mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*mfMaxDistance, std::memory_order_relaxed);
     }
