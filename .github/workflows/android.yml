@@ -41,4 +41,3 @@ jobs:
       with:
         name: app-debug.apk
         path: app/build/outputs/apk/debug/app-universal-debug.apk
-
