@@ -1045,14 +1045,8 @@ public class MainActivity extends ComponentActivity
     }
 
     private void toggle3DofMode() {
-        set3DofMode(!mIs3DofMode, true);
-    }
-
-    private void set3DofMode(boolean enabled, boolean showToast) {
         if (mMenthaAR == null || !mPoseAssistAvailable) {
-            if (showToast) {
-                showToast(getString(R.string.hint_3dof_unavailable));
-            }
+            showToast(getString(R.string.hint_3dof_unavailable));
             if (mBtn3DofCube != null) {
                 mBtn3DofCube.setVisibility(View.GONE);
             }
@@ -1062,6 +1056,7 @@ public class MainActivity extends ComponentActivity
             return;
         }
 
+        final boolean enabled = !mIs3DofMode;
         mIs3DofMode = enabled;
         mMenthaAR.setPoseAssistEnabled(enabled);
         if (mBtn3DofCube != null) {
