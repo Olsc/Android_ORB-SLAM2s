@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId "com.orb.slam2s"
-        minSdk 24
+        minSdk 21
         targetSdk 37
         versionCode 1
         versionName "0.0.18"
@@ -34,7 +34,6 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
             pickFirsts += ['lib/**/libc++_shared.so']
         }
         resources {
@@ -123,11 +122,7 @@ android {
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
-    implementation 'androidx.activity:activity:1.13.0'
-
-    implementation 'androidx.camera:camera-core:1.7.0'
-    implementation 'androidx.camera:camera-camera2:1.7.0'
-    implementation 'androidx.camera:camera-lifecycle:1.7.0'
+    implementation 'androidx.activity:activity:1.11.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
 
     implementation project(':MenthaAR')

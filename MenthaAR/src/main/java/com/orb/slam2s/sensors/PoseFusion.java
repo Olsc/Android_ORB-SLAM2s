@@ -110,7 +110,7 @@ public final class PoseFusion {
         return mEnabled;
     }
 
-    // 相机图像相对设备坐标系的旋转角，来自 CameraX 的 rotationDegrees
+    // 相机图像相对设备自然方向的传感器安装角
     public void setCameraImageRotation(int degrees) {
         setCameraMount(degrees, false);
     }

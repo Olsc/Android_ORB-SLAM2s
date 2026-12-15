@@ -21,6 +21,7 @@ import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.opengl.GLSurfaceView;
+import android.hardware.camera2.CameraCharacteristics;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -41,8 +42,7 @@ import android.view.ViewGroup;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
-import androidx.annotation.OptIn;
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -61,9 +61,6 @@ import com.orb.slam2s.util.AutoStartHelper;
 import com.orb.slam2s.util.MapManager;
 import com.orb.slam2s.util.TouchGestureHelper;
 
-import androidx.camera.camera2.interop.Camera2CameraInfo;
-import androidx.camera.core.CameraInfo;
-import androidx.camera.core.CameraSelector;
 
 import java.text.SimpleDateFormat;
 import java.io.File;
@@ -296,7 +293,7 @@ public class MainActivity extends ComponentActivity
 
         touchView.setOnClickListener(v -> {
             if (mCameraPreviewView != null) {
-                Log.d(TAG, "onClick: CameraX 自动对焦");
+                Log.d(TAG, "onClick: Camera2 自动对焦");
                 mCameraPreviewView.autoFocusCenter();
             }
         });
@@ -477,8 +474,8 @@ public class MainActivity extends ComponentActivity
         input.setText(defaultName);
         input.setSingleLine(true);
         input.setSelectAllOnFocus(true);
-        input.setTextColor(getColor(R.color.text_primary));
-        input.setHintTextColor(getColor(R.color.text_tertiary));
+        input.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+        input.setHintTextColor(ContextCompat.getColor(this, R.color.text_tertiary));
         final float density = getResources().getDisplayMetrics().density;
         // 输入框只保留主题默认的底部下划线，不额外加外框，与对话框边框不重叠
         input.setPadding(0, (int) (10 * density), 0, (int) (10 * density));
@@ -943,28 +940,27 @@ public class MainActivity extends ComponentActivity
     }
 
     private void switchCamera() {
-        if (mCameraPreviewView == null) return;
-        CameraPreviewView.CameraSwitchResult result = mCameraPreviewView.switchCamera();
-        if (result.status == CameraPreviewView.CameraSwitchResult.STATUS_SUCCESS) {
-            if (result.lensFacing == CameraSelector.LENS_FACING_BACK) {
-                showToast(getString(R.string.hint_camera_switched_back));
-            } else if (result.lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                showToast(getString(R.string.hint_camera_switched_front));
-            } else {
-                showToast(getString(R.string.hint_camera_switched_other, result.cameraId != null ? result.cameraId : ""));
-            }
-        } else if (result.status == CameraPreviewView.CameraSwitchResult.STATUS_SINGLE_CAMERA) {
+        if (mCameraPreviewView != null) mCameraPreviewView.switchCamera(this::onCameraSwitchResult);
+    }
+
+    private void onCameraSwitchResult(int status, CameraPreviewView.CameraInfo camera) {
+        if (status == CameraPreviewView.SWITCH_SINGLE_CAMERA) {
             showToast(getString(R.string.hint_camera_switch_single));
-        } else {
+        } else if (status == CameraPreviewView.SWITCH_FAILED) {
             showToast(getString(R.string.hint_camera_switch_failed));
+        } else if (camera.lensFacing == CameraCharacteristics.LENS_FACING_BACK) {
+            showToast(getString(R.string.hint_camera_switched_back));
+        } else if (camera.lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            showToast(getString(R.string.hint_camera_switched_front));
+        } else {
+            showToast(getString(R.string.hint_camera_switched_other, camera.id));
         }
     }
 
-    @OptIn(markerClass = ExperimentalCamera2Interop.class)
     private void showCameraSelectDialog() {
         if (mCameraPreviewView == null) return;
-        List<CameraInfo> cameraList = mCameraPreviewView.getAvailableCameraInfos();
-        if (cameraList == null || cameraList.isEmpty()) {
+        List<CameraPreviewView.CameraInfo> cameraList = mCameraPreviewView.getAvailableCameraInfos();
+        if (cameraList.isEmpty()) {
             showToast(getString(R.string.hint_no_camera));
             return;
         }
@@ -976,19 +972,14 @@ public class MainActivity extends ComponentActivity
         int currentIndex = mCameraPreviewView.getCurrentCameraIndex();
         String[] cameraNames = new String[cameraList.size()];
         for (int i = 0; i < cameraList.size(); i++) {
-            CameraInfo info = cameraList.get(i);
-            String id = String.valueOf(i);
-            try {
-                id = Camera2CameraInfo.from(info).getCameraId();
-            } catch (Throwable ignored) {}
-
+            CameraPreviewView.CameraInfo info = cameraList.get(i);
             String name;
-            if (info.getLensFacing() == CameraSelector.LENS_FACING_BACK) {
-                name = getString(R.string.camera_facing_back, id);
-            } else if (info.getLensFacing() == CameraSelector.LENS_FACING_FRONT) {
-                name = getString(R.string.camera_facing_front, id);
+            if (info.lensFacing == CameraCharacteristics.LENS_FACING_BACK) {
+                name = getString(R.string.camera_facing_back, info.id);
+            } else if (info.lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                name = getString(R.string.camera_facing_front, info.id);
             } else {
-                name = getString(R.string.camera_facing_other, id);
+                name = getString(R.string.camera_facing_other, info.id);
             }
             if (i == currentIndex) {
                 name += " (" + getString(R.string.icon_in_use) + ")";
@@ -1001,18 +992,7 @@ public class MainActivity extends ComponentActivity
                 .setSingleChoiceItems(cameraNames, currentIndex, (dialog, which) -> {
                     dialog.dismiss();
                     if (which != currentIndex) {
-                        CameraPreviewView.CameraSwitchResult result = mCameraPreviewView.switchCameraTo(which);
-                        if (result.status == CameraPreviewView.CameraSwitchResult.STATUS_SUCCESS) {
-                            if (result.lensFacing == CameraSelector.LENS_FACING_BACK) {
-                                showToast(getString(R.string.hint_camera_switched_back));
-                            } else if (result.lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                showToast(getString(R.string.hint_camera_switched_front));
-                            } else {
-                                showToast(getString(R.string.hint_camera_switched_other, result.cameraId != null ? result.cameraId : ""));
-                            }
-                        } else {
-                            showToast(getString(R.string.hint_camera_switch_failed));
-                        }
+                        mCameraPreviewView.switchCameraTo(which, this::onCameraSwitchResult);
                     }
                 })
                 .setNegativeButton(R.string.button_cancel, null)

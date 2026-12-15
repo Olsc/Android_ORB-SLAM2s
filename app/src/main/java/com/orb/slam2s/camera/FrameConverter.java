@@ -16,51 +16,97 @@
 package com.orb.slam2s.camera;
 
 import android.graphics.Bitmap;
+import android.media.Image;
 import android.util.Log;
 
 import com.orb.slam2s.graphics.DisplayCorrection;
 
 import java.nio.ByteBuffer;
 
-// 相机 RGBA 帧的单次遍历转换（native，见 app/src/main/cpp/frame/frame_convert_jni.cpp）：
-// 灰度直接写进 SLAM 共享内存槽位，ARGB 按显示矫正直接写进预览位图，不经过任何中间 byte[]/int[]。
-public final class FrameConverter {
+// Y 平面写入 SLAM 灰度帧，预览开启时同时将 YUV 转为带显示矫正的 ARGB。
+final class FrameConverter {
     private static final String TAG = "FrameConverter";
-    private static final boolean sAvailable;
+    private static final boolean NATIVE_AVAILABLE;
 
     static {
-        boolean ok;
+        boolean loaded;
         try {
             System.loadLibrary("glb_renderer");
-            ok = true;
-        } catch (Throwable t) {
-            Log.w(TAG, "native 帧转换不可用，回退到 Java 路径", t);
-            ok = false;
+            loaded = true;
+        } catch (UnsatisfiedLinkError e) {
+            Log.w(TAG, "native 帧转换不可用，回退到 Java 路径", e);
+            loaded = false;
         }
-        sAvailable = ok;
+        NATIVE_AVAILABLE = loaded;
     }
 
-    private FrameConverter() {}
+    private int[] pixels;
 
-    public static boolean isAvailable() {
-        return sAvailable;
+    void convert(Image image, ByteBuffer gray, Bitmap bitmap, DisplayCorrection correction) {
+        Image.Plane[] planes = image.getPlanes();
+        // slice 同时应用每个平面的起始 position 和 limit（最后一行可能没有尾部填充）。
+        ByteBuffer y = planes[0].getBuffer().slice();
+        int yStride = planes[0].getRowStride();
+        ByteBuffer u = bitmap == null ? null : planes[1].getBuffer().slice();
+        ByteBuffer v = bitmap == null ? null : planes[2].getBuffer().slice();
+        // YUV_420_888 的 Y 像素步长为 1，U/V 的行与像素步长相同。
+        int uvStride = bitmap == null ? 0 : planes[1].getRowStride();
+        int uvStep = bitmap == null ? 0 : planes[1].getPixelStride();
+        if (NATIVE_AVAILABLE && nativeConvert(y, yStride, u, v, uvStride, uvStep,
+                image.getWidth(), image.getHeight(), gray, bitmap,
+                correction.ax(), correction.ay(), correction.cx(),
+                correction.bx(), correction.by(), correction.cy())) {
+            return;
+        }
+        convertJava(y, yStride, u, v, uvStride, uvStep, gray, bitmap, correction);
     }
 
-    // rgba 从当前 position 起读，gray/bitmap 可为 null，返回 false 表示本帧未转换(调用方走 Java 回退路径)
-    public static boolean convert(ByteBuffer rgba, int rowStride, int width, int height,
-                                  ByteBuffer gray, Bitmap bitmap, DisplayCorrection c) {
-        if (!sAvailable || rgba == null || !rgba.isDirect()) return false;
-        if (gray != null && !gray.isDirect()) return false;
-        if (bitmap != null && c == null) return false;
-        return nativeConvert(rgba, rgba.position(), rowStride, width, height, gray, bitmap,
-                c != null ? c.ax() : 1, c != null ? c.ay() : 0, c != null ? c.cx() : 0,
-                c != null ? c.bx() : 0, c != null ? c.by() : 1, c != null ? c.cy() : 0,
-                c != null ? c.displayWidth : width);
+    private void convertJava(ByteBuffer y, int yStride, ByteBuffer u, ByteBuffer v,
+                             int uvStride, int uvStep, ByteBuffer gray, Bitmap bitmap,
+                             DisplayCorrection correction) {
+        int width = correction.rawWidth;
+        int height = correction.rawHeight;
+        if (bitmap != null && (pixels == null || pixels.length < width * height)) {
+            pixels = new int[width * height];
+        }
+        int dstStep = correction.previewRowStep();
+        for (int row = 0; row < height; row++) {
+            int yBase = row * yStride;
+            if (gray != null) {
+                y.position(yBase);
+                y.limit(yBase + width);
+                gray.put(y);
+                y.limit(y.capacity());
+            }
+            if (bitmap == null) continue;
+            int uvBase = (row / 2) * uvStride;
+            int dst = correction.previewRowBase(row);
+            for (int x = 0; x < width; x++, dst += dstStep) {
+                int chromaIndex = uvBase + (x / 2) * uvStep;
+                int luma = 298 * Math.max(0, (y.get(yBase + x) & 0xff) - 16);
+                int cb = (u.get(chromaIndex) & 0xff) - 128;
+                int cr = (v.get(chromaIndex) & 0xff) - 128;
+                int red = channel(luma + 409 * cr);
+                int green = channel(luma - 100 * cb - 208 * cr);
+                int blue = channel(luma + 516 * cb);
+                pixels[dst] = 0xff000000 | (red << 16) | (green << 8) | blue;
+            }
+        }
+        if (gray != null) gray.position(0);
+        if (bitmap != null) {
+            bitmap.setPixels(pixels, 0, correction.displayWidth, 0, 0,
+                    correction.displayWidth, correction.displayHeight);
+        }
     }
 
-    private static native boolean nativeConvert(ByteBuffer rgba, int rgbaPosition, int rowStride,
-                                                int width, int height,
-                                                ByteBuffer gray, Bitmap bitmap,
-                                                int ax, int ay, int cx, int bx, int by, int cy,
-                                                int displayWidth);
+    // BT.601 limited-range YUV，和 native 路径使用相同的整数系数。
+    private static int channel(int value) {
+        return Math.max(0, Math.min(255, (value + 128) >> 8));
+    }
+
+    private static native boolean nativeConvert(ByteBuffer y, int yStride, ByteBuffer u,
+                                                ByteBuffer v, int uvStride, int uvStep,
+                                                int width, int height, ByteBuffer gray,
+                                                Bitmap bitmap, int ax, int ay, int cx,
+                                                int bx, int by, int cy);
 }
