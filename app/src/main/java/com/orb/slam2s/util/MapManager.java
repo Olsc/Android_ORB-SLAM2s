@@ -20,6 +20,7 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -41,7 +42,9 @@ public class MapManager {
     private static final int MAP_MAGIC = 0x4D415031;
     private static final int MAP_VERSION = 1;
     private static final int MAP_HEADER_BYTES = 16;
-    private static final int MIN_MAP_POINT_BYTES = 40;
+    private static final int MAP_POINT_HEADER_BYTES = 20;
+    private static final int MAP_POINT_GEOMETRY_BYTES = 20;
+    private static final int MAP_DESCRIPTOR_BYTES = 32;
     private static final int AR_INFO_MAGIC = 0x4152494E;
     private static final int AR_INFO_VERSION = 1;
     private static final int AR_OBJECT_FIELDS_BYTES = 17 * 4;
@@ -73,24 +76,42 @@ public class MapManager {
         MapFileTransaction.install(stagedMap, targetMap, hasObjectState);
     }
 
-    // 暂存文件通过格式和点数检查后才能替换现有地图。
+    // 按原生加载器的 MAP1 布局逐点校验暂存地图。
     static void requireSavableMap(File file) throws IOException {
-        ByteBuffer header = readMapHeader(file);
-        int magic = header.getInt();
-        int version = header.getInt();
-        header.getInt(); // 关键帧数量
-        int points = header.getInt();
-        if (magic != MAP_MAGIC || version != MAP_VERSION || points <= 0
-                || file.length() < MAP_HEADER_BYTES + (long) points * MIN_MAP_POINT_BYTES) {
-            throw new IOException("Invalid or empty map: " + file);
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
+            ByteBuffer header = readMapHeader(in);
+            int magic = header.getInt();
+            int version = header.getInt();
+            header.getInt(); // 关键帧数量
+            int points = header.getInt();
+            int minPointBytes = MAP_POINT_HEADER_BYTES + MAP_POINT_GEOMETRY_BYTES;
+            if (magic != MAP_MAGIC || version != MAP_VERSION || points <= 0
+                    || file.length() < MAP_HEADER_BYTES + (long) points * minPointBytes) {
+                throw new IOException("Invalid or empty map: " + file);
+            }
+
+            ByteBuffer pointHeader = ByteBuffer.allocate(MAP_POINT_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+            byte[] payload = new byte[MAP_DESCRIPTOR_BYTES + MAP_POINT_GEOMETRY_BYTES];
+            for (int i = 0; i < points; i++) {
+                in.readFully(pointHeader.array());
+                int descriptorBytes = pointHeader.getInt(MAP_POINT_HEADER_BYTES - Integer.BYTES);
+                if (descriptorBytes != 0 && descriptorBytes != MAP_DESCRIPTOR_BYTES) {
+                    throw new IOException("Invalid descriptor length at map point " + i + ": " + file);
+                }
+                in.readFully(payload, 0, descriptorBytes + MAP_POINT_GEOMETRY_BYTES);
+            }
         }
     }
 
     private static ByteBuffer readMapHeader(File file) throws IOException {
-        byte[] header = new byte[MAP_HEADER_BYTES];
         try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
-            in.readFully(header);
+            return readMapHeader(in);
         }
+    }
+
+    private static ByteBuffer readMapHeader(DataInputStream in) throws IOException {
+        byte[] header = new byte[MAP_HEADER_BYTES];
+        in.readFully(header);
         return ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
     }
 

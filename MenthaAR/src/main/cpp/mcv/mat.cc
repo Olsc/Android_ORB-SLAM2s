@@ -366,7 +366,9 @@ void Mat::convertTo(Mat& dst, int rtype, double alpha, double beta) const
     }
     Mat tmp;
     Mat* out = &dst;
-    if (dst.data == data)
+    const bool reuse = dst.rows == rows && dst.cols == cols && dst.flags == dtype;
+    // 重叠或需要重新分配时，先保留源缓冲并完成转换。
+    if (!dst.empty() && (!reuse || Overlaps(*this, dst)))
         out = &tmp;
     out->create(rows, cols, dtype);
     const int sd = depth();
@@ -405,7 +407,12 @@ void Mat::convertTo(Mat& dst, int rtype, double alpha, double beta) const
     else
         Fail("Mat::convertTo: 不支持的目标元素类型");
     if (out == &tmp)
-        dst = tmp;
+    {
+        if (reuse)
+            CopyRows(tmp, dst);
+        else
+            dst = std::move(tmp);
+    }
 }
 
 Mat Mat::diag(int d) const
