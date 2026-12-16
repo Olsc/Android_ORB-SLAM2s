@@ -1522,7 +1522,7 @@ void Tracking::MonocularInitialization()
                 }
             }
             if(validCount > 0 && (distSum / validCount) < INITIALIZER_MIN_PARALLAX_PX) {
-                // 视差不足时不强制初始化（小基线强制三角化会产生深噪点，牺牲精度）；采用帧计数驱动的参考帧刷新：参考帧距今超过 60 帧仍未积累足够视差即视为过时（描述子漂移、场景变化），以当前帧重建初始化参考继续等待
+                // 视差不足时继续等待。参考帧超过 60 帧后，用当前帧更新初始化参考。
                 if(mCurrentFrame.mnId - mInitialFrame.mnId > 60) {
                     mInitialFrame = Frame(mCurrentFrame);
                     mLastFrame = Frame(mCurrentFrame);

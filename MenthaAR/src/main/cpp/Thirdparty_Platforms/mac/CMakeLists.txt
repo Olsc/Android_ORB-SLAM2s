@@ -8,15 +8,9 @@ project(MenthaAR_macOS CXX C)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# ----------------------------------------------------------------------------
-# 可移植性配置：
-#  1) 最低部署版本设为 macOS 11.0 (Big Sur)，让产物可在所有 Apple Silicon Mac
-#     及更老系统上运行（而非仅限编译机当前的 macOS 版本）。
-#     macOS 11 是首个支持 Apple Silicon 的系统，设为 11.0 即覆盖全部 M 系列机型。
-#     如需更低可改为 10.15，但 OpenCV AVFoundation/Cocoa 后端建议不低于 11.0。
-#  2) 可选通用二进制：cmake .. -DMENTHA_UNIVERSAL=ON
-#     同时产出 arm64 + x86_64 双架构，兼顾 Apple Silicon 与 Intel Mac。
-# ----------------------------------------------------------------------------
+# 默认最低部署目标为 macOS 11.0，可通过 CMAKE_OSX_DEPLOYMENT_TARGET 覆盖。
+# MENTHA_UNIVERSAL 同时构建 arm64 和 x86_64。
+
 if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET OR CMAKE_OSX_DEPLOYMENT_TARGET STREQUAL "")
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target" FORCE)
 endif()
@@ -28,20 +22,14 @@ if(MENTHA_UNIVERSAL)
     message(STATUS "[CMake] 启用通用二进制构建: arm64 + x86_64")
 endif()
 
-# ----------------------------------------------------------------------------
-# 0. 产物输出位置：可执行文件固定输出到 <构建目录>/bin
-# ----------------------------------------------------------------------------
+# 产物输出位置：可执行文件固定输出到 <构建目录>/bin
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-# ----------------------------------------------------------------------------
-# 1. 动态获取项目仓库的根目录绝对路径
-# ----------------------------------------------------------------------------
+# 动态获取项目仓库的根目录绝对路径
 get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../.." ABSOLUTE)
 message(STATUS "[CMake] 检测到的项目根目录路径: ${REPO_ROOT}")
 
-# ----------------------------------------------------------------------------
-# 2. 演示程序的 OpenCV（视频采集与界面）：自动获取源码并构建静态库
-# ----------------------------------------------------------------------------
+# 演示程序的 OpenCV（视频采集与界面）：自动获取源码并构建静态库
 find_package(Threads REQUIRED)
 
 # SLAM 引擎自身不依赖 OpenCV；本演示程序仅用它做视频采集与界面。
@@ -64,10 +52,7 @@ else()
 endif()
 message(STATUS "[CMake] OpenCV 源码目录: ${OPENCV_SRC_DIR}")
 
-# 强制配置 OpenCV 编译参数，仅构建 SLAM 所需的核心模块 (core, imgproc；SLAM 引擎自身不依赖 OpenCV，这些模块仅供演示程序的视频与界面使用)
-# macOS 桌面版本额外需要 videoio, imgcodecs, highgui 模块用于相机/视频捕获和 GUI 显示：
-#  - videoio 走内置 AVFoundation 后端（macOS 原生相机）
-#  - highgui 走内置 Cocoa 后端（macOS 原生窗口）
+# 演示程序使用 OpenCV 采集并显示视频，相机和窗口分别使用 AVFoundation 和 Cocoa。
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
 set(BUILD_LIST "core,imgproc,videoio,imgcodecs,highgui" CACHE STRING "List of modules to build" FORCE)
 set(BUILD_opencv_apps OFF CACHE BOOL "Build apps" FORCE)
@@ -102,15 +87,10 @@ set(WITH_QUIRC OFF CACHE BOOL "With Quirc" FORCE)
 
 add_subdirectory(${OPENCV_SRC_DIR} opencv_build)
 
-# ----------------------------------------------------------------------------
-# 3. 编译器优化选项与编译定义
-# ----------------------------------------------------------------------------
+# 编译器优化选项与编译定义
 add_compile_definitions(EIGEN_DONT_ALIGN_STATICALLY EIGEN_DISABLE_UNALIGNED_ARRAY_ASSERT EIGEN_MAX_ALIGN_BYTES=16)
 
-# Apple Clang 不支持 -march=native / -mcpu=native，按目标架构探测可用指令集，
-# 保证在 Apple Silicon (arm64) 与 Intel Mac (x86_64) 上都能最高性能运行：
-#  - arm64：NEON/Advanced SIMD 是 Apple Silicon ABI 的一部分，默认即启用，无需额外标志
-#  - x86_64：探测 AVX/AVX2 并显式启用（与 Windows 版等价）
+# arm64 使用默认 NEON，x86_64 通过编译探测选择 AVX 指令集。
 set(_MENTHA_CPU_FLAGS "")
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
     message(STATUS "[CPU Arch] 检测到 Apple Silicon (arm64)，NEON/ASIMD 默认启用 (最高性能)")
@@ -167,9 +147,7 @@ include_directories(
     ${REPO_ROOT}/MenthaAR/src/main/cpp/profiler
 )
 
-# ----------------------------------------------------------------------------
-# 4. 编译第三方优化的 g2o 静态库
-# ----------------------------------------------------------------------------
+# 编译第三方优化的 g2o 静态库
 add_library(g2o STATIC
     ${REPO_ROOT}/MenthaAR/src/main/cpp/Thirdparty/g2o/g2o/types/types_sba.h
     ${REPO_ROOT}/MenthaAR/src/main/cpp/Thirdparty/g2o/g2o/types/types_six_dof_expmap.h
@@ -260,9 +238,7 @@ target_compile_definitions(g2o PRIVATE
     EIGEN_MAX_ALIGN_BYTES=16
 )
 
-# ----------------------------------------------------------------------------
-# 5. 构建 SLAM AR 核心底层基础库 (MenthaAR_Engine)
-# ----------------------------------------------------------------------------
+# 构建 SLAM AR 核心底层基础库 (MenthaAR_Engine)
 add_library(MenthaAR_Engine STATIC
     # SLAM 核心组件
     ${REPO_ROOT}/MenthaAR/src/main/cpp/include/System.h
@@ -318,9 +294,7 @@ set_source_files_properties(
     ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/decomp.cc
     PROPERTIES COMPILE_FLAGS "-ffp-contract=off")
 
-# ----------------------------------------------------------------------------
-# 6. 构建桌面可执行文件 (MenthaAR_macOS)
-# ----------------------------------------------------------------------------
+# 构建桌面可执行文件 (MenthaAR_macOS)
 add_executable(MenthaAR_macOS ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 
 target_link_libraries(MenthaAR_macOS
@@ -334,9 +308,7 @@ target_link_libraries(MenthaAR_macOS
     Threads::Threads
 )
 
-# ----------------------------------------------------------------------------
-# 7. 构建 Benchmark 工具 (MenthaAR_Benchmark)
-# ----------------------------------------------------------------------------
+# 构建 Benchmark 工具 (MenthaAR_Benchmark)
 add_executable(MenthaAR_Benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cpp)
 
 target_link_libraries(MenthaAR_Benchmark

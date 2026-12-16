@@ -61,7 +61,6 @@ import com.orb.slam2s.util.AutoStartHelper;
 import com.orb.slam2s.util.MapManager;
 import com.orb.slam2s.util.TouchGestureHelper;
 
-
 import java.text.SimpleDateFormat;
 import java.io.File;
 import java.util.ArrayList;

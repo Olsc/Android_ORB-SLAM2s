@@ -813,7 +813,7 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         const mcv::Mat nrm(3, 1, MCV_32F, geometry);
         pMP->SetNormalAndDepth(nrm, geometry[3], geometry[4]);
 
-        // 保持发现比例为 1，避免刚加载的点被视为跟踪质量低。
+        // 新载入地图点的初始发现比例设为 1。
         const int initialObservations = point.descriptorLength != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
         pMP->IncreaseVisible(initialObservations);
         pMP->IncreaseFound(initialObservations);

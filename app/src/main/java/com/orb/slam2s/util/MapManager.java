@@ -62,7 +62,7 @@ public class MapManager {
         }
     }
 
-    // 主文件最后提交。之前的步骤失败时恢复配套文件，原地图主文件仍在原位。
+    // 最后替换地图主文件，失败时回滚配套文件。
     public static void installSavedMap(File stagedMap, File targetMap, boolean hasObjectState) throws IOException {
         String[] suffixes = hasObjectState ? new String[]{".arinfo", AR_OBJECT_STATE_EXT}
                 : new String[]{".arinfo"};

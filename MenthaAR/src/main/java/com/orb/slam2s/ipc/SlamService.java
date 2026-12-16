@@ -81,7 +81,7 @@ public class SlamService extends Service {
         return dir;
     }
 
-    // 地图中转目录：native 只认路径，PFD 内容先落到这里
+    // 地图描述符在缓存目录中转换为原生引擎读写的文件路径。
     private File getTransferDir() {
         final File dir = new File(getCacheDir(), "map_xfer");
         if (!dir.exists() && !dir.mkdirs()) {
@@ -419,7 +419,7 @@ public class SlamService extends Service {
         if (running) return;
         running = true;
         slamThread = new Thread(() -> {
-            // 提高线程优先级，降低独立进程被调度器降频的概率。
+            // 将 SLAM 处理线程设为紧急音频优先级。
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
             while (running) {
                 Runnable r;
@@ -451,7 +451,7 @@ public class SlamService extends Service {
             queueLock.notifyAll();
         }
         if (slamThread != null) {
-            // 必须等处理线程退出后再释放引擎与映射，单帧处理有界不会无限等待
+            // 等待处理线程退出后再释放引擎和共享映射。
             boolean interrupted = false;
             while (true) {
                 try {
@@ -475,8 +475,7 @@ public class SlamService extends Service {
     private void processFrameInternal(int seq, int bufIndex, int w, int h, long captureTimeNs) {
         boolean processed = false;
         try {
-            // native 处理共享内存中的帧，把 tracking/点云写回共享内存、原始位姿写进共享缓冲；
-            // MVP 与 slamDoneSeq 由下面的发布一次性写出（App 端只会看到最终结果，不会先看到原始位姿再看到融合位姿）
+            // 原生引擎处理图像，再由发布阶段写入最终位姿和完成序号。
             nativeHelper.processFrameSharedMem(bufIndex, seq, w, h);
             processed = true;
             synchronized (poseFusion) {
@@ -485,7 +484,7 @@ public class SlamService extends Service {
             }
         } catch (Exception e) {
             Log.e(TAG, "处理共享内存帧异常: " + e.getMessage());
-            // 发布失败时仍要推进序号，否则 App 端背压会在两帧后永久停发
+            // 融合结果发布失败时回退到原始位姿，推进完成序号。
             if (processed) {
                 try { nativeHelper.publishRawArPose(); } catch (Exception ignored) {}
             }

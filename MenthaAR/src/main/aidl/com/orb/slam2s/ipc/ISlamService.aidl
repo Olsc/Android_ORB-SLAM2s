@@ -26,16 +26,15 @@ package com.orb.slam2s.ipc;
 
 import android.os.ParcelFileDescriptor;
 
-// App 与 SLAM 服务进程之间的控制通道，帧数据与结果走共享内存。
-// 服务可能位于另一个 APK（com.mentha.ar），不能共享文件路径：资源目录由服务自管，地图经 PFD 传输。
+// SLAM 控制通道。图像和结果走共享内存，地图经 PFD 传输。
 interface ISlamService {
-    // 低频耗时操作，oneway 调用不占用调用方 binder 线程；资源目录由服务端自管
+    // 在服务进程异步初始化引擎和本地资源。
     oneway void initSLAM();
 
     // 共享内存 attach：低频（仅创建缓冲/分辨率变化时），保持同步以便确认映射成功
     boolean attachFrameBuffer(in ParcelFileDescriptor pfd, int size);
 
-    // 每帧路径：oneway 投递帧序号，SLAM 进程内部专用线程处理，binder 线程不被占用
+    // 异步投递共享内存中的帧，由服务端处理线程接收。
     oneway void processFrame(int seq, int bufIndex, int width, int height);
 
     oneway void detectPlane();
@@ -61,7 +60,7 @@ interface ISlamService {
                                   long captureTimeNs, int mountDegrees, boolean frontFacing);
     boolean readHoldView(int seq, long targetTimeNs, out float[] view);
 
-    // 追加事务以保持旧客户端的事务编号。新版客户端在后台线程等待实际完成结果。
+    // 新事务追加在末尾以保留旧编号，客户端在后台等待地图操作结果。
     int getMapProtocolVersion();
     boolean saveMapAndWait(in ParcelFileDescriptor mapOut, in ParcelFileDescriptor arInfoOut);
     boolean loadMapAndWait(in ParcelFileDescriptor mapIn, in ParcelFileDescriptor arInfoIn, int mapId, boolean append);

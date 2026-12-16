@@ -85,8 +85,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     private int mCurrentCameraIndex = -1;
     private boolean mSwitchingCamera;
 
-    // 画面镜像/相机画面开关，仅作用于显示端并持久化，下次启动自动恢复；
-    // 送往 SLAM 的灰度帧始终是相机原始像素，因此这些开关不改变地图坐标系与 MenthaAR 输出。
+    // 镜像和预览开关只作用于显示并持久化，SLAM 始终接收相机原始灰度帧。
     private volatile boolean mMirrorVertical;
     private volatile boolean mMirrorHorizontal;
     private volatile boolean mCameraPreviewEnabled;
@@ -100,8 +99,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     private volatile DisplayCorrection mDisplayCorrection;
     private volatile DisplayCorrectionListener mDisplayCorrectionListener;
 
-    // 屏幕当前朝向(Surface.ROTATION_*)，由显示监听实时刷新；分析线程每帧读取。
-    // 相机原始帧与设备坐标系固定不变，屏幕转动只改变"原始帧到屏幕"的显示矫正，不触碰 SLAM 输入。
+    // 显示监听更新屏幕朝向，逐帧计算相机到屏幕的变换。
     private volatile int mDisplayRotation = Surface.ROTATION_0;
     private DisplayManager.DisplayListener mDisplayListener;
 
@@ -250,7 +248,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         return mCameraPreviewEnabled;
     }
 
-    // 按显示方向尺寸准备预览位图(90/270 矫正后长宽互换需重建)，调用前须持有 mSyncLock 防止 GL 线程上传旧位图
+    // 持 mSyncLock 按显示尺寸准备预览位图，和 GL 上传互斥。
     private void ensureCacheBitmap(int width, int height) {
         if (mCacheBitmap != null && !mCacheBitmap.isRecycled()
                 && mCacheBitmap.getWidth() == width && mCacheBitmap.getHeight() == height) {
@@ -525,7 +523,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         requestRender();
     }
 
-    // 布局尺寸在屏幕转动后一定会变化：再读一次朝向，作为显示监听读到旧值时的兜底
+    // 布局尺寸变化后重新读取屏幕朝向。
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -646,13 +644,13 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             bitmap.eraseColor(0xFF000000);
             mImageTextureId = GLUtils.loadTexture(bitmap, 0);
             if (mCameraPreviewEnabled && mMenthaAR != null) {
-            mMenthaAR.setPreviewTimeNs(bitmapTimeNs);
-            if (bitmapCorrection != null && uploadedCorrection != bitmapCorrection) {
-                uploadedCorrection = bitmapCorrection;
-                postDisplayCorrection(bitmapCorrection);
+                mMenthaAR.setPreviewTimeNs(bitmapTimeNs);
+                if (bitmapCorrection != null && uploadedCorrection != bitmapCorrection) {
+                    uploadedCorrection = bitmapCorrection;
+                    postDisplayCorrection(bitmapCorrection);
+                }
             }
-        }
-        mImageTextureW = bitmap.getWidth();
+            mImageTextureW = bitmap.getWidth();
             mImageTextureH = bitmap.getHeight();
             bitmap.recycle();
 
@@ -704,7 +702,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                 if (hasResult && pcChanged) {
                     final int points = mMenthaAR.readPointCloud(mPointCloudBuffer);
                     mPointCloudPoints = points;
-                    // 读到数据才推进版本号，读取被服务端重写打断时下一帧重试，不会丢一整帧点云。
+                    // 成功读取后更新点云版本，读取失败时下一帧重试。
                     if (points > 0) {
                         mPointCloudSeq = result.pointCloudId;
                     }
@@ -723,8 +721,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                     mVPMatrix[10] = -mVPMatrix[10];
                     mVPMatrix[11] = -mVPMatrix[11];
 
-                    // 显示层矫正(方向/镜像)左乘到投影矩阵：与预览位图的矫正严格等价，
-                    // 因此点云始终与屏上所见画面逐像素对齐，而与 SLAM 内部坐标系无关
+                    // 投影矩阵应用与预览一致的旋转和镜像，使点云与画面对齐。
                     final DisplayCorrection correction = mDisplayCorrection;
                     float[] drawMatrix = mVPMatrix;
                     if (correction != null && correction.needsCorrection()) {

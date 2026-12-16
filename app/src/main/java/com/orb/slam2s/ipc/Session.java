@@ -85,14 +85,13 @@ final class Session {
             if (!bindRequested) return;
             final ISlamService s = ISlamService.Stub.asInterface(binder);
             Log.i(TAG, "SLAM 服务已连接");
-            // 每次（重）连接都重新初始化引擎：服务进程可能是被系统重建的全新实例。
-            // 服务端 initSLAM 幂等，重复下发是安全的。
+            // 每次连接均发送幂等的引擎初始化指令。
             try {
                 s.initSLAM();
             } catch (RemoteException e) {
                 Log.e(TAG, "初始化 SLAM 失败: " + e.getMessage());
             }
-            // service 在初始化指令下发后才发布：帧提交一定排在 initSLAM 后
+            // 先发送初始化指令，再发布服务引用。
             try {
                 timedPose = s.getPoseProtocolVersion() >= 1;
             } catch (RemoteException | RuntimeException oldService) {
@@ -100,7 +99,7 @@ final class Session {
             }
             service = s;
             framesAllowed = false;
-            // 新服务进程没有旧共享内存映射：标记待重连，下一帧提交时重新交出 fd（不在主线程做 Binder 调用）
+            // 标记共享缓冲需要重新挂接，由送帧线程传递文件描述符。
             synchronized (frameLock) {
                 if (frameBuffer != null) {
                     attachPending = true;
@@ -313,7 +312,7 @@ final class Session {
         }
     }
 
-    // 地图文件由本进程打开，服务端经 PFD 读写；服务可能在另一个 APK，访问不到本 App 的私有路径。
+    // 客户端创建暂存文件，通过 PFD 向服务传递写入目标。
     MenthaAR.MapStatus saveMap(String path, float[] objectState) {
         ISlamService s = service;
         MenthaAR.MapStatus status = checkMapProtocol(s);
@@ -348,6 +347,7 @@ final class Session {
         }
     }
 
+    // 以已成功加载的数量作为地图 ID，首次成功加载时替换当前地图。
     MenthaAR.MapStatus loadMaps(List<String> paths, List<String> loaded) {
         ISlamService s = service;
         MenthaAR.MapStatus status = checkMapProtocol(s);
@@ -425,7 +425,7 @@ final class Session {
         if (frame == null) return false;
         synchronized (frameLock) {
             if (frameBuffer == null || service == null) return false;
-            // 期间共享内存若被重建（分辨率变化）或已有新帧提交，该槽位作废
+            // 校验帧序号与共享缓冲的尺寸。
             if (frame.seq != lastSeq + 1
                     || frameBuffer.frameWidth() != frame.width
                     || frameBuffer.frameHeight() != frame.height) {
@@ -507,7 +507,7 @@ final class Session {
         if (frameBuffer == null) return 0;
 
         final int seq = lastSeq + 1;
-        // 背压：目标缓冲（seq & 1）必须空闲，即 SLAM 已完成 seq-2。落后时丢帧，不覆盖正在处理的缓冲
+        // SLAM 完成 seq - 2 后，目标缓冲槽才可复用。
         if (frameBuffer.readSlamDoneSeq() < seq - 2) {
             return 0;
         }
