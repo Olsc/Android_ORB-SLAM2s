@@ -34,10 +34,12 @@ import android.os.RemoteException;
 import android.util.Log;
 
 import com.orb.slam2s.BuildConfig;
+import com.orb.slam2s.util.MapManager;
 
 import java.io.File;
-import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.List;
 
 // SDK 内部实现：服务绑定、控制指令下发、共享内存收发帧与结果。
 final class Session {
@@ -312,55 +314,64 @@ final class Session {
     }
 
     // 地图文件由本进程打开，服务端经 PFD 读写；服务可能在另一个 APK，访问不到本 App 的私有路径。
-    void saveMap(String path) {
+    MenthaAR.MapStatus saveMap(String path, float[] objectState) {
         ISlamService s = service;
-        if (s == null || path == null) return;
-        final File arInfo = new File(path + ".arinfo");
-        ParcelFileDescriptor mapOut = null;
-        ParcelFileDescriptor arInfoOut = null;
+        MenthaAR.MapStatus status = checkMapProtocol(s);
+        if (status != MenthaAR.MapStatus.SUCCESS) return status;
         try {
-            mapOut = ParcelFileDescriptor.open(new File(path),
-                    ParcelFileDescriptor.MODE_WRITE_ONLY | ParcelFileDescriptor.MODE_CREATE
-                            | ParcelFileDescriptor.MODE_TRUNCATE);
-            arInfoOut = ParcelFileDescriptor.open(arInfo,
-                    ParcelFileDescriptor.MODE_WRITE_ONLY | ParcelFileDescriptor.MODE_CREATE
-                            | ParcelFileDescriptor.MODE_TRUNCATE);
-            s.saveMap(mapOut, arInfoOut);
-        } catch (FileNotFoundException | RemoteException e) {
-            Log.e(TAG, "保存地图失败: " + e.getMessage());
-        } finally {
-            // Binder 已复制描述符，本地副本发送后即可关闭
-            closeQuietly(mapOut);
-            closeQuietly(arInfoOut);
-        }
-    }
-
-    void loadMap(String path, int mapId, boolean append) {
-        ISlamService s = service;
-        if (s == null || path == null) return;
-        final File arInfo = new File(path + ".arinfo");
-        ParcelFileDescriptor mapIn = null;
-        ParcelFileDescriptor arInfoIn = null;
-        try {
-            mapIn = ParcelFileDescriptor.open(new File(path), ParcelFileDescriptor.MODE_READ_ONLY);
-            if (arInfo.exists()) {
-                arInfoIn = ParcelFileDescriptor.open(arInfo, ParcelFileDescriptor.MODE_READ_ONLY);
+            File target = new File(path).getAbsoluteFile();
+            File parent = target.getParentFile();
+            if (parent == null || (!parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory())) {
+                return MenthaAR.MapStatus.FAILED;
             }
-            s.loadMapWithId(mapIn, arInfoIn, mapId, append);
-        } catch (FileNotFoundException | RemoteException e) {
-            Log.e(TAG, "加载地图失败: " + e.getMessage());
-        } finally {
-            closeQuietly(mapIn);
-            closeQuietly(arInfoIn);
+            File staged = File.createTempFile(".map-", ".tmp", parent);
+            File stagedInfo = new File(staged.getPath() + ".arinfo");
+            try {
+                int mode = ParcelFileDescriptor.MODE_WRITE_ONLY | ParcelFileDescriptor.MODE_CREATE;
+                try (ParcelFileDescriptor mapOut = ParcelFileDescriptor.open(staged, mode);
+                     ParcelFileDescriptor arInfoOut = ParcelFileDescriptor.open(stagedInfo, mode)) {
+                    if (!s.saveMapAndWait(mapOut, arInfoOut)) return MenthaAR.MapStatus.FAILED;
+                    mapOut.getFileDescriptor().sync();
+                    arInfoOut.getFileDescriptor().sync();
+                }
+                if (objectState != null) MapManager.writeArObjectState(staged.getPath(), objectState);
+                MapManager.installSavedMap(staged, target, objectState != null);
+                return MenthaAR.MapStatus.SUCCESS;
+            } finally {
+                staged.delete();
+                stagedInfo.delete();
+                if (objectState != null) new File(staged.getPath() + MapManager.AR_OBJECT_STATE_EXT).delete();
+            }
+        } catch (IOException | RemoteException | RuntimeException e) {
+            Log.e(TAG, "保存地图失败", e);
+            return MenthaAR.MapStatus.FAILED;
         }
     }
 
-    private static void closeQuietly(ParcelFileDescriptor pfd) {
-        if (pfd == null) return;
+    MenthaAR.MapStatus loadMaps(List<String> paths, List<String> loaded) {
+        ISlamService s = service;
+        MenthaAR.MapStatus status = checkMapProtocol(s);
+        if (status != MenthaAR.MapStatus.SUCCESS) return status;
+        for (String path : paths) {
+            if (s != service) break;
+            File arInfo = new File(path + ".arinfo");
+            try (ParcelFileDescriptor mapIn = ParcelFileDescriptor.open(new File(path), ParcelFileDescriptor.MODE_READ_ONLY);
+                 ParcelFileDescriptor arInfoIn = arInfo.exists()
+                         ? ParcelFileDescriptor.open(arInfo, ParcelFileDescriptor.MODE_READ_ONLY) : null) {
+                if (s.loadMapAndWait(mapIn, arInfoIn, loaded.size(), !loaded.isEmpty())) loaded.add(path);
+            } catch (IOException | RemoteException | RuntimeException e) {
+                Log.e(TAG, "加载地图失败: " + path, e);
+            }
+        }
+        return loaded.size() == paths.size() ? MenthaAR.MapStatus.SUCCESS : MenthaAR.MapStatus.FAILED;
+    }
+
+    private static MenthaAR.MapStatus checkMapProtocol(ISlamService service) {
+        if (service == null) return MenthaAR.MapStatus.FAILED;
         try {
-            pfd.close();
-        } catch (java.io.IOException ignored) {
-            // 已关闭
+            return service.getMapProtocolVersion() >= 1 ? MenthaAR.MapStatus.SUCCESS : MenthaAR.MapStatus.UPDATE_SERVICE;
+        } catch (RemoteException | RuntimeException e) {
+            return service.asBinder().isBinderAlive() ? MenthaAR.MapStatus.UPDATE_SERVICE : MenthaAR.MapStatus.FAILED;
         }
     }
 
@@ -383,8 +394,7 @@ final class Session {
             if (seq <= 0) return false;
             final int index = seq & 1;
             if (!frameBuffer.writeFrame(gray, index, width, height)) return false;
-            commitFrameLocked(seq, index, width, height, captureTimeNs);
-            return true;
+            return commitFrameLocked(seq, index, width, height, captureTimeNs);
         }
     }
 
@@ -432,8 +442,7 @@ final class Session {
                     return false;
                 }
             }
-            commitFrameLocked(frame.seq, frame.bufferIndex, frame.width, frame.height, captureTimeNs);
-            return true;
+            return commitFrameLocked(frame.seq, frame.bufferIndex, frame.width, frame.height, captureTimeNs);
         }
     }
 
@@ -506,19 +515,21 @@ final class Session {
     }
 
     // 持 frameLock：写入帧序号并以单向 Binder 投递，不阻塞调用线程。
-    private void commitFrameLocked(int seq, int bufferIndex, int width, int height, long captureTimeNs) {
+    private boolean commitFrameLocked(int seq, int bufferIndex, int width, int height, long captureTimeNs) {
+        final ISlamService s = service;
+        if (s == null) return false;
         frameBuffer.writeUiWriteSeq(seq);
         lastSeq = seq;
-        final ISlamService s = service;
-        if (s == null) return;
         try {
             if (timedPose) {
                 s.processTimedFrame(seq, bufferIndex, width, height, captureTimeNs, mountDegrees, frontFacing);
             } else {
                 s.processFrame(seq, bufferIndex, width, height);
             }
+            return true;
         } catch (RemoteException e) {
             Log.e(TAG, "投递帧失败: " + e.getMessage());
+            return false;
         }
     }
 

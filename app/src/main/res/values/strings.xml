@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">MenthaAR</string>
     <string name="btn_ar_object">AR Object</string>
     <string name="btn_save">Save</string>
@@ -42,6 +42,12 @@
     <string name="map_stats_plane_no">No</string>
     <string name="hint_map_saved">Map saved: %1$s</string>
     <string name="hint_map_loaded">Map loaded: %1$s</string>
+    <!-- Locales without these translations use the default English map messages. -->
+    <string name="hint_map_save_failed" tools:ignore="MissingTranslation">Could not save the map.</string>
+    <string name="hint_map_load_failed" tools:ignore="MissingTranslation">Could not load the map.</string>
+    <string name="hint_maps_partially_loaded" tools:ignore="MissingTranslation">Map load incomplete (%1$d/%2$d).</string>
+    <string name="hint_map_update_service" tools:ignore="MissingTranslation">Update MenthaAR Service to save or load maps.</string>
+    <string name="hint_map_operation_in_progress" tools:ignore="MissingTranslation">A map operation is in progress.</string>
     <plurals name="hint_maps_loaded">
         <item quantity="one">Loaded %1$d map</item>
         <item quantity="other">Loaded %1$d maps</item>

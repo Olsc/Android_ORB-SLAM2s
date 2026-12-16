@@ -34,6 +34,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 // SLAM 独立后台服务：在独立高优先级线程中执行单目特征提取与位姿跟踪
 // 姿态辅助融合也在本进程完成，App 只通过共享内存读取最终 AR 位姿
@@ -86,9 +90,8 @@ public class SlamService extends Service {
         return dir;
     }
 
-    // src 不存在则什么也不写（对端文件保持为空）
     private static void copyToPfd(File src, ParcelFileDescriptor dst) throws IOException {
-        if (dst == null || !src.exists()) return;
+        if (dst == null) return;
         try (InputStream in = new FileInputStream(src);
              OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(dst.dup())) {
             copyStream(in, out);
@@ -116,6 +119,74 @@ public class SlamService extends Service {
         } catch (IOException ignored) {
             // 对端已关闭
         }
+    }
+
+    private FutureTask<Boolean> queueMapTask(ParcelFileDescriptor map, ParcelFileDescriptor arInfo,
+                                             Callable<Boolean> operation) {
+        FutureTask<Boolean> task = new FutureTask<Boolean>(() -> {
+            try {
+                return operation.call();
+            } catch (Exception e) {
+                Log.e(TAG, "地图操作失败", e);
+                return false;
+            }
+        }) {
+            @Override
+            protected void done() {
+                closeQuietly(map);
+                closeQuietly(arInfo);
+            }
+        };
+        if (!postTask(task)) task.cancel(false);
+        return task;
+    }
+
+    private static boolean awaitMapTask(FutureTask<Boolean> task) {
+        try {
+            return task.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException | CancellationException e) {
+            Log.w(TAG, "地图操作未完成", e);
+            return false;
+        }
+    }
+
+    private FutureTask<Boolean> queueMapSave(ParcelFileDescriptor mapOut, ParcelFileDescriptor arInfoOut) {
+        return queueMapTask(mapOut, arInfoOut, () -> {
+            if (nativeHelper == null || mapOut == null) return false;
+            final File tmp = File.createTempFile("save-", ".bin", getTransferDir());
+            final File tmpInfo = new File(tmp.getPath() + ".arinfo");
+            try {
+                if (!nativeHelper.saveMap(tmp.getAbsolutePath())) return false;
+                copyToPfd(tmp, mapOut);
+                copyToPfd(tmpInfo, arInfoOut);
+                return true;
+            } finally {
+                tmp.delete();
+                tmpInfo.delete();
+            }
+        });
+    }
+
+    private FutureTask<Boolean> queueMapLoad(ParcelFileDescriptor mapIn, ParcelFileDescriptor arInfoIn,
+                                             int mapId, boolean append) {
+        return queueMapTask(mapIn, arInfoIn, () -> {
+            if (nativeHelper == null || mapIn == null) return false;
+            final File tmp = File.createTempFile("load-", ".bin", getTransferDir());
+            final File tmpInfo = new File(tmp.getPath() + ".arinfo");
+            try {
+                copyFromPfd(mapIn, tmp);
+                if (arInfoIn != null) copyFromPfd(arInfoIn, tmpInfo);
+                if (!nativeHelper.loadMapWithId(tmp.getAbsolutePath(), mapId, append)) return false;
+                if (!append) poseFusion.resetAlignment();
+                return true;
+            } finally {
+                tmp.delete();
+                tmpInfo.delete();
+            }
+        });
     }
 
     private final ISlamService.Stub binder = new ISlamService.Stub() {
@@ -203,56 +274,29 @@ public class SlamService extends Service {
 
         @Override
         public void saveMap(final ParcelFileDescriptor mapOut, final ParcelFileDescriptor arInfoOut) {
-            // 与帧处理串行执行，SaveMap 会遍历全部 KF/MP 并可能补齐描述子，不可与跟踪并发。
-            postTask(() -> {
-                final File tmp = new File(getTransferDir(), "save.bin");
-                try {
-                    if (nativeHelper != null) {
-                        nativeHelper.saveMap(tmp.getAbsolutePath());
-                        copyToPfd(tmp, mapOut);
-                        copyToPfd(new File(tmp.getPath() + ".arinfo"), arInfoOut);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "保存地图失败: " + e.getMessage(), e);
-                } finally {
-                    closeQuietly(mapOut);
-                    closeQuietly(arInfoOut);
-                    //noinspection ResultOfMethodCallIgnored
-                    tmp.delete();
-                    //noinspection ResultOfMethodCallIgnored
-                    new File(tmp.getPath() + ".arinfo").delete();
-                }
-            });
+            queueMapSave(mapOut, arInfoOut);
         }
 
         @Override
         public void loadMapWithId(final ParcelFileDescriptor mapIn, final ParcelFileDescriptor arInfoIn,
                                   final int mapId, final boolean append) {
-            // 与帧处理串行执行，加载会重建当前地图；native 侧 gProcessingFrames 提供第二重互斥。
-            postTask(() -> {
-                final File tmp = new File(getTransferDir(), "load_" + mapId + ".bin");
-                final File tmpInfo = new File(tmp.getPath() + ".arinfo");
-                try {
-                    if (nativeHelper != null) {
-                        copyFromPfd(mapIn, tmp);
-                        // 不存在 .arinfo 时必须清除残留文件，否则会误用旧平面信息
-                        //noinspection ResultOfMethodCallIgnored
-                        tmpInfo.delete();
-                        if (arInfoIn != null) copyFromPfd(arInfoIn, tmpInfo);
-                        if (!append) poseFusion.resetAlignment();
-                        nativeHelper.loadMapWithId(tmp.getAbsolutePath(), mapId, append);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "加载地图失败: " + e.getMessage(), e);
-                } finally {
-                    closeQuietly(mapIn);
-                    closeQuietly(arInfoIn);
-                    //noinspection ResultOfMethodCallIgnored
-                    tmp.delete();
-                    //noinspection ResultOfMethodCallIgnored
-                    tmpInfo.delete();
-                }
-            });
+            queueMapLoad(mapIn, arInfoIn, mapId, append);
+        }
+
+        @Override
+        public int getMapProtocolVersion() {
+            return 1;
+        }
+
+        @Override
+        public boolean saveMapAndWait(ParcelFileDescriptor mapOut, ParcelFileDescriptor arInfoOut) {
+            return awaitMapTask(queueMapSave(mapOut, arInfoOut));
+        }
+
+        @Override
+        public boolean loadMapAndWait(ParcelFileDescriptor mapIn, ParcelFileDescriptor arInfoIn,
+                                      int mapId, boolean append) {
+            return awaitMapTask(queueMapLoad(mapIn, arInfoIn, mapId, append));
         }
 
         @Override
@@ -421,6 +465,9 @@ public class SlamService extends Service {
             slamThread = null;
         }
         synchronized (queueLock) {
+            for (Runnable task : taskQueue) {
+                if (task instanceof FutureTask<?>) ((FutureTask<?>) task).cancel(false);
+            }
             taskQueue.clear();
         }
     }

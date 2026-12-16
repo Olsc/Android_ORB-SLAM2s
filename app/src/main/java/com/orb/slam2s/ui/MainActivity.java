@@ -466,7 +466,16 @@ public class MainActivity extends ComponentActivity
         Log.i(TAG, "打开服务包设置页: " + opened);
     }
 
+    private boolean mMapOperationInProgress;
+
+    private boolean isMapOperationInProgress() {
+        if (!mMapOperationInProgress) return false;
+        showToast(getString(R.string.hint_map_operation_in_progress));
+        return true;
+    }
+
     private void showSaveMapDialog() {
+        if (isMapOperationInProgress()) return;
         final EditText input = new EditText(this);
         input.setHint(getString(R.string.input_map_name));
 
@@ -491,20 +500,57 @@ public class MainActivity extends ComponentActivity
                 .setView(inputBox)
                 .setPositiveButton(getString(R.string.btn_save), (dialog, which) -> {
                     String mapName = input.getText().toString().trim();
-                    if (mapName.isEmpty()) mapName = defaultName;
-
-                    final String resDir = getSlamDir().getAbsolutePath() + "/maps/" + mapName + ".bin";
-                    if (mMenthaAR != null) {
-                        mMenthaAR.saveMap(resDir);
-                        // 缩放与方向由渲染层持有，随地图一并保存，读取后才能还原
-                        if (mModelRenderer != null) {
-                            MapManager.writeArObjectState(resDir, mModelRenderer.getObjectState());
-                        }
-                    }
-                    showToast(getString(R.string.hint_map_saved, mapName));
+                    saveMap(mapName.isEmpty() ? defaultName : mapName);
                 })
                 .setNegativeButton(getString(R.string.button_cancel), null)
                 .show();
+    }
+
+    private void saveMap(String mapName) {
+        if (isMapOperationInProgress()) return;
+        if (mMenthaAR == null || mapName.indexOf('/') >= 0 || mapName.indexOf('\\') >= 0) {
+            showToast(getString(R.string.hint_map_save_failed));
+            return;
+        }
+        String path = new File(new File(getSlamDir(), "maps"), mapName + ".bin").getPath();
+        float[] objectState = mModelRenderer == null ? null : mModelRenderer.getObjectState();
+        mMapOperationInProgress = true;
+        mMenthaAR.saveMap(path, objectState, status -> {
+            mMapOperationInProgress = false;
+            if (isFinishing() || isDestroyed()) return;
+            if (status == MenthaAR.MapStatus.SUCCESS) {
+                showToast(getString(R.string.hint_map_saved, mapName));
+            } else {
+                showToast(getString(status == MenthaAR.MapStatus.UPDATE_SERVICE
+                        ? R.string.hint_map_update_service : R.string.hint_map_save_failed));
+            }
+        });
+    }
+
+    private void loadMaps(List<String> paths, String singleMapName) {
+        if (isMapOperationInProgress()) return;
+        if (mMenthaAR == null) {
+            showToast(getString(R.string.hint_map_load_failed));
+            return;
+        }
+        mMapOperationInProgress = true;
+        mMenthaAR.loadMaps(paths, (status, loadedPaths) -> {
+            mMapOperationInProgress = false;
+            if (isFinishing() || isDestroyed()) return;
+            int loadedCount = loadedPaths.size();
+            if (loadedCount > 0) restoreArObjectStates(loadedPaths);
+            if (status == MenthaAR.MapStatus.UPDATE_SERVICE) {
+                showToast(getString(R.string.hint_map_update_service));
+            } else if (loadedCount == 0) {
+                showToast(getString(R.string.hint_map_load_failed));
+            } else if (loadedCount < paths.size()) {
+                showToast(getString(R.string.hint_maps_partially_loaded, loadedCount, paths.size()));
+            } else if (singleMapName != null) {
+                showToast(getString(R.string.hint_map_loaded, singleMapName));
+            } else {
+                showToast(getResources().getQuantityString(R.plurals.hint_maps_loaded, loadedCount, loadedCount));
+            }
+        });
     }
 
     // 按 loadMaps 分配地图 ID 的顺序（0,1,2...）还原每张地图保存的 AR 物体缩放与方向
@@ -517,6 +563,7 @@ public class MainActivity extends ComponentActivity
     }
 
     private void showMapListDialog(final boolean showManage) {
+        if (isMapOperationInProgress()) return;
         final ArrayList<MapManager.MapInfo> maps = mMapManager.getAllMaps();
 
         if (maps.isEmpty()) {
@@ -542,12 +589,7 @@ public class MainActivity extends ComponentActivity
                                 paths.add(getSlamDir().getAbsolutePath() + "/maps/" + maps.get(i).name + ".bin");
                             }
                         }
-                        if (!paths.isEmpty()) {
-                            if (mMenthaAR != null) mMenthaAR.loadMaps(paths);
-                            restoreArObjectStates(paths);
-                            final int loadedCount = paths.size();
-                            showToast(getResources().getQuantityString(R.plurals.hint_maps_loaded, loadedCount, loadedCount));
-                        }
+                        if (!paths.isEmpty()) loadMaps(paths, null);
                     })
                     .setNeutralButton(getString(R.string.button_cancel), null)
                     .show();
@@ -572,9 +614,7 @@ public class MainActivity extends ComponentActivity
                     switch (which) {
                         case 0:
                             final String mapPath = getSlamDir().getAbsolutePath() + "/maps/" + mapInfo.name + ".bin";
-                            if (mMenthaAR != null) mMenthaAR.loadMap(mapPath);
-                            restoreArObjectStates(java.util.Collections.singletonList(mapPath));
-                            showToast(getString(R.string.hint_map_loaded, mapInfo.name));
+                            loadMaps(java.util.Collections.singletonList(mapPath), mapInfo.name);
                             break;
                         case 1:
                             new AlertDialog.Builder(MainActivity.this)

@@ -271,7 +271,6 @@ public final class PoseFusion {
         }
 
         mPrevNonVision = false;
-        mHolding = false;
         mBlendActive = false;
         if (mHasLastPose && !mHoldUnavailableLogged) {
             mHoldUnavailableLogged = true;

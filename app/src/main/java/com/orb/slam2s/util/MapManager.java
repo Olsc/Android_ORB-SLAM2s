@@ -16,13 +16,17 @@
 package com.orb.slam2s.util;
 
 import android.content.Context;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.util.Log;
 
 import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FileWriter;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -50,11 +54,54 @@ public class MapManager {
     }
 
     // 写入 AR 物体用户状态：state = {缩放系数, 水平旋转角, 俯仰角}
-    public static void writeArObjectState(String mapBinPath, float[] state) {
-        try (FileWriter w = new FileWriter(mapBinPath + AR_OBJECT_STATE_EXT, false)) {
-            w.write("1 " + state[0] + " " + state[1] + " " + state[2]);
-        } catch (Exception e) {
-            Log.w(TAG, "保存 AR 物体状态失败: " + e.getMessage());
+    public static void writeArObjectState(String mapBinPath, float[] state) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(mapBinPath + AR_OBJECT_STATE_EXT)) {
+            String value = "1 " + state[0] + " " + state[1] + " " + state[2];
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
+    }
+
+    // 主文件最后提交。之前的步骤失败时恢复配套文件，原地图主文件仍在原位。
+    public static void installSavedMap(File stagedMap, File targetMap, boolean hasObjectState) throws IOException {
+        String[] suffixes = hasObjectState ? new String[]{".arinfo", AR_OBJECT_STATE_EXT}
+                : new String[]{".arinfo"};
+        File[] backups = new File[suffixes.length];
+        boolean[] installed = new boolean[suffixes.length];
+        try {
+            for (int i = 0; i < suffixes.length; i++) {
+                File target = new File(targetMap.getPath() + suffixes[i]);
+                if (target.exists()) {
+                    if (!target.isFile()) throw new IOException("Invalid map sidecar: " + target);
+                    File backup = new File(stagedMap.getPath() + suffixes[i] + ".bak");
+                    Os.rename(target.getPath(), backup.getPath());
+                    backups[i] = backup;
+                }
+                Os.rename(stagedMap.getPath() + suffixes[i], target.getPath());
+                installed[i] = true;
+            }
+            Os.rename(stagedMap.getPath(), targetMap.getPath());
+        } catch (ErrnoException | IOException e) {
+            IOException failure = new IOException("Failed to install map: " + targetMap, e);
+            for (int i = suffixes.length - 1; i >= 0; i--) {
+                String targetPath = targetMap.getPath() + suffixes[i];
+                try {
+                    if (backups[i] != null) {
+                        Os.rename(backups[i].getPath(), targetPath);
+                    } else if (installed[i]) {
+                        File target = new File(targetPath);
+                        if (!target.delete() && target.exists()) {
+                            throw new IOException("Failed to remove incomplete map sidecar: " + target);
+                        }
+                    }
+                } catch (ErrnoException | IOException restoreError) {
+                    failure.addSuppressed(restoreError);
+                }
+            }
+            throw failure;
+        }
+        for (File backup : backups) {
+            if (backup != null && !backup.delete()) Log.w(TAG, "无法删除地图备份: " + backup);
         }
     }
 

@@ -60,4 +60,9 @@ interface ISlamService {
     oneway void processTimedFrame(int seq, int bufIndex, int width, int height,
                                   long captureTimeNs, int mountDegrees, boolean frontFacing);
     boolean readHoldView(int seq, long targetTimeNs, out float[] view);
+
+    // 追加事务以保持旧客户端的事务编号。新版客户端在后台线程等待实际完成结果。
+    int getMapProtocolVersion();
+    boolean saveMapAndWait(in ParcelFileDescriptor mapOut, in ParcelFileDescriptor arInfoOut);
+    boolean loadMapAndWait(in ParcelFileDescriptor mapIn, in ParcelFileDescriptor arInfoIn, int mapId, boolean append);
 }

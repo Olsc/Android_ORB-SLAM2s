@@ -78,7 +78,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     private int mImageTextureW, mImageTextureH; // 当前纹理尺寸，与预览位图不一致时重建
 
     private Camera2Capture mCapture;
-    private volatile Camera2Capture.Listener mCaptureListener;
+    private Camera2Capture.Listener mCaptureListener;
     private final FrameConverter mFrameConverter = new FrameConverter();
     private ExecutorService mIpcSendExecutor;
     private List<CameraInfo> mAvailableCameraInfos = Collections.emptyList();
@@ -477,11 +477,13 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                 final Camera2Capture.Listener capture = mCaptureListener;
                 mIpcSendExecutor.execute(() -> {
                     try {
-                        if (mCaptureListener != capture) return;
-                        client.submitFrame(frame, captureTimeNs);
-                        if (mPendingDetectPlane) {
-                            mPendingDetectPlane = false;
-                            client.detectPlane();
+                        // 与切换相机、下发安装参数使用同一把锁。
+                        synchronized (mSyncLock) {
+                            if (mCaptureListener != capture || !client.submitFrame(frame, captureTimeNs)) return;
+                            if (mPendingDetectPlane) {
+                                mPendingDetectPlane = false;
+                                client.detectPlane();
+                            }
                         }
                     } catch (Exception e) {
                         Log.e(TAG, "异步投递帧异常", e);

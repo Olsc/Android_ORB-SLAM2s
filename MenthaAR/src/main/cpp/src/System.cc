@@ -599,7 +599,7 @@ std::vector<MapPoint*> System::GetAllMapPoints()
     return allPoints;
 }
 
-void System::SaveMap(const std::string &filename, int maxMapPoints)
+bool System::SaveMap(const std::string &filename, int maxMapPoints)
 {
     // 二进制序列化：保存完整的KF和MP信息以提高重定位精度
     LOGD("保存地图: 开始保存地图到 %s (特征点上限=%d)", filename.c_str(), maxMapPoints);
@@ -639,7 +639,7 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
     std::ofstream ofs(filename, std::ios::binary);
     if(!ofs.is_open()){
         LOGE("保存地图: 无法打开文件 %s", filename.c_str());
-        return;
+        return false;
     }
     const uint32_t magic = SYSTEM_MAP_FILE_MAGIC;
     const uint32_t version = SYSTEM_MAP_FILE_VERSION;
@@ -682,17 +682,24 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
         ofs.write(reinterpret_cast<const char*>(&maxd), sizeof(maxd));
     }
     ofs.close();
+    if (!ofs) {
+        LOGE("保存地图: 写入失败 %s", filename.c_str());
+        return false;
+    }
     LOGD("保存地图: 完成写入 %s (KF=%u, MP=%u)", filename.c_str(), nKFs, nMPs);
+    return true;
 }
 
 bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
 {
     LOGD("加载地图: %s (ID=%d, 追加=%d)", filename.c_str(), mapId, bAppend);
-    std::ifstream ifs(filename, std::ios::binary);
+    std::ifstream ifs(filename, std::ios::binary | std::ios::ate);
     if(!ifs.is_open()){
         LOGE("加载地图: 无法打开文件 %s", filename.c_str());
         return false;
     }
+    const std::streamoff fileSize = ifs.tellg();
+    ifs.seekg(0);
     uint32_t magic=0, version=0;
     uint32_t nKFs=0, nMPs=0;
     if(!ifs.read(reinterpret_cast<char*>(&magic), sizeof(magic)) ||
@@ -739,6 +746,12 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
     };
     static_assert(sizeof(PointHeader) == 20, "MAP1 point header must match the file layout");
     constexpr size_t geometrySize = 5 * sizeof(float);
+    constexpr std::streamoff minPointSize = sizeof(PointHeader) + geometrySize;
+    const std::streamoff remaining = fileSize - static_cast<std::streamoff>(ifs.tellg());
+    if (remaining < 0 || nMPs > static_cast<uint64_t>(remaining / minPointSize)) {
+        LOGE("加载地图: 地图点数量与文件大小不一致");
+        return false;
+    }
     struct StoredMapPoint {
         float xyz[3];
         uint32_t descriptorLength;
