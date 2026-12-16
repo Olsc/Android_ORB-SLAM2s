@@ -783,10 +783,10 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
                     // 地图点位于 SLAM 世界系，重力换算与相机中心都必须用原始 Tcw，对齐后的位姿属于另一个坐标系
                     upWorldHint = upW.clone();
                     detected = detectHorizontalPlane(currentTcw, localMPs, upW);
-                    LOGD("平面检测：重力约束水平面%s；upCam(RUB)=(%.2f,%.2f,%.2f) upWorld=(%.2f,%.2f,%.2f)%s",
+                    LOGD("平面检测：重力约束水平面%s；upCam(RUB)=(%.2f,%.2f,%.2f) upWorld=(%.2f,%.2f,%.2f)",
                          detected ? "成功" : "失败，回退纯视觉",
-                         upCam[0], upCam[1], upCam[2], upW.at<float>(0), upW.at<float>(1), upW.at<float>(2),
-                         detected ? "" : "");
+                         upCam[0], upCam[1], upCam[2],
+                         upW.at<float>(0), upW.at<float>(1), upW.at<float>(2));
                     if (detected) {
                         LOGD("平面检测：内点 PCA 法向与重力竖直轴夹角 %.1f 度(应接近 0)，物体朝向角 rang=%.1f 度",
                              detected->pcaGravityAngleDeg, detected->rang * 57.29578f);

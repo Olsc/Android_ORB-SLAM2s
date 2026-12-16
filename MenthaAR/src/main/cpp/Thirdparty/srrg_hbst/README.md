@@ -18,7 +18,7 @@ Minimum requirements:
 Optional:
 - [Eigen3](http://eigen.tuxfamily.org/) for probabilisticly enhanced search access (add the definition `-DSRRG_HBST_HAS_EIGEN` in your cmake project).
 - [OpenCV2/3](http://opencv.org/) for the automatic build of wrapped constructors and OpenCV related example code (add the definition `-DSRRG_HBST_HAS_OPENCV` in your cmake project).
-- [libQGLViewer](http://libqglviewer.com/) for visual odometry examples ([viewers](examples))
+- [libQGLViewer](http://libqglviewer.com/) for visual odometry examples ([HBST example code](https://gitlab.com/srrg-software/srrg_hbst_examples))
 - [catkin Command Line Tools](https://catkin-tools.readthedocs.io/en/latest/) for easy CMake project integration
 - [ROS Indigo/Kinetic/Melodic](http://wiki.ros.org/ROS/Installation) for live ROS nodes (make sure you have a sane OpenCV installation)
 
