@@ -20,11 +20,13 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +38,13 @@ public class MapManager {
     private static final String TAG = "MapManager";
     private static final String MAP_DIR_NAME = "SLAM/maps";
     private static final String MAP_METADATA_EXT = ".json";
+    private static final int MAP_MAGIC = 0x4D415031;
+    private static final int MAP_VERSION = 1;
+    private static final int MAP_HEADER_BYTES = 16;
+    private static final int MIN_MAP_POINT_BYTES = 40;
+    private static final int AR_INFO_MAGIC = 0x4152494E;
+    private static final int AR_INFO_VERSION = 1;
+    private static final int AR_OBJECT_FIELDS_BYTES = 17 * 4;
     // AR 物体用户状态(缩放、水平旋转、俯仰)的配套文件，紧随地图文件 *.bin 保存
     public static final String AR_OBJECT_STATE_EXT = ".arobj";
 
@@ -62,6 +71,27 @@ public class MapManager {
 
     public static void installSavedMap(File stagedMap, File targetMap, boolean hasObjectState) throws IOException {
         MapFileTransaction.install(stagedMap, targetMap, hasObjectState);
+    }
+
+    // 暂存文件通过格式和点数检查后才能替换现有地图。
+    static void requireSavableMap(File file) throws IOException {
+        ByteBuffer header = readMapHeader(file);
+        int magic = header.getInt();
+        int version = header.getInt();
+        header.getInt(); // 关键帧数量
+        int points = header.getInt();
+        if (magic != MAP_MAGIC || version != MAP_VERSION || points <= 0
+                || file.length() < MAP_HEADER_BYTES + (long) points * MIN_MAP_POINT_BYTES) {
+            throw new IOException("Invalid or empty map: " + file);
+        }
+    }
+
+    private static ByteBuffer readMapHeader(File file) throws IOException {
+        byte[] header = new byte[MAP_HEADER_BYTES];
+        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+            in.readFully(header);
+        }
+        return ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
     }
 
     public static void recoverPendingSave(File mapFile) throws IOException {
@@ -194,42 +224,54 @@ public class MapManager {
         info.hasPlane = false;
 
         // .bin 头部格式: magic(4B) + version(4B) + nKFs(4B) + nMPs(4B)
-        if (file.length() >= 16) {
-            try (FileInputStream fis = new FileInputStream(file)) {
-                byte[] header = new byte[16];
-                int read = fis.read(header);
-                if (read >= 16) {
-                    ByteBuffer buf = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
-                    int magic = buf.getInt();
-                    buf.getInt(); // version (4B, 暂未使用，仅跳过)
-                    int nKFs = buf.getInt();
-                    int nMPs = buf.getInt();
-                    // 兼容标准地图格式 (0x4D415031: MAP1)
-                    if (magic == 0x4D415031 || magic == 0x534D4150 || nKFs > 0 || nMPs > 0) {
-                        info.keyFrames = Math.max(0, nKFs);
-                        info.mapPoints = Math.max(0, nMPs);
-                    }
+        if (file.length() >= MAP_HEADER_BYTES) {
+            try {
+                ByteBuffer buf = readMapHeader(file);
+                int magic = buf.getInt();
+                buf.getInt(); // 版本号
+                int nKFs = buf.getInt();
+                int nMPs = buf.getInt();
+                if (magic == MAP_MAGIC || magic == 0x534D4150 || nKFs > 0 || nMPs > 0) {
+                    info.keyFrames = Math.max(0, nKFs);
+                    info.mapPoints = Math.max(0, nMPs);
                 }
-            } catch (Exception e) {
+            } catch (IOException e) {
                 Log.w(TAG, "解析 .bin 头失败: " + e.getMessage());
             }
         }
 
-        File arInfoFile = new File(file.getPath() + ".arinfo");
-        if (arInfoFile.exists()) {
-            info.hasPlane = true;
-            if (arInfoFile.length() >= 9) {
-                try (FileInputStream fis = new FileInputStream(arInfoFile)) {
-                    byte[] arHeader = new byte[9];
-                    if (fis.read(arHeader) >= 9) {
-                        info.hasPlane = (arHeader[8] != 0);
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-        }
-
+        info.hasPlane = hasSavedPlane(new File(file.getPath() + ".arinfo"));
         return info;
+    }
+
+    // 校验平面数据和对象记录边界，与原生加载器使用同一文件布局。
+    private static boolean hasSavedPlane(File file) {
+        if (!file.isFile()) return false;
+        try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+            if (Integer.reverseBytes(in.readInt()) != AR_INFO_MAGIC
+                    || Integer.reverseBytes(in.readInt()) != AR_INFO_VERSION || in.readUnsignedByte() != 1) {
+                return false;
+            }
+            // 原点、法向量和范围共七个浮点数。
+            for (int i = 0; i < 7; i++) {
+                float value = Float.intBitsToFloat(Integer.reverseBytes(in.readInt()));
+                if (Float.isNaN(value) || Float.isInfinite(value)) return false;
+            }
+            long objectCount = Integer.reverseBytes(in.readInt()) & 0xffffffffL;
+            long length = in.length();
+            int minObjectBytes = AR_OBJECT_FIELDS_BYTES + 4;
+            if (objectCount > (length - in.getFilePointer()) / minObjectBytes) return false;
+            for (long i = 0; i < objectCount; i++) {
+                in.seek(in.getFilePointer() + AR_OBJECT_FIELDS_BYTES);
+                long idBytes = Integer.reverseBytes(in.readInt()) & 0xffffffffL;
+                long idStart = in.getFilePointer();
+                if (idBytes > length - idStart) return false;
+                in.seek(idStart + idBytes);
+            }
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private MapInfo loadMetadata(String mapName) {

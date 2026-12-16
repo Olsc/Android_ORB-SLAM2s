@@ -619,6 +619,10 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
         if(pMP && !pMP->isBad())
             vpValidMPs.push_back(pMP);
     }
+    if (vpValidMPs.empty()) {
+        LOGE("保存地图: 当前没有有效地图点");
+        return false;
+    }
 
     // 2. 将地图特征点按时间线排序（mnId递增：从早期旧点到晚期新点）
     std::sort(vpValidMPs.begin(), vpValidMPs.end(), [](MapPoint* a, MapPoint* b){

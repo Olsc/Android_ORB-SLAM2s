@@ -38,6 +38,7 @@ final class MapFileTransaction {
         synchronized (LOCK) {
             File parent = target.getAbsoluteFile().getParentFile();
             if (parent == null) throw new IOException("Map requires a parent directory: " + target);
+            MapManager.requireSavableMap(staged);
             File transaction = new File(parent, DIRECTORY);
             recoverLocked(parent);
             if (!transaction.mkdir()) throw new IOException("Cannot create map transaction: " + transaction);
