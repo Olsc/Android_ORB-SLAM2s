@@ -135,7 +135,7 @@ public final class CandyTouch {
         });
     }
 
-    // 菜单卡片收起：缩小淡出后再隐藏，期间若又被打开则不再隐藏
+    // 菜单缩小淡出后，仅在仍处于关闭状态时隐藏。
     public static void popOut(final View menu) {
         final float density = menu.getResources().getDisplayMetrics().density;
         menu.setTag("closing");

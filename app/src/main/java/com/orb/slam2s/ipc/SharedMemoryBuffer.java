@@ -84,7 +84,7 @@ final class SharedMemoryBuffer {
     // 读映射与关闭共用这把锁，close() 会解除映射，锁外访问 mappedBuffer 即访问已失效内存。
     private final Object readLock = new Object();
 
-    // seqlock 读端全屏障：一次 volatile 写接一次 volatile 读构成 StoreLoad 屏障，保证序号与数据的读取不被重排（ART 对 volatile 生成 ldar/stlr/dmb）
+    // seqlock 读端用 volatile 写后读建立 StoreLoad 屏障，固定数据与序号校验的读取顺序。
     private volatile int fence;
     private void fullFence() {
         fence = 0;

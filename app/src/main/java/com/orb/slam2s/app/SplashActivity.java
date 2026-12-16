@@ -153,7 +153,7 @@ public class SplashActivity extends Activity {
                 .show();
     }
 
-    // 权限被"拒绝且不再询问"时，引导到系统设置开启，而不是直接阻断用户
+    // 相机权限被永久拒绝时，提示用户在系统设置中授权。
     private void showPermissionDeniedDialog() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.permission_camera_title)

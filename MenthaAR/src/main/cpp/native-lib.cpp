@@ -720,14 +720,14 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
     VT_PROFILE_SCOPE("JNI_DetectPlane");
     jint *statusBuf = env->GetIntArrayElements(statusBuf_, nullptr);
 
-    // 锁内快照 System*：本函数与 nativeShutdown 同为 UI 线程，不并发，快照消除对全局指针的未同步读；锁序 gSlamPtrLock -> gMapDataMutex
+    // 在 gSlamPtrLock 保护下读取 slamSys，释放指针锁后再尝试获取地图数据锁。
     ORB_SLAM2::System* sys = nullptr;
     {
         std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
         sys = slamSys;
     }
 
-    // 从线程安全缓存读取最新 Tcw，无需阻塞跟踪线程
+    // 持 gTcwLock 复制缓存位姿 Tcw，后续使用独立副本。
     mcv::Mat currentTcw;
     {
         std::lock_guard<std::mutex> tcwLock(gTcwLock);

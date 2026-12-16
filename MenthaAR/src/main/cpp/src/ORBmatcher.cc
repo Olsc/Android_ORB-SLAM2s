@@ -35,7 +35,6 @@
 #include "Config.h"
 #include "ORBmatcher.h"
 #include "mcv/mcv.h"
-//#include<stdint-gcc.h>
 #include <cstdint>
 #include <climits>
 

@@ -56,7 +56,7 @@ void FrameDrawer::SetMap(Map* pMap)
 
 void FrameDrawer::Update(Tracking *pTracker)
 {
-    // 本类已无绘制消费者，仅记录跟踪状态
+    // 持锁更新跟踪状态并清空绘制缓存。
     unique_lock<mutex> lock(mMutex);
     mState = static_cast<int>(pTracker->mLastProcessedState);
     N = 0;
