@@ -511,7 +511,7 @@ public class MainActivity extends ComponentActivity
             showToast(getString(R.string.hint_map_save_failed));
             return;
         }
-        String path = new File(new File(getSlamDir(), "maps"), mapName + ".bin").getPath();
+        String path = mMapManager.getMapFile(mapName).getPath();
         float[] objectState = mModelRenderer == null ? null : mModelRenderer.getObjectState();
         mMapOperationInProgress = true;
         mMenthaAR.saveMap(path, objectState, status -> {
@@ -585,7 +585,7 @@ public class MainActivity extends ComponentActivity
                         final List<String> paths = new ArrayList<>();
                         for (int i = 0; i < maps.size(); i++) {
                             if (checkedItems[i]) {
-                                paths.add(getSlamDir().getAbsolutePath() + "/maps/" + maps.get(i).name + ".bin");
+                                paths.add(maps.get(i).filePath);
                             }
                         }
                         if (!paths.isEmpty()) loadMaps(paths, null);
@@ -612,8 +612,7 @@ public class MainActivity extends ComponentActivity
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0:
-                            final String mapPath = getSlamDir().getAbsolutePath() + "/maps/" + mapInfo.name + ".bin";
-                            loadMaps(java.util.Collections.singletonList(mapPath), mapInfo.name);
+                            loadMaps(java.util.Collections.singletonList(mapInfo.filePath), mapInfo.name);
                             break;
                         case 1:
                             new AlertDialog.Builder(MainActivity.this)

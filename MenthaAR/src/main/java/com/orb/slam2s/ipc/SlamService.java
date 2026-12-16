@@ -153,6 +153,10 @@ public class SlamService extends Service {
         }
     }
 
+    private static void deleteTransferFile(File file) {
+        if (!file.delete() && file.exists()) Log.w(TAG, "无法删除地图中转文件: " + file);
+    }
+
     private FutureTask<Boolean> queueMapSave(ParcelFileDescriptor mapOut, ParcelFileDescriptor arInfoOut) {
         return queueMapTask(mapOut, arInfoOut, () -> {
             if (nativeHelper == null || mapOut == null) return false;
@@ -164,8 +168,8 @@ public class SlamService extends Service {
                 copyToPfd(tmpInfo, arInfoOut);
                 return true;
             } finally {
-                tmp.delete();
-                tmpInfo.delete();
+                deleteTransferFile(tmp);
+                deleteTransferFile(tmpInfo);
             }
         });
     }
@@ -183,8 +187,8 @@ public class SlamService extends Service {
                 if (!append) poseFusion.resetAlignment();
                 return true;
             } finally {
-                tmp.delete();
-                tmpInfo.delete();
+                deleteTransferFile(tmp);
+                deleteTransferFile(tmpInfo);
             }
         });
     }

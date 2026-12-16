@@ -337,9 +337,11 @@ final class Session {
                 MapManager.installSavedMap(staged, target, objectState != null);
                 return MenthaAR.MapStatus.SUCCESS;
             } finally {
-                staged.delete();
-                stagedInfo.delete();
-                if (objectState != null) new File(staged.getPath() + MapManager.AR_OBJECT_STATE_EXT).delete();
+                MapManager.deleteTemporaryFile(staged);
+                MapManager.deleteTemporaryFile(stagedInfo);
+                if (objectState != null) {
+                    MapManager.deleteTemporaryFile(new File(staged.getPath() + MapManager.AR_OBJECT_STATE_EXT));
+                }
             }
         } catch (IOException | RemoteException | RuntimeException e) {
             Log.e(TAG, "保存地图失败", e);
@@ -354,11 +356,15 @@ final class Session {
         if (status != MenthaAR.MapStatus.SUCCESS) return status;
         for (String path : paths) {
             if (s != service) break;
+            File map = new File(path);
             File arInfo = new File(path + ".arinfo");
-            try (ParcelFileDescriptor mapIn = ParcelFileDescriptor.open(new File(path), ParcelFileDescriptor.MODE_READ_ONLY);
-                 ParcelFileDescriptor arInfoIn = arInfo.exists()
-                         ? ParcelFileDescriptor.open(arInfo, ParcelFileDescriptor.MODE_READ_ONLY) : null) {
-                if (s.loadMapAndWait(mapIn, arInfoIn, loaded.size(), !loaded.isEmpty())) loaded.add(path);
+            try {
+                MapManager.recoverPendingSave(map);
+                try (ParcelFileDescriptor mapIn = ParcelFileDescriptor.open(map, ParcelFileDescriptor.MODE_READ_ONLY);
+                     ParcelFileDescriptor arInfoIn = arInfo.exists()
+                             ? ParcelFileDescriptor.open(arInfo, ParcelFileDescriptor.MODE_READ_ONLY) : null) {
+                    if (s.loadMapAndWait(mapIn, arInfoIn, loaded.size(), !loaded.isEmpty())) loaded.add(path);
+                }
             } catch (IOException | RemoteException | RuntimeException e) {
                 Log.e(TAG, "加载地图失败: " + path, e);
             }

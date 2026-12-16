@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "mcv/linalg.h"
 
@@ -632,17 +633,23 @@ void transpose(const Mat& src, Mat& dst)
         dst.release();
         return;
     }
-    Mat tmp;
-    Mat* out = &dst;
-    if (dst.data == src.data)
-        out = &tmp;
-    out->create(src.cols, src.rows, src.flags);
     const size_t esz = src.elemSize();
+    const std::uintptr_t srcStart = reinterpret_cast<std::uintptr_t>(src.data);
+    const std::uintptr_t dstStart = reinterpret_cast<std::uintptr_t>(dst.data);
+    const std::uintptr_t srcEnd = srcStart + src.step * (size_t)(src.rows - 1) + (size_t)src.cols * esz;
+    const bool overlaps = !dst.empty() && dstStart < srcEnd &&
+            srcStart < dstStart + dst.step * (size_t)(dst.rows - 1) + (size_t)dst.cols * dst.elemSize();
+
+    Mat tmp;
+    Mat& out = overlaps ? tmp : dst;
+    out.create(src.cols, src.rows, src.flags);
     for (int i = 0; i < src.rows; ++i)
         for (int j = 0; j < src.cols; ++j)
-            std::memcpy(out->data + out->step * (size_t)j + (size_t)i * esz, src.data + src.step * (size_t)i + (size_t)j * esz, esz);
-    if (out == &tmp)
-        dst = tmp;
+            std::memcpy(out.data + out.step * (size_t)j + (size_t)i * esz, src.data + src.step * (size_t)i + (size_t)j * esz, esz);
+    if (dst.data == src.data)
+        dst = std::move(tmp);
+    else if (overlaps)
+        tmp.copyTo(dst);
 }
 
 double norm(const Mat& a)
