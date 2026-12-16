@@ -20,7 +20,6 @@ import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.opengl.GLSurfaceView;
 import android.hardware.camera2.CameraCharacteristics;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,7 +32,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 

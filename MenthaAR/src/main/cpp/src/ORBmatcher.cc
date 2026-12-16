@@ -429,11 +429,11 @@ int ORBmatcher::SearchByProjection(KeyFrame* pKF, mcv::Mat Scw, const vector<Map
             if(kpLevel<nPredictedLevel-1 || kpLevel>nPredictedLevel)
                 continue;
 
-            const int dist = DescriptorDistance(dMP, pKF->mDescriptors.ptr<uint8_t>(idx));
+            const int descriptorDistance = DescriptorDistance(dMP, pKF->mDescriptors.ptr<uint8_t>(idx));
 
-            if(dist<bestDist)
+            if(descriptorDistance<bestDist)
             {
-                bestDist = dist;
+                bestDist = descriptorDistance;
                 bestIdx = idx;
                 if (bestDist == 0) break;
             }

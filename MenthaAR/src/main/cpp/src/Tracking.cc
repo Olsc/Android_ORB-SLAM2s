@@ -2650,8 +2650,6 @@ bool Tracking::Relocalization()
             }
             else
             {
-                // 使用局部 ORBmatcher
-                ORBmatcher matcher(ORB_MATCHER_NNRATIO_RELOC,true);
                 int nmatches = matcher.SearchByHBST(pKF,mCurrentFrame,vvpMapPointMatches[i]);
                 if(nmatches<TRACKING_REFKF_MIN_MATCHES)
                 {

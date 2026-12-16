@@ -642,13 +642,13 @@ double PnPsolver::compute_pose(double R[3][3], double t[3])
   gauss_newton(&L_6x10, &Rho, Betas[3]);
   rep_errors[3] = compute_R_and_t(ut, Betas[3], Rs[3], ts[3]);
 
-  int N = 1;
-  if (rep_errors[2] < rep_errors[1]) N = 2;
-  if (rep_errors[3] < rep_errors[N]) N = 3;
+  int bestSolution = 1;
+  if (rep_errors[2] < rep_errors[1]) bestSolution = 2;
+  if (rep_errors[3] < rep_errors[bestSolution]) bestSolution = 3;
 
-  copy_R_and_t(Rs[N], ts[N], R, t);
+  copy_R_and_t(Rs[bestSolution], ts[bestSolution], R, t);
 
-  return rep_errors[N];
+  return rep_errors[bestSolution];
 }
 
 void PnPsolver::copy_R_and_t(const double R_src[3][3], const double t_src[3],
@@ -1022,17 +1022,18 @@ void PnPsolver::qr_solve(DMat * A, DMat * b, DMat * X)
       A1[k] = sigma * *ppAkk;
       A2[k] = -eta * sigma;
       for(int j = k + 1; j < nc; j++) {
-    double * ppAik = ppAkk, sum = 0;
-    for(int i = k; i < nr; i++) {
-      sum += *ppAik * ppAik[j - k];
-      ppAik += nc;
-    }
-    double tau = sum / A1[k];
-    ppAik = ppAkk;
-    for(int i = k; i < nr; i++) {
-      ppAik[j - k] -= tau * *ppAik;
-      ppAik += nc;
-    }
+        double * row = ppAkk;
+        double dotProduct = 0.0;
+        for(int i = k; i < nr; i++) {
+          dotProduct += *row * row[j - k];
+          row += nc;
+        }
+        double tau = dotProduct / A1[k];
+        row = ppAkk;
+        for(int i = k; i < nr; i++) {
+          row[j - k] -= tau * *row;
+          row += nc;
+        }
       }
     }
     ppAkk += nc + 1;
