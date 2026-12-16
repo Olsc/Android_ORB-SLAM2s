@@ -75,11 +75,7 @@ final class MapFileTransaction {
                 throw failure;
             }
 
-            try {
-                recoverLocked(parent);
-            } catch (IOException cleanupFailure) {
-                Log.w(TAG, "地图已保存，事务清理将在下次访问时重试", cleanupFailure);
-            }
+            cleanup(transaction, new File(transaction, READY));
         }
     }
 
@@ -104,12 +100,15 @@ final class MapFileTransaction {
         File transaction = new File(parent, DIRECTORY);
         if (!transaction.exists()) return;
         File ready = new File(transaction, READY);
-        if (ready.exists()) {
-            if (new File(transaction, NEXT_MAP).exists()) {
-                rollback(parent, transaction, ready);
-            }
-            rename(ready, new File(transaction, "finished"));
+        if (ready.exists() && new File(transaction, NEXT_MAP).exists()) {
+            rollback(parent, transaction, ready);
         }
+        cleanup(transaction, ready);
+    }
+
+    private static void cleanup(File transaction, File ready) {
+        // 保留事务记录的文件齐备性，直到记录成功移除。
+        if (!deleteTemporaryFile(ready)) return;
         deleteTemporaryFile(new File(transaction, NEXT_MAP));
         for (String suffix : SIDECARS) {
             deleteTemporaryFile(new File(transaction, "old" + suffix));

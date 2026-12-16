@@ -691,14 +691,14 @@ double invert(const Mat& src, Mat& dst, int method)
             const int nm = std::min(m, nn);
             linalg::SvdBackSubst<float>(m, nn, w.data(), 1, u.data(), nm, false, vt.data(), nn, true, (const float*)0, 0, 0, dst.ptr<float>(), (int)(dst.step / 4),
                                         (float)(DBL_EPSILON * 2));
-            return w[0] >= FLT_EPSILON ? w[nn - 1] / w[0] : 0;
+            return w.front() >= FLT_EPSILON ? w.back() / w.front() : 0;
         }
         std::vector<double> w, u, vt;
         linalg::Svd<double>(c.ptr<double>(), m, nn, 0, w, u, vt);
         const int nm = std::min(m, nn);
         linalg::SvdBackSubst<double>(m, nn, w.data(), 1, u.data(), nm, false, vt.data(), nn, true, (const double*)0, 0, 0, dst.ptr<double>(), (int)(dst.step / 8),
                                      DBL_EPSILON * 2);
-        return w[0] >= DBL_EPSILON ? w[nn - 1] / w[0] : 0;
+        return w.front() >= DBL_EPSILON ? w.back() / w.front() : 0;
     }
     if (src.rows != src.cols)
         Fail("invert: LU 求逆需要方阵");
