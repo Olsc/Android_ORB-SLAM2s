@@ -927,8 +927,7 @@ void LocalMapping::KeyFrameCulling()
             continue;
         const vector<MapPoint*> vpMapPoints = pKF->GetMapPointMatches();
 
-        int nObs = KEYFRAME_REDUNDANCY_OBS_THRESHOLD;
-        const int thObs=nObs;
+        const int thObs = KEYFRAME_REDUNDANCY_OBS_THRESHOLD;
 
         // 首先统计有效的 MapPoints 数量，以便在检测到足够多的非冗余观测后提前退出
         int nMPs = 0;

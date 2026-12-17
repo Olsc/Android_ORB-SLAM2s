@@ -40,7 +40,7 @@ public class VirtualJoystickView extends View {
     private static final long DRAG_IN_MS = 140L;
     private static final long DRAG_OUT_MS = 260L;
 
-    private float mDensity = 1f;
+    private final float mDensity;
     private Disc mBase;
     private Disc mHandle;
 

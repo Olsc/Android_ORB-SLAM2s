@@ -381,10 +381,10 @@ bool LoopClosing::ComputeSim3()
                 matcher.SearchBySim3(mpCurrentKF,pKF,vpMapPointMatches,s,R,t,LOOP_SEARCH_RADIUS_SIM3);
 
                 g2o::Sim3 gScm(Converter::toMatrix3d(R),Converter::toVector3d(t),s);
-                const int nInliers = Optimizer::OptimizeSim3(mpCurrentKF, pKF, vpMapPointMatches, gScm, SIM3_OPT_CHI2_TH);
+                const int optimizedInliers = Optimizer::OptimizeSim3(mpCurrentKF, pKF, vpMapPointMatches, gScm, SIM3_OPT_CHI2_TH);
 
                 // 如果优化成功，停止 ransacs 并继续
-                if(nInliers>=LOOP_RANSAC_MIN_INLIERS)
+                if(optimizedInliers>=LOOP_RANSAC_MIN_INLIERS)
                 {
                     bMatch = true;
                     mpMatchedKF = pKF;

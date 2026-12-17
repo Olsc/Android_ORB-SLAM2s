@@ -35,6 +35,8 @@ import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
 
+import androidx.annotation.NonNull;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -171,7 +173,7 @@ final class Camera2Capture {
 
         @Override
         @SuppressWarnings("deprecation") // API 21 session overload.
-        public void onOpened(CameraDevice opened) {
+        public void onOpened(@NonNull CameraDevice opened) {
             device = opened;
             if (this != target) {
                 close();
@@ -202,7 +204,7 @@ final class Camera2Capture {
                 device.createCaptureSession(Collections.singletonList(output),
                         new CameraCaptureSession.StateCallback() {
                             @Override
-                            public void onConfigured(CameraCaptureSession configured) {
+                            public void onConfigured(@NonNull CameraCaptureSession configured) {
                                 if (Capture.this != target || reader == null) {
                                     configured.close();
                                     return;
@@ -219,7 +221,7 @@ final class Camera2Capture {
                             }
 
                             @Override
-                            public void onConfigureFailed(CameraCaptureSession configured) {
+                            public void onConfigureFailed(@NonNull CameraCaptureSession configured) {
                                 configured.close();
                                 if (Capture.this == target) fail("配置相机采集失败", null);
                             }
@@ -230,19 +232,19 @@ final class Camera2Capture {
         }
 
         @Override
-        public void onDisconnected(CameraDevice disconnected) {
+        public void onDisconnected(@NonNull CameraDevice disconnected) {
             device = disconnected;
             fail("相机已断开", null);
         }
 
         @Override
-        public void onError(CameraDevice errored, int error) {
+        public void onError(@NonNull CameraDevice errored, int error) {
             device = errored;
             fail("相机错误 " + error, null);
         }
 
         @Override
-        public void onClosed(CameraDevice closed) {
+        public void onClosed(@NonNull CameraDevice closed) {
             if (current == this) {
                 current = null;
                 updateCamera();
