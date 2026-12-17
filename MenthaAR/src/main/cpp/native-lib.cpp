@@ -33,6 +33,7 @@
 #include "mcv/mcv.h"
 #include "mcv/imgproc.h"
 #include <jni.h>
+#include <algorithm>
 #include <string>
 #include <sstream>
 #include <thread>
@@ -266,13 +267,13 @@ static bool AR_RenderFrame(const mcv::Mat& localTcw, bool trackingOk) {
 }
 
 // 保存平面与 AR 对象信息到 .arinfo 文件，与 SLAM 地图配套保存
-void SavePlaneAndArInfo(const std::string& filename)
+bool SavePlaneAndArInfo(const std::string& filename)
 {
     std::lock_guard<std::mutex> lock(gMapDataMutex);
 
     std::string infoFile = filename + ".arinfo";
     std::ofstream ofs(infoFile, std::ios::binary);
-    if (!ofs.is_open()) return;
+    if (!ofs.is_open()) return false;
 
     // 文件头：魔数和版本号
     const uint32_t magic = ORB_SLAM2::AR_INFO_FILE_MAGIC;
@@ -305,7 +306,9 @@ void SavePlaneAndArInfo(const std::string& filename)
         defaultObj.objectId = "default";
         objectsToSave.push_back(defaultObj);
     }
-    auto numObjects = static_cast<uint32_t>(objectsToSave.size());
+    const auto numObjects = static_cast<uint32_t>(std::count_if(
+            objectsToSave.begin(), objectsToSave.end(),
+            [](const AR::ArObject& obj) { return obj.isValid; }));
     ofs.write(reinterpret_cast<const char*>(&numObjects), sizeof(numObjects));
 
     for (const auto& obj : objectsToSave)
@@ -325,14 +328,16 @@ void SavePlaneAndArInfo(const std::string& filename)
     }
 
     ofs.close();
+    if (!ofs) return false;
     LOGD("保存平面和AR信息：已保存到%s", infoFile.c_str());
+    return true;
 }
 
 // 从文件加载平面和AR对象信息
 void LoadPlaneAndArInfo(const std::string& filename, int mapId)
 {
     std::string infoFile = filename + ".arinfo";
-    std::ifstream ifs(infoFile, std::ios::binary);
+    std::ifstream ifs(infoFile, std::ios::binary | std::ios::ate);
 
     if (!ifs.is_open())
     {
@@ -340,14 +345,15 @@ void LoadPlaneAndArInfo(const std::string& filename, int mapId)
         return;
     }
 
+    const std::streamoff fileSize = ifs.tellg();
+    ifs.seekg(0);
     uint32_t magic = 0, version = 0;
-    ifs.read(reinterpret_cast<char*>(&magic), 4);
-    ifs.read(reinterpret_cast<char*>(&version), 4);
-
-    if (magic != ORB_SLAM2::AR_INFO_FILE_MAGIC)
-    {
-        LOGE("加载平面和AR信息：错误的魔数");
-        ifs.close();
+    uint8_t hasPlane = 0;
+    if (!ifs.read(reinterpret_cast<char*>(&magic), sizeof(magic)) ||
+        !ifs.read(reinterpret_cast<char*>(&version), sizeof(version)) ||
+        !ifs.read(reinterpret_cast<char*>(&hasPlane), sizeof(hasPlane)) ||
+        magic != ORB_SLAM2::AR_INFO_FILE_MAGIC || version != ORB_SLAM2::AR_INFO_FILE_VERSION) {
+        LOGE("加载平面和AR信息：文件头无效");
         return;
     }
 
@@ -355,16 +361,17 @@ void LoadPlaneAndArInfo(const std::string& filename, int mapId)
     AR::ArAnchor loaded;
 
     // 加载平面信息
-    uint8_t hasPlane = 0;
-    ifs.read(reinterpret_cast<char*>(&hasPlane), sizeof(hasPlane));
     if(hasPlane) {
         float o3[3], n3[3], rang;
-        ifs.read(reinterpret_cast<char*>(o3), sizeof(o3));
-        ifs.read(reinterpret_cast<char*>(n3), sizeof(n3));
-        ifs.read(reinterpret_cast<char*>(&rang), sizeof(rang));
+        if (!ifs.read(reinterpret_cast<char*>(o3), sizeof(o3)) ||
+            !ifs.read(reinterpret_cast<char*>(n3), sizeof(n3)) ||
+            !ifs.read(reinterpret_cast<char*>(&rang), sizeof(rang))) {
+            LOGE("加载平面和AR信息：平面记录不完整");
+            return;
+        }
 
         // 校验数据有效性
-        bool dataValid = true;
+        bool dataValid = std::isfinite(rang);
         for(int i=0; i<3; i++) {
             if(std::isnan(o3[i]) || std::isinf(o3[i]) || std::isnan(n3[i]) || std::isinf(n3[i])) {
                 dataValid = false;
@@ -382,25 +389,34 @@ void LoadPlaneAndArInfo(const std::string& filename, int mapId)
 
     // 加载AR对象
     uint32_t numObjects = 0;
-    ifs.read(reinterpret_cast<char*>(&numObjects), sizeof(numObjects));
-    loaded.objects.reserve(numObjects);
+    if (!ifs.read(reinterpret_cast<char*>(&numObjects), sizeof(numObjects))) {
+        LOGE("加载平面和AR信息：缺少对象数量");
+        return;
+    }
+    constexpr std::streamoff minObjectSize = 17 * sizeof(float) + sizeof(uint32_t);
+    const std::streamoff remaining = fileSize - static_cast<std::streamoff>(ifs.tellg());
+    if (remaining < 0 || numObjects > static_cast<uint64_t>(remaining / minObjectSize)) {
+        LOGE("加载平面和AR信息：对象数量与文件大小不一致");
+        return;
+    }
     for(uint32_t i=0; i<numObjects; i++) {
         AR::ArObject obj;
-        ifs.read(reinterpret_cast<char*>(obj.modelMatrix), sizeof(obj.modelMatrix));
-        ifs.read(reinterpret_cast<char*>(&obj.scale), sizeof(obj.scale));
         uint32_t idLen = 0;
-        ifs.read(reinterpret_cast<char*>(&idLen), sizeof(idLen));
-        if(idLen > 0) {
-            std::vector<char> buf(idLen);
-            ifs.read(buf.data(), static_cast<std::streamsize>(idLen));
-            obj.objectId = std::string(buf.data(), idLen);
+        if (!ifs.read(reinterpret_cast<char*>(obj.modelMatrix), sizeof(obj.modelMatrix)) ||
+            !ifs.read(reinterpret_cast<char*>(&obj.scale), sizeof(obj.scale)) ||
+            !ifs.read(reinterpret_cast<char*>(&idLen), sizeof(idLen)) ||
+            idLen > fileSize - static_cast<std::streamoff>(ifs.tellg())) {
+            LOGE("加载平面和AR信息：对象记录不完整");
+            return;
         }
+        obj.objectId.resize(idLen);
+        if (idLen > 0 && !ifs.read(&obj.objectId[0], idLen)) return;
         obj.isValid = true;
-        loaded.objects.push_back(obj);
+        loaded.objects.push_back(std::move(obj));
     }
     ifs.close();
     loaded.valid = (loaded.plane != nullptr || !loaded.objects.empty());
-    LOGD("加载平面和AR信息：为地图%d加载%d个AR对象", numObjects, mapId);
+    LOGD("加载平面和AR信息：为地图%d加载%u个AR对象", mapId, numObjects);
 
     // 更新缓存与当前显示
     AR_OnMapDataLoaded(mapId, std::move(loaded));
@@ -639,61 +655,46 @@ void updateScaledIntrinsics(int cameraWidth, int cameraHeight) {
     cy = gScaledCy;
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_orb_slam2s_slamar_NativeHelper_saveMap(JNIEnv* env, jobject instance, jstring path_)
 {
     const char* path = env->GetStringUTFChars(path_, nullptr);
+    if (!path) return JNI_FALSE;
+    const std::string filename(path);
+    env->ReleaseStringUTFChars(path_, path);
 
-    // 锁内快照：saveMap 为 UI 线程长操作
-    ORB_SLAM2::System* sys = nullptr;
+    // 保存与引擎关闭由服务串行调度；这里只在锁内读取指针。
+    ORB_SLAM2::System* sys;
     {
-        std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
+        std::lock_guard<std::mutex> lock(gSlamPtrLock);
         sys = slamSys;
     }
-
-    if (sys)
-    {
-        auto t0 = std::chrono::steady_clock::now();
-        sys->SaveMap(std::string(path)); // 使用默认 SYSTEM_MAX_MPS_SAVE 上限
-        SavePlaneAndArInfo(std::string(path)); // 保存平面和AR信息
-
-        auto t1 = std::chrono::steady_clock::now();
-        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        (void)ms;
-    }
-
-    env->ReleaseStringUTFChars(path_, path);
+    return sys && sys->SaveMap(filename) && SavePlaneAndArInfo(filename);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_orb_slam2s_slamar_NativeHelper_loadMapWithId(JNIEnv *env, jobject instance,
                                                jstring path_, jint mapId, jboolean append) {
     const char *path = env->GetStringUTFChars(path_, nullptr);
-    if (!path) return;
-    if(slamSys){
-        std::unique_lock<std::mutex> lock(gSlamPtrLock);
-        gCvProcessingFrames.wait(lock, []{
-            return gProcessingFrames.load(std::memory_order_acquire) == 0;
-        });
-
-        auto t0 = std::chrono::steady_clock::now();
-
-        if (slamSys->LoadMap(path, mapId, append)) {
-            if (!append) {
-                std::lock_guard<std::mutex> lock(gMapDataMutex);
-                gMapAnchors.clear();
-                gAnchor.Reset();
-                gActiveMapId = mapId;
-                AR_ResetAlignHold();
-            }
-            LoadPlaneAndArInfo(path, mapId);
-        }
-
-        auto t1 = std::chrono::steady_clock::now();
-        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        (void)ms;
-    }
+    if (!path) return JNI_FALSE;
+    const std::string filename(path);
     env->ReleaseStringUTFChars(path_, path);
+
+    std::unique_lock<std::mutex> lock(gSlamPtrLock);
+    gCvProcessingFrames.wait(lock, []{
+        return gProcessingFrames.load(std::memory_order_acquire) == 0;
+    });
+    if (!slamSys || !slamSys->LoadMap(filename, mapId, append)) return JNI_FALSE;
+
+    if (!append) {
+        std::lock_guard<std::mutex> anchorLock(gMapDataMutex);
+        gMapAnchors.clear();
+        gAnchor.Reset();
+        gActiveMapId = mapId;
+        AR_ResetAlignHold();
+    }
+    LoadPlaneAndArInfo(filename, mapId);
+    return JNI_TRUE;
 }
 
 // 下发重力先验(相机系 RUB，指向天空)；valid=false 表示无传感器数据，平面检测回退纯视觉
@@ -719,14 +720,14 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
     VT_PROFILE_SCOPE("JNI_DetectPlane");
     jint *statusBuf = env->GetIntArrayElements(statusBuf_, nullptr);
 
-    // 锁内快照 System*：本函数与 nativeShutdown 同为 UI 线程，不并发，快照消除对全局指针的未同步读；锁序 gSlamPtrLock -> gMapDataMutex
+    // 在 gSlamPtrLock 保护下读取 slamSys，释放指针锁后再尝试获取地图数据锁。
     ORB_SLAM2::System* sys = nullptr;
     {
         std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
         sys = slamSys;
     }
 
-    // 从线程安全缓存读取最新 Tcw，无需阻塞跟踪线程
+    // 持 gTcwLock 复制缓存位姿 Tcw，后续使用独立副本。
     mcv::Mat currentTcw;
     {
         std::lock_guard<std::mutex> tcwLock(gTcwLock);
@@ -782,10 +783,10 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
                     // 地图点位于 SLAM 世界系，重力换算与相机中心都必须用原始 Tcw，对齐后的位姿属于另一个坐标系
                     upWorldHint = upW.clone();
                     detected = detectHorizontalPlane(currentTcw, localMPs, upW);
-                    LOGD("平面检测：重力约束水平面%s；upCam(RUB)=(%.2f,%.2f,%.2f) upWorld=(%.2f,%.2f,%.2f)%s",
+                    LOGD("平面检测：重力约束水平面%s；upCam(RUB)=(%.2f,%.2f,%.2f) upWorld=(%.2f,%.2f,%.2f)",
                          detected ? "成功" : "失败，回退纯视觉",
-                         upCam[0], upCam[1], upCam[2], upW.at<float>(0), upW.at<float>(1), upW.at<float>(2),
-                         detected ? "" : "");
+                         upCam[0], upCam[1], upCam[2],
+                         upW.at<float>(0), upW.at<float>(1), upW.at<float>(2));
                     if (detected) {
                         LOGD("平面检测：内点 PCA 法向与重力竖直轴夹角 %.1f 度(应接近 0)，物体朝向角 rang=%.1f 度",
                              detected->pcaGravityAngleDeg, detected->rang * 57.29578f);

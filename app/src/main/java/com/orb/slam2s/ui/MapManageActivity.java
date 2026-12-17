@@ -183,8 +183,7 @@ public class MapManageActivity extends ComponentActivity {
 
     private void showMapDetailsDialog(MapManager.MapInfo mapInfo) {
         String formattedSize = Formatter.formatFileSize(this, mapInfo.fileSize);
-        File mapFile = mMapManager.getMapFile(mapInfo.name);
-        File arInfoFile = new File(mMapManager.getMapDirectory(), mapInfo.name + ".bin.arinfo");
+        File arInfoFile = new File(mapInfo.filePath + ".arinfo");
         File metaFile = new File(mMapManager.getMapDirectory(), mapInfo.name + ".json");
 
         StringBuilder sb = new StringBuilder();
@@ -194,8 +193,7 @@ public class MapManageActivity extends ComponentActivity {
         sb.append(getString(R.string.map_details_size, mapInfo.fileSize / 1024)).append(" (").append(formattedSize).append(")\n");
         sb.append(getString(R.string.map_details_time, mDateFormat.format(new Date(mapInfo.createTime)))).append("\n");
         sb.append(getString(R.string.map_details_plane, mapInfo.hasPlane ? getString(R.string.map_details_plane_yes) : getString(R.string.map_details_plane_no))).append("\n\n");
-        String displayPath = mapInfo.filePath != null ? mapInfo.filePath : mapFile.getAbsolutePath();
-        sb.append(getString(R.string.map_details_path, displayPath)).append("\n");
+        sb.append(getString(R.string.map_details_path, mapInfo.filePath)).append("\n");
         sb.append("AR Info: ").append(arInfoFile.exists() ? getString(R.string.map_details_plane_yes) : getString(R.string.map_details_plane_no)).append("\n");
         sb.append("Metadata JSON: ").append(metaFile.exists() ? getString(R.string.map_details_plane_yes) : getString(R.string.map_details_plane_no));
 

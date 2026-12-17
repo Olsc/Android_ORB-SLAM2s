@@ -8,15 +8,11 @@ project(MenthaAR_Windows CXX C)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# ----------------------------------------------------------------------------
-# 1. 动态获取项目仓库的根目录绝对路径
-# ----------------------------------------------------------------------------
+# 动态获取项目仓库的根目录绝对路径
 get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../.." ABSOLUTE)
 message(STATUS "[CMake] 检测到的项目根目录路径: ${REPO_ROOT}")
 
-# ----------------------------------------------------------------------------
-# 2. 演示程序的 OpenCV（视频采集与界面）：自动获取源码并构建静态库
-# ----------------------------------------------------------------------------
+# 演示程序的 OpenCV（视频采集与界面）：自动获取源码并构建静态库
 find_package(Threads REQUIRED)
 
 # SLAM 引擎自身不依赖 OpenCV；本演示程序仅用它做视频采集与界面。
@@ -39,9 +35,7 @@ else()
 endif()
 message(STATUS "[CMake] OpenCV 源码目录: ${OPENCV_SRC_DIR}")
 
-# 强制配置 OpenCV 编译参数，仅构建 SLAM 所需的核心模块 (core, imgproc；SLAM 引擎自身不依赖 OpenCV，这些模块仅供演示程序的视频与界面使用)
-# Ubuntu 桌面版本额外需要 videoio, imgcodecs, highgui 模块用于相机/视频捕获和 GUI 显示
-# Windows 平台由 videoio 内置 MSMF 后端与 highgui 内置 Win32 UI 提供同等能力，无需 GTK/FFmpeg
+# 演示程序使用 OpenCV 采集并显示视频，Windows 后端分别为 MSMF 和 Win32 UI。
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
 set(BUILD_LIST "core,imgproc,videoio,imgcodecs,highgui" CACHE STRING "List of modules to build" FORCE)
 set(BUILD_opencv_apps OFF CACHE BOOL "Build apps" FORCE)
@@ -61,13 +55,12 @@ set(WITH_CUDA OFF CACHE BOOL "With CUDA" FORCE)
 set(WITH_OPENCL OFF CACHE BOOL "With OpenCL" FORCE)
 set(WITH_IPP OFF CACHE BOOL "With IPP" FORCE)
 if(WIN32)
-    # Windows 下关闭 TBB 探测（避免触发第三方依赖解析），OpenCV 使用内置并行框架
+    # Windows 使用 OpenCV 内置并行后端，关闭 TBB 探测。
     set(WITH_TBB OFF CACHE BOOL "With TBB" FORCE)
 else()
     set(WITH_TBB ON CACHE BOOL "With TBB" FORCE)
 endif()
-# 注意：OpenCV 不启用 Eigen —— 工程内置的是旧版扁平布局 Eigen，且 Windows 文件系统
-# 大小写不敏感会误触发 Eigen/Array 兼容报错；SLAM 引擎自身直接使用该 Eigen，互不影响
+# OpenCV 关闭 Eigen 支持。SLAM 引擎继续使用项目内置的旧版 Eigen。
 set(WITH_EIGEN OFF CACHE BOOL "With Eigen" FORCE)
 set(WITH_PNG ON CACHE BOOL "With PNG" FORCE)
 set(WITH_JPEG ON CACHE BOOL "With JPEG" FORCE)
@@ -85,9 +78,7 @@ endif()
 
 add_subdirectory(${OPENCV_SRC_DIR} opencv_build)
 
-# ----------------------------------------------------------------------------
-# 3. 编译器优化选项与编译定义 (Windows/VS2022 与 Linux/GCC 双平台支持)
-# ----------------------------------------------------------------------------
+# 编译器优化选项与编译定义 (Windows/VS2022 与 Linux/GCC 双平台支持)
 add_compile_definitions(EIGEN_DONT_ALIGN_STATICALLY EIGEN_DISABLE_UNALIGNED_ARRAY_ASSERT EIGEN_MAX_ALIGN_BYTES=16)
 
 if(MSVC)
@@ -126,9 +117,7 @@ include_directories(
     ${REPO_ROOT}/MenthaAR/src/main/cpp/profiler
 )
 
-# ----------------------------------------------------------------------------
-# 4. 编译第三方优化的 g2o 静态库
-# ----------------------------------------------------------------------------
+# 编译第三方优化的 g2o 静态库
 add_library(g2o STATIC
     ${REPO_ROOT}/MenthaAR/src/main/cpp/Thirdparty/g2o/g2o/types/types_sba.h
     ${REPO_ROOT}/MenthaAR/src/main/cpp/Thirdparty/g2o/g2o/types/types_six_dof_expmap.h
@@ -225,9 +214,7 @@ if(MSVC)
     target_compile_definitions(g2o PUBLIC WINDOWS _WINDOWS)
 endif()
 
-# ----------------------------------------------------------------------------
-# 5. 构建 SLAM AR 核心底层基础库 (MenthaAR_Engine)
-# ----------------------------------------------------------------------------
+# 构建 SLAM AR 核心底层基础库 (MenthaAR_Engine)
 add_library(MenthaAR_Engine STATIC
     # SLAM 核心组件
     ${REPO_ROOT}/MenthaAR/src/main/cpp/include/System.h
@@ -283,9 +270,7 @@ set_source_files_properties(
     ${REPO_ROOT}/MenthaAR/src/main/cpp/mcv/decomp.cc
     PROPERTIES COMPILE_FLAGS "-ffp-contract=off")
 
-# ----------------------------------------------------------------------------
-# CPU 指令集自动探测与优化配置 (兼顾极致性能与老旧 CPU / 虚拟机兼容性)
-# ----------------------------------------------------------------------------
+# 探测构建主机支持的 CPU 指令集
 set(CPU_ARCH_OPT "AUTO" CACHE STRING "Target CPU instruction set: AUTO, AVX2, AVX, COMPATIBLE")
 
 set(_CPU_FLAGS "")
@@ -324,9 +309,7 @@ if(MSVC)
     target_compile_options(MenthaAR_Engine PRIVATE ${_CPU_FLAGS} /Ob3)
 endif()
 
-# ----------------------------------------------------------------------------
-# 6. 构建桌面可执行文件 (MenthaAR_Ubuntu)
-# ----------------------------------------------------------------------------
+# 构建桌面可执行文件 (MenthaAR_Ubuntu)
 add_executable(MenthaAR_Windows ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 
 target_link_libraries(MenthaAR_Windows
@@ -344,9 +327,7 @@ if(MSVC)
     target_compile_options(MenthaAR_Windows PRIVATE ${_CPU_FLAGS} /Ob3)
 endif()
 
-# ----------------------------------------------------------------------------
-# 7. 构建 Benchmark 工具 (MenthaAR_Benchmark)
-# ----------------------------------------------------------------------------
+# 构建 Benchmark 工具 (MenthaAR_Benchmark)
 add_executable(MenthaAR_Benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cpp)
 
 target_link_libraries(MenthaAR_Benchmark

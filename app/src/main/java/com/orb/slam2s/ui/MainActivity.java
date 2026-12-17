@@ -21,6 +21,7 @@ import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.opengl.GLSurfaceView;
+import android.hardware.camera2.CameraCharacteristics;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -41,8 +42,7 @@ import android.view.ViewGroup;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
-import androidx.annotation.OptIn;
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -60,10 +60,6 @@ import com.orb.slam2s.util.FpsCalculator;
 import com.orb.slam2s.util.AutoStartHelper;
 import com.orb.slam2s.util.MapManager;
 import com.orb.slam2s.util.TouchGestureHelper;
-
-import androidx.camera.camera2.interop.Camera2CameraInfo;
-import androidx.camera.core.CameraInfo;
-import androidx.camera.core.CameraSelector;
 
 import java.text.SimpleDateFormat;
 import java.io.File;
@@ -296,7 +292,7 @@ public class MainActivity extends ComponentActivity
 
         touchView.setOnClickListener(v -> {
             if (mCameraPreviewView != null) {
-                Log.d(TAG, "onClick: CameraX 自动对焦");
+                Log.d(TAG, "onClick: Camera2 自动对焦");
                 mCameraPreviewView.autoFocusCenter();
             }
         });
@@ -469,7 +465,16 @@ public class MainActivity extends ComponentActivity
         Log.i(TAG, "打开服务包设置页: " + opened);
     }
 
+    private boolean mMapOperationInProgress;
+
+    private boolean isMapOperationInProgress() {
+        if (!mMapOperationInProgress) return false;
+        showToast(getString(R.string.hint_map_operation_in_progress));
+        return true;
+    }
+
     private void showSaveMapDialog() {
+        if (isMapOperationInProgress()) return;
         final EditText input = new EditText(this);
         input.setHint(getString(R.string.input_map_name));
 
@@ -477,8 +482,8 @@ public class MainActivity extends ComponentActivity
         input.setText(defaultName);
         input.setSingleLine(true);
         input.setSelectAllOnFocus(true);
-        input.setTextColor(getColor(R.color.text_primary));
-        input.setHintTextColor(getColor(R.color.text_tertiary));
+        input.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+        input.setHintTextColor(ContextCompat.getColor(this, R.color.text_tertiary));
         final float density = getResources().getDisplayMetrics().density;
         // 输入框只保留主题默认的底部下划线，不额外加外框，与对话框边框不重叠
         input.setPadding(0, (int) (10 * density), 0, (int) (10 * density));
@@ -494,20 +499,57 @@ public class MainActivity extends ComponentActivity
                 .setView(inputBox)
                 .setPositiveButton(getString(R.string.btn_save), (dialog, which) -> {
                     String mapName = input.getText().toString().trim();
-                    if (mapName.isEmpty()) mapName = defaultName;
-
-                    final String resDir = getSlamDir().getAbsolutePath() + "/maps/" + mapName + ".bin";
-                    if (mMenthaAR != null) {
-                        mMenthaAR.saveMap(resDir);
-                        // 缩放与方向由渲染层持有，随地图一并保存，读取后才能还原
-                        if (mModelRenderer != null) {
-                            MapManager.writeArObjectState(resDir, mModelRenderer.getObjectState());
-                        }
-                    }
-                    showToast(getString(R.string.hint_map_saved, mapName));
+                    saveMap(mapName.isEmpty() ? defaultName : mapName);
                 })
                 .setNegativeButton(getString(R.string.button_cancel), null)
                 .show();
+    }
+
+    private void saveMap(String mapName) {
+        if (isMapOperationInProgress()) return;
+        if (mMenthaAR == null || mapName.indexOf('/') >= 0 || mapName.indexOf('\\') >= 0) {
+            showToast(getString(R.string.hint_map_save_failed));
+            return;
+        }
+        String path = mMapManager.getMapFile(mapName).getPath();
+        float[] objectState = mModelRenderer == null ? null : mModelRenderer.getObjectState();
+        mMapOperationInProgress = true;
+        mMenthaAR.saveMap(path, objectState, status -> {
+            mMapOperationInProgress = false;
+            if (isFinishing() || isDestroyed()) return;
+            if (status == MenthaAR.MapStatus.SUCCESS) {
+                showToast(getString(R.string.hint_map_saved, mapName));
+            } else {
+                showToast(getString(status == MenthaAR.MapStatus.UPDATE_SERVICE
+                        ? R.string.hint_map_update_service : R.string.hint_map_save_failed));
+            }
+        });
+    }
+
+    private void loadMaps(List<String> paths, String singleMapName) {
+        if (isMapOperationInProgress()) return;
+        if (mMenthaAR == null) {
+            showToast(getString(R.string.hint_map_load_failed));
+            return;
+        }
+        mMapOperationInProgress = true;
+        mMenthaAR.loadMaps(paths, (status, loadedPaths) -> {
+            mMapOperationInProgress = false;
+            if (isFinishing() || isDestroyed()) return;
+            int loadedCount = loadedPaths.size();
+            if (loadedCount > 0) restoreArObjectStates(loadedPaths);
+            if (status == MenthaAR.MapStatus.UPDATE_SERVICE) {
+                showToast(getString(R.string.hint_map_update_service));
+            } else if (loadedCount == 0) {
+                showToast(getString(R.string.hint_map_load_failed));
+            } else if (loadedCount < paths.size()) {
+                showToast(getString(R.string.hint_maps_partially_loaded, loadedCount, paths.size()));
+            } else if (singleMapName != null) {
+                showToast(getString(R.string.hint_map_loaded, singleMapName));
+            } else {
+                showToast(getResources().getQuantityString(R.plurals.hint_maps_loaded, loadedCount, loadedCount));
+            }
+        });
     }
 
     // 按 loadMaps 分配地图 ID 的顺序（0,1,2...）还原每张地图保存的 AR 物体缩放与方向
@@ -520,6 +562,7 @@ public class MainActivity extends ComponentActivity
     }
 
     private void showMapListDialog(final boolean showManage) {
+        if (isMapOperationInProgress()) return;
         final ArrayList<MapManager.MapInfo> maps = mMapManager.getAllMaps();
 
         if (maps.isEmpty()) {
@@ -542,15 +585,10 @@ public class MainActivity extends ComponentActivity
                         final List<String> paths = new ArrayList<>();
                         for (int i = 0; i < maps.size(); i++) {
                             if (checkedItems[i]) {
-                                paths.add(getSlamDir().getAbsolutePath() + "/maps/" + maps.get(i).name + ".bin");
+                                paths.add(maps.get(i).filePath);
                             }
                         }
-                        if (!paths.isEmpty()) {
-                            if (mMenthaAR != null) mMenthaAR.loadMaps(paths);
-                            restoreArObjectStates(paths);
-                            final int loadedCount = paths.size();
-                            showToast(getResources().getQuantityString(R.plurals.hint_maps_loaded, loadedCount, loadedCount));
-                        }
+                        if (!paths.isEmpty()) loadMaps(paths, null);
                     })
                     .setNeutralButton(getString(R.string.button_cancel), null)
                     .show();
@@ -574,10 +612,7 @@ public class MainActivity extends ComponentActivity
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0:
-                            final String mapPath = getSlamDir().getAbsolutePath() + "/maps/" + mapInfo.name + ".bin";
-                            if (mMenthaAR != null) mMenthaAR.loadMap(mapPath);
-                            restoreArObjectStates(java.util.Collections.singletonList(mapPath));
-                            showToast(getString(R.string.hint_map_loaded, mapInfo.name));
+                            loadMaps(java.util.Collections.singletonList(mapInfo.filePath), mapInfo.name);
                             break;
                         case 1:
                             new AlertDialog.Builder(MainActivity.this)
@@ -943,28 +978,27 @@ public class MainActivity extends ComponentActivity
     }
 
     private void switchCamera() {
-        if (mCameraPreviewView == null) return;
-        CameraPreviewView.CameraSwitchResult result = mCameraPreviewView.switchCamera();
-        if (result.status == CameraPreviewView.CameraSwitchResult.STATUS_SUCCESS) {
-            if (result.lensFacing == CameraSelector.LENS_FACING_BACK) {
-                showToast(getString(R.string.hint_camera_switched_back));
-            } else if (result.lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                showToast(getString(R.string.hint_camera_switched_front));
-            } else {
-                showToast(getString(R.string.hint_camera_switched_other, result.cameraId != null ? result.cameraId : ""));
-            }
-        } else if (result.status == CameraPreviewView.CameraSwitchResult.STATUS_SINGLE_CAMERA) {
+        if (mCameraPreviewView != null) mCameraPreviewView.switchCamera(this::onCameraSwitchResult);
+    }
+
+    private void onCameraSwitchResult(int status, CameraPreviewView.CameraInfo camera) {
+        if (status == CameraPreviewView.SWITCH_SINGLE_CAMERA) {
             showToast(getString(R.string.hint_camera_switch_single));
-        } else {
+        } else if (status == CameraPreviewView.SWITCH_FAILED) {
             showToast(getString(R.string.hint_camera_switch_failed));
+        } else if (camera.lensFacing == CameraCharacteristics.LENS_FACING_BACK) {
+            showToast(getString(R.string.hint_camera_switched_back));
+        } else if (camera.lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            showToast(getString(R.string.hint_camera_switched_front));
+        } else {
+            showToast(getString(R.string.hint_camera_switched_other, camera.id));
         }
     }
 
-    @OptIn(markerClass = ExperimentalCamera2Interop.class)
     private void showCameraSelectDialog() {
         if (mCameraPreviewView == null) return;
-        List<CameraInfo> cameraList = mCameraPreviewView.getAvailableCameraInfos();
-        if (cameraList == null || cameraList.isEmpty()) {
+        List<CameraPreviewView.CameraInfo> cameraList = mCameraPreviewView.getAvailableCameraInfos();
+        if (cameraList.isEmpty()) {
             showToast(getString(R.string.hint_no_camera));
             return;
         }
@@ -976,19 +1010,14 @@ public class MainActivity extends ComponentActivity
         int currentIndex = mCameraPreviewView.getCurrentCameraIndex();
         String[] cameraNames = new String[cameraList.size()];
         for (int i = 0; i < cameraList.size(); i++) {
-            CameraInfo info = cameraList.get(i);
-            String id = String.valueOf(i);
-            try {
-                id = Camera2CameraInfo.from(info).getCameraId();
-            } catch (Throwable ignored) {}
-
+            CameraPreviewView.CameraInfo info = cameraList.get(i);
             String name;
-            if (info.getLensFacing() == CameraSelector.LENS_FACING_BACK) {
-                name = getString(R.string.camera_facing_back, id);
-            } else if (info.getLensFacing() == CameraSelector.LENS_FACING_FRONT) {
-                name = getString(R.string.camera_facing_front, id);
+            if (info.lensFacing == CameraCharacteristics.LENS_FACING_BACK) {
+                name = getString(R.string.camera_facing_back, info.id);
+            } else if (info.lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                name = getString(R.string.camera_facing_front, info.id);
             } else {
-                name = getString(R.string.camera_facing_other, id);
+                name = getString(R.string.camera_facing_other, info.id);
             }
             if (i == currentIndex) {
                 name += " (" + getString(R.string.icon_in_use) + ")";
@@ -1001,18 +1030,7 @@ public class MainActivity extends ComponentActivity
                 .setSingleChoiceItems(cameraNames, currentIndex, (dialog, which) -> {
                     dialog.dismiss();
                     if (which != currentIndex) {
-                        CameraPreviewView.CameraSwitchResult result = mCameraPreviewView.switchCameraTo(which);
-                        if (result.status == CameraPreviewView.CameraSwitchResult.STATUS_SUCCESS) {
-                            if (result.lensFacing == CameraSelector.LENS_FACING_BACK) {
-                                showToast(getString(R.string.hint_camera_switched_back));
-                            } else if (result.lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                showToast(getString(R.string.hint_camera_switched_front));
-                            } else {
-                                showToast(getString(R.string.hint_camera_switched_other, result.cameraId != null ? result.cameraId : ""));
-                            }
-                        } else {
-                            showToast(getString(R.string.hint_camera_switch_failed));
-                        }
+                        mCameraPreviewView.switchCameraTo(which, this::onCameraSwitchResult);
                     }
                 })
                 .setNegativeButton(R.string.button_cancel, null)
@@ -1065,14 +1083,8 @@ public class MainActivity extends ComponentActivity
     }
 
     private void toggle3DofMode() {
-        set3DofMode(!mIs3DofMode, true);
-    }
-
-    private void set3DofMode(boolean enabled, boolean showToast) {
         if (mMenthaAR == null || !mPoseAssistAvailable) {
-            if (showToast) {
-                showToast(getString(R.string.hint_3dof_unavailable));
-            }
+            showToast(getString(R.string.hint_3dof_unavailable));
             if (mBtn3DofCube != null) {
                 mBtn3DofCube.setVisibility(View.GONE);
             }
@@ -1082,6 +1094,7 @@ public class MainActivity extends ComponentActivity
             return;
         }
 
+        final boolean enabled = !mIs3DofMode;
         mIs3DofMode = enabled;
         mMenthaAR.setPoseAssistEnabled(enabled);
         if (mBtn3DofCube != null) {

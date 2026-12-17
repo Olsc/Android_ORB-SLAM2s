@@ -382,7 +382,8 @@ float Initializer::CheckHomography(const mcv::Mat &H21, const mcv::Mat &H12, vec
 
         // x2in1 = H12*x2
         const float w2in1 = h31inv*u2 + h32inv*v2 + h33inv;
-        // 只排除无穷远点（w=0）。SVD 零空间向量的符号是任意的：取到 -H 时所有 w 都为负，按 w<=0 拒绝会让约一半的假设得 0 分；下方的平方判据本身与符号无关，正深度检查在 CheckRT 中完成
+        // 单应矩阵整体符号不影响平方误差，只排除 w = 0 的无穷远点。
+        // 正深度由 CheckRT 检查。
         if (w2in1 == 0.0f)
         {
             vbMatchesInliers[i] = false;

@@ -1087,8 +1087,8 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
         for (int x = 0; x < widthI; ++x) { const int c = colOf(x); colMin[c] = std::min(colMin[c], x); colMax[c] = std::max(colMax[c], x); }
         for (int y = 0; y < heightI; ++y) { const int r = rowOf(y); rowMin[r] = std::min(rowMin[r], y); rowMax[r] = std::max(rowMax[r], y); }
 
-        // 3. 逐格取强角点；没有强角点的格以 minThFAST 重检，取回该格的全部弱角点。
-        //    同一行相邻的空格合并为一个 ROI 只检测一次；ROI 在格四周各扩 4 像素（FAST 圆周半径 3 + 非极大值抑制邻域 1），格内点的得分与抑制结果与全层检测一致
+        // 保留强角点，对同一行连续无强角点的格子合并 ROI，以 minThFAST 重检。
+        // ROI 四周补 4 像素，覆盖 FAST 圆周与非极大值抑制邻域。
         static thread_local vector<mcv::KeyPoint> vWeakKeys;
         static thread_local std::vector<int> weakRunCell, weakRunOffsets, weakRunOrder;
         for(int cellIdx = 0; cellIdx < nCells; )
@@ -1260,14 +1260,15 @@ void ORBextractor::operator()( const Mat& _image, const Mat& _mask, vector<KeyPo
     }
 }
 
-// sigma=2 七点定点核 [36,67,98,110,98,67,36]/512（sum=512 保证 >>9 归一），累加峰值 255×512=130560 远小于 int 上限；乘子以移位加减实现
+// sigma = 2 的七点定点核为 [36, 67, 98, 110, 98, 67, 36] / 512，累加峰值为 130560。
+// 常量乘法用移位和加减实现，结果右移 9 位归一化。
 inline static int mul36(int x) { return (x << 5) + (x << 2); }
 inline static int mul67(int x) { return (x << 6) + (x << 1) + x; }
 inline static int mul98(int x) { return (x << 6) + (x << 5) + (x << 1); }
 inline static int mul110(int x) { return (x << 7) - (x << 4) - (x << 1); }
 
-// 1D 分离式定点高斯卷积：水平、垂直两趟，half-up 移位舍入 (val+256)>>9；只计算 roi 内的输出像素
-// roi 距图像边缘不足 3 像素时退回整图计算，边缘像素按对称折叠处理
+// 在 ROI 内执行水平和垂直定点高斯卷积，以 (val + 256) >> 9 舍入。
+// ROI 距图像边缘不足 3 像素时计算整图，边界按对称折叠处理。
 static void FastIntegerGaussianBlur7x7(const mcv::Mat& srcPadded, mcv::Mat& dstPadded, mcv::Rect roi)
 {
     const int rows = srcPadded.rows;

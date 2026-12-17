@@ -502,7 +502,7 @@ void ORB_SLAM2::Tracking::BuildLoadedRefCache()
         mRefGrid = std::move(newGrid); // 一并原子更新网格
     }
 
-    // 不再自增 mSnapSeqProduced：构建发生在后台线程处理某个快照的过程中，构建完成后该次迭代会继续匹配
+    // 后台重定位在本轮继续匹配当前快照，快照序号保持不变。
     mRefBuilding.store(false);
 }
 
@@ -1277,8 +1277,6 @@ void Tracking::Track()
                 mVelocity = mcv::Mat();
             }
 
-            //mpMapDrawer->SetCurrentCameraPose(mCurrentFrame.mTcw);
-
             // 清理VO匹配：保留来自已加载地图的匹配点（它们通常没有KF观测）
             for(int i=0; i<mCurrentFrame.N; i++)
             {
@@ -1522,7 +1520,7 @@ void Tracking::MonocularInitialization()
                 }
             }
             if(validCount > 0 && (distSum / validCount) < INITIALIZER_MIN_PARALLAX_PX) {
-                // 视差不足时不强制初始化（小基线强制三角化会产生深噪点，牺牲精度）；采用帧计数驱动的参考帧刷新：参考帧距今超过 60 帧仍未积累足够视差即视为过时（描述子漂移、场景变化），以当前帧重建初始化参考继续等待
+                // 视差不足时继续等待。参考帧超过 60 帧后，用当前帧更新初始化参考。
                 if(mCurrentFrame.mnId - mInitialFrame.mnId > 60) {
                     mInitialFrame = Frame(mCurrentFrame);
                     mLastFrame = Frame(mCurrentFrame);
@@ -1580,9 +1578,6 @@ void Tracking::CreateInitialMapMonocular()
 
     KeyFrame* pKFini = new KeyFrame(mInitialFrame,mpMap,mpKeyFrameDB);
     KeyFrame* pKFcur = new KeyFrame(mCurrentFrame,mpMap,mpKeyFrameDB);
-
-    // pKFini->ComputeBoW();
-    // pKFcur->ComputeBoW();
 
     // 插入关键帧与地图点到地图中
     {
@@ -1675,8 +1670,6 @@ void Tracking::CreateInitialMapMonocular()
 
     mLastFrame = Frame(mCurrentFrame);
 
-    //mpMapDrawer->SetCurrentCameraPose(pKFcur->GetPose());
-
     pKFini->SetOrigin(true);
     mpMap->mvpKeyFrameOrigins.push_back(pKFini);
 
@@ -1702,15 +1695,11 @@ void Tracking::CheckReplacedInLastFrame()
 
 bool Tracking::TrackReferenceKeyFrame()
 {
-    // 关键帧为空或已坏则不进行参考跟踪
+    // 参考跟踪需要有效关键帧和上一帧位姿。
     if(!mpReferenceKF || mpReferenceKF->isBad()) return false;
-    if(mLastFrame.mTcw.empty()) return false; // 防御性判空
+    if(mLastFrame.mTcw.empty()) return false;
 
-    // 计算词袋向量
-    // mCurrentFrame.ComputeBoW();
-
-    // 对参考关键帧做 ORB 匹配
-    // 匹配数足够时初始化 PnP 求解器
+    // 通过 HBST 匹配参考关键帧，以上一帧位姿作为当前帧优化的初值。
     ORBmatcher matcher(ORB_MATCHER_NNRATIO_REFKF,true);
     vector<MapPoint*> vpMapPointMatches;
 
@@ -1920,7 +1909,6 @@ bool Tracking::TrackLocalMap()
                         pKFcur->AddMapPoint(pMP, i);
                         pMP->AddObservation(pKFcur, i);
                     }
-                    // pKFcur->ComputeBoW();
                     mpMap->AddKeyFrame(pKFcur);
                     pKFcur->UpdateConnections();
                     mpLocalMapper->InsertKeyFrame(pKFcur);
@@ -3060,8 +3048,7 @@ void Tracking::Reset()
         LOGD("跟踪::重置: 已将 %d 个已加载地图点重新加回地图", (int)savedLoadedMPs.size());
     }
 
-    //KeyFrame::nNextId = 0;
-    //Frame::nNextId = 0;
+    // 重置跟踪状态时保留帧和关键帧的全局编号。
     mState = NO_IMAGES_YET;
     mpReferenceKF = nullptr;
     mLastFrame = Frame();

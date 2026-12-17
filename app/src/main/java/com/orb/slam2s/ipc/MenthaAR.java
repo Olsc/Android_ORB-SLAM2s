@@ -31,9 +31,10 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.Choreographer;
 
-import java.io.File;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -44,6 +45,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class MenthaAR {
     private static final String TAG = "MenthaAR";
     private static final long HOLD_VIEW_INTERVAL_NS = 16_000_000L;
+    private static final ThreadPoolExecutor MAP_EXECUTOR = new ThreadPoolExecutor(
+            0, 1, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+            task -> new Thread(task, "MenthaAR-Maps"));
 
     // 点云中每个点的 float 个数：x, y, z, r, g, b, size。
     public static final int POINT_CLOUD_FLOATS_PER_POINT = 7;
@@ -64,6 +68,17 @@ public final class MenthaAR {
 
         // 3DOF 保持态更新，仅需重绘 AR 模型。
         default void onHoldViewUpdated() {}
+    }
+
+    public enum MapStatus { SUCCESS, FAILED, UPDATE_SERVICE }
+
+    public interface MapSaveCallback {
+        void onComplete(MapStatus status);
+    }
+
+    public interface MapLoadCallback {
+        // 路径按实际加载的地图 ID 排序，包含部分成功的结果。
+        void onComplete(MapStatus status, List<String> loadedPaths);
     }
 
     // 可写灰度槽位：写满 gray 后调用 submitFrame(Frame) 提交。
@@ -467,28 +482,45 @@ public final class MenthaAR {
 
     // 保存当前地图到指定文件（含配套的 .arinfo）；父目录不存在时自动创建。
     public void saveMap(String path) {
-        if (path == null) return;
-        final File parent = new File(path).getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            Log.w(TAG, "无法创建地图目录: " + parent.getAbsolutePath());
-        }
-        session.saveMap(path);
+        saveMap(path, null, status -> {
+            if (status != MapStatus.SUCCESS) Log.w(TAG, "保存地图未完成: " + status);
+        });
+    }
+
+    // 回调在主线程执行。objectState 可为空，否则依次为缩放、水平旋转和俯仰。
+    public void saveMap(String path, float[] objectState, MapSaveCallback callback) {
+        float[] state = objectState == null ? null : objectState.clone();
+        MAP_EXECUTOR.execute(() -> {
+            MapStatus status = path == null || (state != null && state.length != 3)
+                    ? MapStatus.FAILED : session.saveMap(path, state);
+            mainHandler.post(() -> callback.onComplete(status));
+        });
     }
 
     // 加载一张地图并替换当前地图。
     public void loadMap(String path) {
-        session.loadMap(path, 0, false);
+        loadMaps(Collections.singletonList(path));
     }
 
     // 合并加载多张地图：第一张替换当前地图，其余追加，地图 ID 由 SDK 分配。
     public void loadMaps(List<String> paths) {
-        if (paths == null || paths.isEmpty()) return;
-        int mapId = 0;
-        for (String path : paths) {
-            if (path == null) continue;
-            session.loadMap(path, mapId, mapId > 0);
-            mapId++;
+        loadMaps(paths, (status, loaded) -> {
+            if (status != MapStatus.SUCCESS) Log.w(TAG, "地图加载未全部完成: " + status);
+        });
+    }
+
+    public void loadMaps(List<String> paths, MapLoadCallback callback) {
+        List<String> requested = new ArrayList<>();
+        if (paths != null) {
+            for (String path : paths) {
+                if (path != null) requested.add(path);
+            }
         }
+        MAP_EXECUTOR.execute(() -> {
+            List<String> loaded = new ArrayList<>();
+            MapStatus status = requested.isEmpty() ? MapStatus.FAILED : session.loadMaps(requested, loaded);
+            mainHandler.post(() -> callback.onComplete(status, Collections.unmodifiableList(loaded)));
+        });
     }
 
     // 当前地图规模统计。未就绪时返回全 0。

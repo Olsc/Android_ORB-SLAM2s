@@ -17,7 +17,7 @@ package com.orb.slam2s.camera;
 
 // 相机采集分辨率选择：按屏幕尺寸挑选最接近的竖屏档位
 public final class CameraResolution {
-    // 竖屏分辨率阶梯，均保持 9:16，CameraX 会从中选最接近的设备支持尺寸
+    // 竖屏目标分辨率，采集时换算到传感器方向并匹配设备的 YUV 输出尺寸
     private static final int[][] PORTRAIT_TARGETS = {
             {720, 1280}, {540, 960}, {480, 854}, {360, 640}
     };

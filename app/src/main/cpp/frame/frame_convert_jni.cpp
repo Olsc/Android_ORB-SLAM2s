@@ -14,27 +14,38 @@
  * limitations under the License.
  */
 
-// 相机帧单次遍历转换：灰度 (77R+150G+29B)>>8 写入 SLAM 共享内存槽位，
-// ARGB 经显示矫正后直接写入预览 Bitmap，省去 Java 侧的整帧拷贝与中间数组
 #include <jni.h>
 #include <android/bitmap.h>
-#include <cstdint>
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 
+namespace {
+
+const uint8_t* readPlane(JNIEnv* env, jobject buffer, int stride, int step, int width, int height) {
+    if (!buffer || step < 1 || stride < (jlong)(width - 1) * step + 1) return nullptr;
+    jlong needed = (jlong)(height - 1) * stride + (jlong)(width - 1) * step + 1;
+    if (env->GetDirectBufferCapacity(buffer) < needed) return nullptr;
+    return static_cast<const uint8_t*>(env->GetDirectBufferAddress(buffer));
+}
+
+uint32_t channel(int value) {
+    return std::max(0, std::min(255, (value + 128) >> 8));
+}
+
+}  // namespace
+
+// Y 平面按原始像素顺序写入 SLAM 缓冲，颜色转换仅在预览开启时执行。
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_orb_slam2s_camera_FrameConverter_nativeConvert(
         JNIEnv* env, jclass,
-        jobject rgbaBuffer, jint rgbaPosition, jint rowStride, jint width, jint height,
-        jobject grayBuffer, jobject bitmap,
-        jint ax, jint ay, jint cx, jint bx, jint by, jint cy, jint displayWidth)
-{
-    if (!rgbaBuffer || width <= 0 || height <= 0 || rowStride < width * 4) return JNI_FALSE;
-    const uint8_t* rgbaBase = static_cast<const uint8_t*>(env->GetDirectBufferAddress(rgbaBuffer));
-    if (!rgbaBase) return JNI_FALSE;
-    const jlong rgbaCap = env->GetDirectBufferCapacity(rgbaBuffer);
-    // 最后一行可能没有完整的 rowStride 填充，只要求能读到最后一行的 width*4 字节
-    if (rgbaCap < (jlong)rgbaPosition + (jlong)(height - 1) * rowStride + (jlong)width * 4) return JNI_FALSE;
-    const uint8_t* rgba = rgbaBase + rgbaPosition;
+        jobject yBuffer, jint yStride, jobject uBuffer, jobject vBuffer, jint uvStride, jint uvStep,
+        jint width, jint height, jobject grayBuffer, jobject bitmap,
+        jint ax, jint ay, jint cx, jint bx, jint by, jint cy) {
+    if (width <= 0 || height <= 0) return JNI_FALSE;
+    const uint8_t* y = readPlane(env, yBuffer, yStride, 1, width, height);
+    if (!y) return JNI_FALSE;
 
     uint8_t* gray = nullptr;
     if (grayBuffer) {
@@ -42,53 +53,52 @@ Java_com_orb_slam2s_camera_FrameConverter_nativeConvert(
         if (!gray || env->GetDirectBufferCapacity(grayBuffer) < (jlong)width * height) return JNI_FALSE;
     }
 
-    uint32_t* pixels = nullptr;
-    AndroidBitmapInfo info;
-    bool bitmapLocked = false;
+    const uint8_t* u = nullptr;
+    const uint8_t* v = nullptr;
+    void* bitmapPixels = nullptr;
+    AndroidBitmapInfo info{};
     if (bitmap) {
-        if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS) return JNI_FALSE;
-        if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
-        // 显示缓冲必须能容纳 displayWidth × (rawWidth 或 rawHeight) 个像素：由调用方保证尺寸与 DisplayCorrection 一致
-        if ((jint)info.width != displayWidth) return JNI_FALSE;
-        void* p = nullptr;
-        if (AndroidBitmap_lockPixels(env, bitmap, &p) != ANDROID_BITMAP_RESULT_SUCCESS || !p) return JNI_FALSE;
-        pixels = static_cast<uint32_t*>(p);
-        bitmapLocked = true;
-    }
-
-    const int rowStep = bx * displayWidth + ax;
-    const long pixelCount = bitmapLocked ? (long)info.width * (long)info.height : 0;
-
-    for (int y = 0; y < height; ++y) {
-        const uint8_t* src = rgba + (size_t)y * rowStride;
-        uint8_t* g = gray ? gray + (size_t)y * width : nullptr;
-        long dst = bitmapLocked ? (long)(by * y + cy) * displayWidth + (long)(ay * y + cx) : 0;
-        // 该行映射到的显示下标范围 [dst, dst+(width-1)*rowStep] 必须落在位图内
-        if (bitmapLocked) {
-            const long dstEnd = dst + (long)(width - 1) * rowStep;
-            if (dst < 0 || dst >= pixelCount || dstEnd < 0 || dstEnd >= pixelCount) {
-                AndroidBitmap_unlockPixels(env, bitmap);
-                return JNI_FALSE;
+        const int chromaWidth = (width + 1) / 2;
+        const int chromaHeight = (height + 1) / 2;
+        u = readPlane(env, uBuffer, uvStride, uvStep, chromaWidth, chromaHeight);
+        v = readPlane(env, vBuffer, uvStride, uvStep, chromaWidth, chromaHeight);
+        if (!u || !v) return JNI_FALSE;
+        if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS
+                || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
+        // 仿射变换的极值在四个角上，锁位图前检查目标范围。
+        for (int row : {0, height - 1}) {
+            for (int col : {0, width - 1}) {
+                int dstX = ax * col + ay * row + cx;
+                int dstY = bx * col + by * row + cy;
+                if (dstX < 0 || dstY < 0 || (uint32_t)dstX >= info.width
+                        || (uint32_t)dstY >= info.height) return JNI_FALSE;
             }
         }
-        if (g && bitmapLocked) {
-            for (int x = 0; x < width; ++x, src += 4, dst += rowStep) {
-                const uint32_t r = src[0], gg = src[1], b = src[2];
-                g[x] = (uint8_t)((r * 77u + gg * 150u + b * 29u) >> 8);
-                // ARGB_8888 位图在内存中按 R,G,B,A 字节存放（小端 uint32 = 0xAABBGGRR），与 setPixels(0xFFRRGGBB) 结果相同
-                pixels[dst] = 0xFF000000u | (b << 16) | (gg << 8) | r;
-            }
-        } else if (g) {
-            for (int x = 0; x < width; ++x, src += 4) {
-                g[x] = (uint8_t)((src[0] * 77u + src[1] * 150u + src[2] * 29u) >> 8);
-            }
-        } else if (bitmapLocked) {
-            for (int x = 0; x < width; ++x, src += 4, dst += rowStep) {
-                pixels[dst] = 0xFF000000u | ((uint32_t)src[2] << 16) | ((uint32_t)src[1] << 8) | src[0];
-            }
+        if (AndroidBitmap_lockPixels(env, bitmap, &bitmapPixels) != ANDROID_BITMAP_RESULT_SUCCESS
+                || !bitmapPixels) return JNI_FALSE;
+    }
+
+    const auto pixelStride = static_cast<ptrdiff_t>(info.stride / sizeof(uint32_t));
+    const auto dstStep = bx * pixelStride + ax;
+    auto* pixels = static_cast<uint32_t*>(bitmapPixels);
+    for (int row = 0; row < height; ++row) {
+        const uint8_t* luma = y + (size_t)row * yStride;
+        if (gray) memcpy(gray + (size_t)row * width, luma, width);
+        if (!bitmap) continue;
+        const size_t uvBase = (size_t)(row / 2) * uvStride;
+        auto dst = (by * row + cy) * pixelStride + ay * row + cx;
+        for (int x = 0; x < width; ++x, dst += dstStep) {
+            const size_t chromaIndex = uvBase + (size_t)(x / 2) * uvStep;
+            const int luminance = 298 * std::max(0, (int)luma[x] - 16);
+            const int cb = u[chromaIndex] - 128;
+            const int cr = v[chromaIndex] - 128;
+            const uint32_t red = channel(luminance + 409 * cr);
+            const uint32_t green = channel(luminance - 100 * cb - 208 * cr);
+            const uint32_t blue = channel(luminance + 516 * cb);
+            pixels[dst] = 0xff000000u | (blue << 16) | (green << 8) | red;
         }
     }
 
-    if (bitmapLocked) AndroidBitmap_unlockPixels(env, bitmap);
+    if (bitmap) AndroidBitmap_unlockPixels(env, bitmap);
     return JNI_TRUE;
 }

@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "mcv/linalg.h"
 
@@ -203,6 +204,42 @@ Mat Mat::clone() const
     return m;
 }
 
+static bool Overlaps(const Mat& a, const Mat& b)
+{
+    if (a.empty() || b.empty()) return false;
+    const auto aStart = reinterpret_cast<std::uintptr_t>(a.data);
+    const auto bStart = reinterpret_cast<std::uintptr_t>(b.data);
+    const auto aEnd = aStart + a.step * (size_t)(a.rows - 1) + (size_t)a.cols * a.elemSize();
+    const auto bEnd = bStart + b.step * (size_t)(b.rows - 1) + (size_t)b.cols * b.elemSize();
+    return aStart < bEnd && bStart < aEnd;
+}
+
+static void CopyRows(const Mat& src, const Mat& dst)
+{
+    if (src.data == dst.data && src.step == dst.step) return;
+    const size_t rowBytes = (size_t)src.cols * src.elemSize();
+    if (src.isContinuous() && dst.isContinuous())
+    {
+        std::memmove(dst.data, src.data, (size_t)src.rows * rowBytes);
+        return;
+    }
+
+    const bool overlaps = Overlaps(src, dst);
+    if (overlaps && src.step != dst.step)
+    {
+        // 不同步长的重叠视图需要独立的源快照。
+        CopyRows(src.clone(), dst);
+        return;
+    }
+    const bool backwards = overlaps && reinterpret_cast<std::uintptr_t>(dst.data) >
+            reinterpret_cast<std::uintptr_t>(src.data);
+    for (int i = 0; i < src.rows; ++i)
+    {
+        const int row = backwards ? src.rows - 1 - i : i;
+        std::memmove(dst.data + dst.step * (size_t)row, src.ptr(row), rowBytes);
+    }
+}
+
 void Mat::copyTo(Mat& dst) const
 {
     if (empty())
@@ -210,12 +247,16 @@ void Mat::copyTo(Mat& dst) const
         dst.release();
         return;
     }
-    if (dst.data == data && dst.step == step && dst.rows == rows && dst.cols == cols && dst.flags == flags)
+    if (!dst.empty() && (dst.rows != rows || dst.cols != cols || dst.flags != flags))
+    {
+        // 先复制，再释放可能持有源缓冲的目标。
+        Mat replacement(rows, cols, flags);
+        CopyRows(*this, replacement);
+        dst = std::move(replacement);
         return;
+    }
     dst.create(rows, cols, flags);
-    const size_t rowBytes = (size_t)cols * elemSize();
-    for (int i = 0; i < rows; ++i)
-        std::memmove(dst.data + dst.step * (size_t)i, data + step * (size_t)i, rowBytes);
+    CopyRows(*this, dst);
 }
 
 void Mat::copyTo(const Mat& dst) const
@@ -224,16 +265,12 @@ void Mat::copyTo(const Mat& dst) const
         Fail("Mat::copyTo: 目标视图的尺寸与源不一致");
     if (flags == dst.flags)
     {
-        const size_t rowBytes = (size_t)cols * elemSize();
-        for (int i = 0; i < rows; ++i)
-            std::memmove(dst.data + dst.step * (size_t)i, data + step * (size_t)i, rowBytes);
+        CopyRows(*this, dst);
         return;
     }
     Mat tmp;
     convertTo(tmp, dst.flags);
-    const size_t rowBytes = (size_t)cols * dst.elemSize();
-    for (int i = 0; i < rows; ++i)
-        std::memmove(dst.data + dst.step * (size_t)i, tmp.data + tmp.step * (size_t)i, rowBytes);
+    CopyRows(tmp, dst);
 }
 
 Mat& Mat::setTo(const Scalar& s)
@@ -329,7 +366,9 @@ void Mat::convertTo(Mat& dst, int rtype, double alpha, double beta) const
     }
     Mat tmp;
     Mat* out = &dst;
-    if (dst.data == data)
+    const bool reuse = dst.rows == rows && dst.cols == cols && dst.flags == dtype;
+    // 重叠或需要重新分配时，先保留源缓冲并完成转换。
+    if (!dst.empty() && (!reuse || Overlaps(*this, dst)))
         out = &tmp;
     out->create(rows, cols, dtype);
     const int sd = depth();
@@ -368,7 +407,12 @@ void Mat::convertTo(Mat& dst, int rtype, double alpha, double beta) const
     else
         Fail("Mat::convertTo: 不支持的目标元素类型");
     if (out == &tmp)
-        dst = tmp;
+    {
+        if (reuse)
+            CopyRows(tmp, dst);
+        else
+            dst = std::move(tmp);
+    }
 }
 
 Mat Mat::diag(int d) const
@@ -632,17 +676,19 @@ void transpose(const Mat& src, Mat& dst)
         dst.release();
         return;
     }
-    Mat tmp;
-    Mat* out = &dst;
-    if (dst.data == src.data)
-        out = &tmp;
-    out->create(src.cols, src.rows, src.flags);
     const size_t esz = src.elemSize();
+    const bool overlaps = Overlaps(src, dst);
+
+    Mat tmp;
+    Mat& out = overlaps ? tmp : dst;
+    out.create(src.cols, src.rows, src.flags);
     for (int i = 0; i < src.rows; ++i)
         for (int j = 0; j < src.cols; ++j)
-            std::memcpy(out->data + out->step * (size_t)j + (size_t)i * esz, src.data + src.step * (size_t)i + (size_t)j * esz, esz);
-    if (out == &tmp)
-        dst = tmp;
+            std::memcpy(out.data + out.step * (size_t)j + (size_t)i * esz, src.data + src.step * (size_t)i + (size_t)j * esz, esz);
+    if (dst.data == src.data)
+        dst = std::move(tmp);
+    else if (overlaps)
+        tmp.copyTo(dst);
 }
 
 double norm(const Mat& a)
@@ -684,23 +730,33 @@ double invert(const Mat& src, Mat& dst, int method)
             const int nm = std::min(m, nn);
             linalg::SvdBackSubst<float>(m, nn, w.data(), 1, u.data(), nm, false, vt.data(), nn, true, (const float*)0, 0, 0, dst.ptr<float>(), (int)(dst.step / 4),
                                         (float)(DBL_EPSILON * 2));
-            return w[0] >= FLT_EPSILON ? w[nn - 1] / w[0] : 0;
+            return w.front() >= FLT_EPSILON ? w.back() / w.front() : 0;
         }
         std::vector<double> w, u, vt;
         linalg::Svd<double>(c.ptr<double>(), m, nn, 0, w, u, vt);
         const int nm = std::min(m, nn);
         linalg::SvdBackSubst<double>(m, nn, w.data(), 1, u.data(), nm, false, vt.data(), nn, true, (const double*)0, 0, 0, dst.ptr<double>(), (int)(dst.step / 8),
                                      DBL_EPSILON * 2);
-        return w[0] >= DBL_EPSILON ? w[nn - 1] / w[0] : 0;
+        return w.front() >= DBL_EPSILON ? w.back() / w.front() : 0;
     }
     if (src.rows != src.cols)
         Fail("invert: LU 求逆需要方阵");
-    dst.create(n, n, src.flags);
+    const bool reuse = dst.rows == n && dst.cols == n && dst.flags == src.flags;
+    Mat tmp;
+    Mat& out = dst.empty() || (reuse && dst.isContinuous()) ? dst : tmp;
+    out.create(n, n, src.flags);
     bool ok;
     if (src.depth() == MCV_32F)
-        ok = linalg::InvertLU<float>(c.ptr<float>(), n, dst.ptr<float>());
+        ok = linalg::InvertLU<float>(c.ptr<float>(), n, out.ptr<float>());
     else
-        ok = linalg::InvertLU<double>(c.ptr<double>(), n, dst.ptr<double>());
+        ok = linalg::InvertLU<double>(c.ptr<double>(), n, out.ptr<double>());
+    if (&out == &tmp)
+    {
+        if (reuse)
+            tmp.copyTo(dst);
+        else
+            dst = std::move(tmp);
+    }
     return ok ? 1.0 : 0.0;
 }
 

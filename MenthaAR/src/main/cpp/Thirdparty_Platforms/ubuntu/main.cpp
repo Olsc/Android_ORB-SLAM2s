@@ -193,8 +193,7 @@ int main(int argc, char** argv) {
             double videoElapsed = curMsec - playBaseMsec;
             double wallElapsed = nowWallMs() - playBaseWallMs;
             if (videoElapsed > wallElapsed + 3.0) {
-                // 视频超前时用 sleep_for 分段补等至对齐点，避免 waitKey 精度不足拖慢高帧率视频；
-                // 每段内 waitKey(1) 检查键盘，保证 ESC/q 可响应。
+                // 视频进度超前时分段休眠，每段调用 waitKey(1) 检查退出键。
                 double need = videoElapsed - wallElapsed;
                 double waited = 0.0;
                 while (waited < need) {
@@ -206,7 +205,7 @@ int main(int argc, char** argv) {
                     if (k == 27 || k == 'q') { key = k; break; }
                 }
             } else if (wallElapsed - videoElapsed > 250.0) {
-                // 显示/处理跟不上：重置基准，避免无限累积追赶（实际按处理能力降帧）
+                // 处理进度落后时重置播放计时基准。
                 playBaseMsec = curMsec;
                 playBaseWallMs = nowWallMs();
             }
@@ -447,8 +446,7 @@ static bool clampRoiToImage(cv::Rect& r, const cv::Mat& img) {
 
 // 绘制半透明状态仪表盘和右侧可收纳控制按钮板
 void drawGUI(cv::Mat& frame, int trackingState, int fps) {
-    // 1. 绘制左上方的半透明“状态仪表盘”
-    //    只对面板 ROI 混合（纯色 Mat + addWeighted），避免全帧 clone/addWeighted 拖慢播放帧率
+    // 用 addWeighted 混合左上角半透明仪表盘。
     cv::Rect panelRect(15, 15, 280, 115);
     if (clampRoiToImage(panelRect, frame)) {
         cv::Mat panelOverlay(panelRect.size(), frame.type(), cv::Scalar(30, 30, 30));

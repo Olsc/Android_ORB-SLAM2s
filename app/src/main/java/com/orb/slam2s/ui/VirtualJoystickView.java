@@ -101,8 +101,8 @@ public class VirtualJoystickView extends View {
         if (mRadius <= 0 || mBase == null) return;
 
         // 底座：近乎透明，拖动时外发光亮起；手柄：更亮的玻璃珠，始终带一圈柔光
-        mBase.draw(canvas, mCenterX, mCenterY, 0.22f, 1.0f, 0.8f, 0.6f * mDrag, 1.0f);
-        mHandle.draw(canvas, mHandleX, mHandleY, 0.10f, 1.7f, 1.2f, 0.35f + 0.65f * mDrag, 1.0f);
+        mBase.draw(canvas, mCenterX, mCenterY, 0.22f, 1.0f, 0.8f, 0.6f * mDrag);
+        mHandle.draw(canvas, mHandleX, mHandleY, 0.10f, 1.7f, 1.2f, 0.35f + 0.65f * mDrag);
     }
 
     @Override
@@ -255,15 +255,18 @@ public class VirtualJoystickView extends View {
                     0x1CFFFFFF, 0x06FFFFFF, Shader.TileMode.CLAMP));
             mSpec.setShader(new LinearGradient(0f, -radius, 0f, -radius + radius * 1.1f,
                     0x2CFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            mSpec.setAlpha(a(255f * 0.9f));
             LinearGradient rim = new LinearGradient(0f, -radius, 0f, radius,
                     new int[]{0xFFFFFFFF, 0x1AFFFFFF, 0x1AFFFFFF, 0x80FFFFFF},
                     new float[]{0f, 0.42f, 0.66f, 1f}, Shader.TileMode.CLAMP);
             mSoft.setStyle(Paint.Style.STROKE);
             mSoft.setStrokeWidth(2f * density);
             mSoft.setShader(rim);
+            mSoft.setAlpha(a(255f * 0.09f));
             mHair.setStyle(Paint.Style.STROKE);
             mHair.setStrokeWidth(density);
             mHair.setShader(rim);
+            mHair.setAlpha(a(255f * 0.72f));
             mInner.setStyle(Paint.Style.STROKE);
             mInner.setStrokeWidth(density);
             mInner.setColor(0xFFFFFFFF);
@@ -273,7 +276,7 @@ public class VirtualJoystickView extends View {
         }
 
         void draw(Canvas canvas, float cx, float cy, float scrim, float fill,
-                  float inner, float halo, float rim) {
+                  float inner, float halo) {
             canvas.save();
             canvas.translate(cx, cy);
 
@@ -290,12 +293,9 @@ public class VirtualJoystickView extends View {
             canvas.drawCircle(0f, 0f, mR, mScrim);
             mFill.setAlpha(a(255f * fill));
             canvas.drawCircle(0f, 0f, mR, mFill);
-            mSpec.setAlpha(a(255f * 0.9f));
             canvas.drawCircle(0f, 0f, mR, mSpec);
 
-            mSoft.setAlpha(a(255f * 0.09f * rim));
             canvas.drawCircle(0f, 0f, mR - mSoft.getStrokeWidth() / 2f, mSoft);
-            mHair.setAlpha(a(255f * 0.72f * rim));
             canvas.drawCircle(0f, 0f, mR - mHair.getStrokeWidth() / 2f, mHair);
 
             final int layers = 26;

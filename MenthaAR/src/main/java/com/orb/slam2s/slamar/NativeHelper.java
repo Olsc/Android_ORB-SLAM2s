@@ -106,8 +106,8 @@ public class NativeHelper {
     }
 
     // 保存与加载地图
-    public native void saveMap(String path);
-    public native void loadMapWithId(String path, int mapId, boolean append);
+    public native boolean saveMap(String path);
+    public native boolean loadMapWithId(String path, int mapId, boolean append);
     public native int[] getMapStats();
 
     // 点云显示控制(控制绿色和蓝色点云)

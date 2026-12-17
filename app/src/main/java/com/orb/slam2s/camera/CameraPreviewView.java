@@ -19,13 +19,17 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.hardware.display.DisplayManager;
+import android.media.Image;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.util.Size;
@@ -34,24 +38,6 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.OptIn;
-import androidx.camera.camera2.interop.Camera2CameraInfo;
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
-import androidx.camera.core.Camera;
-import androidx.camera.core.CameraInfo;
-import androidx.camera.core.CameraSelector;
-import androidx.camera.core.FocusMeteringAction;
-import androidx.camera.core.ImageAnalysis;
-import androidx.camera.core.ImageProxy;
-import androidx.camera.core.MeteringPoint;
-import androidx.camera.core.MeteringPointFactory;
-import androidx.camera.core.SurfaceOrientedMeteringPointFactory;
-import androidx.camera.lifecycle.ProcessCameraProvider;
-import androidx.core.content.ContextCompat;
-import androidx.lifecycle.LifecycleOwner;
-
-import com.google.common.util.concurrent.ListenableFuture;
 import com.orb.slam2s.ipc.MenthaAR;
 import com.orb.slam2s.graphics.AspectGLSurfaceView;
 import com.orb.slam2s.graphics.DisplayCorrection;
@@ -59,18 +45,16 @@ import com.orb.slam2s.graphics.GLPassThroughRenderer;
 import com.orb.slam2s.graphics.GLPointCloudRenderer;
 import com.orb.slam2s.graphics.GLUtils;
 
-import java.nio.ByteBuffer;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-// 相机预览与图像流摄取视图(基于 CameraX 采集、双缓冲灰度转换、IPC 帧推送与 OpenGL 视图呈现)
+// 相机预览与图像流摄取视图(基于 Camera2 采集、YUV 帧转换、IPC 帧推送与 OpenGL 视图呈现)
 // 由布局 XML 反射实例化，构造函数不会在源码中直接调用
 @SuppressWarnings("unused")
 public class CameraPreviewView extends AspectGLSurfaceView {
@@ -85,56 +69,38 @@ public class CameraPreviewView extends AspectGLSurfaceView {
     private boolean mEnabled;
     private final Object mSyncLock = new Object();
 
-    private int mFrameWidth;
-    private int mFrameHeight;
     private Bitmap mCacheBitmap;
     private long bitmapTimeNs;
     private DisplayCorrection bitmapCorrection;
     private DisplayCorrection uploadedCorrection;
-    // 只在相机分析线程访问。
-    private Camera timestampCamera;
-    private boolean realtimeTimestamps;
-    private boolean sentFrontFacing;
     private int mImageTextureId;
     private volatile boolean mRendererSet = false; // setRenderer 后才能 requestRender
     private int mImageTextureW, mImageTextureH; // 当前纹理尺寸，与预览位图不一致时重建
 
-    private ProcessCameraProvider mCameraProvider;
-    private volatile Camera mCameraX;
-    private ImageAnalysis mImageAnalysis;
-    private ExecutorService mAnalyzerExecutor;
+    private Camera2Capture mCapture;
+    private Camera2Capture.Listener mCaptureListener;
+    private final FrameConverter mFrameConverter = new FrameConverter();
     private ExecutorService mIpcSendExecutor;
-
-    private int mCameraCount = -1;
-    private List<CameraInfo> mAvailableCameraInfos = new ArrayList<>();
+    private List<CameraInfo> mAvailableCameraInfos = Collections.emptyList();
     private int mCurrentCameraIndex = -1;
+    private boolean mSwitchingCamera;
 
-    private byte[][] mYuvSendBuffers; // 灰度帧发送双缓冲
-    private byte[][] mRgbaBuffers;    // 相机 RGBA 帧双缓冲
-    private int mSendPing;            // 当前发送缓冲索引 (0/1)
-    private int[] mCachePixels;       // 预览位图像素数组
-    private boolean mPortraitFrameWarned;
-
-    // 画面镜像/相机画面开关，仅作用于显示端并持久化，下次启动自动恢复；
-    // 送往 SLAM 的灰度帧始终是相机原始像素，因此这些开关不改变地图坐标系与 MenthaAR 输出。
+    // 镜像和预览开关只作用于显示并持久化，SLAM 始终接收相机原始灰度帧。
     private volatile boolean mMirrorVertical;
     private volatile boolean mMirrorHorizontal;
     private volatile boolean mCameraPreviewEnabled;
     private static final String PREFS_DISPLAY = "camera_display_settings";
     private static final String PREF_MIRROR_VERTICAL = "mirror_vertical";
     private static final String PREF_MIRROR_HORIZONTAL = "mirror_horizontal";
-    // 相机画面开关：关闭时仅停止预览绘制，CameraX 仍持续取帧供 SLAM 使用
+    // 相机画面开关：关闭时仅停止预览绘制，Camera2 仍持续取帧供 SLAM 使用
     private static final String PREF_CAMERA_PREVIEW = "camera_preview_enabled";
 
     // 当前生效的显示层矫正(方向 + 镜像)，由相机帧的 rotationDegrees 自动推导
     private volatile DisplayCorrection mDisplayCorrection;
     private volatile DisplayCorrectionListener mDisplayCorrectionListener;
 
-    // 屏幕当前朝向(Surface.ROTATION_*)，由显示监听实时刷新；分析线程每帧读取。
-    // 相机原始帧与设备坐标系固定不变，屏幕转动只改变"原始帧到屏幕"的显示矫正，不触碰 SLAM 输入。
+    // 显示监听更新屏幕朝向，逐帧计算相机到屏幕的变换。
     private volatile int mDisplayRotation = Surface.ROTATION_0;
-    // 已下发给 SDK 的相机安装角(相机图像相对设备自然方向的旋转，与屏幕朝向无关)，-1 表示尚未下发
-    private volatile int mSentMountDegrees = -1;
     private DisplayManager.DisplayListener mDisplayListener;
 
     private GLPassThroughRenderer mPassThroughRenderer;
@@ -167,19 +133,42 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         void onDisplayCorrectionChanged(DisplayCorrection correction);
     }
 
-    public static class CameraSwitchResult {
-        public static final int STATUS_SUCCESS = 0;
-        public static final int STATUS_SINGLE_CAMERA = 1;
-        public static final int STATUS_FAILED = 2;
+    public interface CameraSwitchListener {
+        void onResult(int status, CameraInfo camera);
+    }
 
-        public final int status;
+    public static final int SWITCH_SUCCESS = 0;
+    public static final int SWITCH_SINGLE_CAMERA = 1;
+    public static final int SWITCH_FAILED = 2;
+
+    public static final class CameraInfo {
+        public final String id;
         public final int lensFacing;
-        public final String cameraId;
+        final CameraCharacteristics characteristics;
+        final Size size;
+        final int sensorOrientation;
+        final boolean realtimeTimestamps;
 
-        public CameraSwitchResult(int status, int lensFacing, String cameraId) {
-            this.status = status;
-            this.lensFacing = lensFacing;
-            this.cameraId = cameraId;
+        CameraInfo(String id, CameraCharacteristics characteristics, Size size) {
+            this.id = id;
+            this.characteristics = characteristics;
+            this.size = size;
+            Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
+            lensFacing = facing == null ? -1 : facing;
+            Integer orientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION);
+            sensorOrientation = orientation == null ? 0 : orientation;
+            Integer source = characteristics.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
+            realtimeTimestamps = source != null
+                    && source == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
+        }
+
+        boolean isFrontFacing() {
+            return lensFacing == CameraCharacteristics.LENS_FACING_FRONT;
+        }
+
+        int rotationDegrees(int displayRotation) {
+            int degrees = displayRotation * 90;
+            return (sensorOrientation + (isFrontFacing() ? degrees : -degrees) + 360) % 360;
         }
     }
 
@@ -259,7 +248,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         return mCameraPreviewEnabled;
     }
 
-    // 按显示方向尺寸准备预览位图(90/270 矫正后长宽互换需重建)，调用前须持有 mSyncLock 防止 GL 线程上传旧位图
+    // 持 mSyncLock 按显示尺寸准备预览位图，和 GL 上传互斥。
     private void ensureCacheBitmap(int width, int height) {
         if (mCacheBitmap != null && !mCacheBitmap.isRecycled()
                 && mCacheBitmap.getWidth() == width && mCacheBitmap.getHeight() == height) {
@@ -351,330 +340,161 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         }
     }
 
-    public static int getDeviceCameraCount(Context context) {
-        try {
-            CameraManager cm = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
-            if (cm != null) {
-                String[] list = cm.getCameraIdList();
-                return list.length;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "获取设备相机数量异常: " + e.getMessage());
-        }
-        return 0;
-    }
-
-    @SuppressWarnings("unused")
-    public int getCameraCount() {
-        if (mCameraCount < 0) {
-            mCameraCount = getDeviceCameraCount(getContext());
-        }
-        return mCameraCount;
-    }
-
     private void connectCamera() {
-        mCameraCount = getDeviceCameraCount(getContext());
-        Log.i(TAG, "自动检测设备相机数量: " + mCameraCount);
-        if (mCameraCount == 0) {
-            Log.w(TAG, "未检测到设备相机，默认保持黑屏");
-            if (mFrameListener != null) {
-                mFrameListener.onCameraUnavailable(0);
-            }
+        CameraManager manager = (CameraManager) mContext.getSystemService(Context.CAMERA_SERVICE);
+        try {
+            mAvailableCameraInfos = manager == null ? Collections.emptyList()
+                    : Camera2Capture.listCameras(manager);
+        } catch (CameraAccessException | SecurityException e) {
+            Log.e(TAG, "获取设备相机失败", e);
+            mAvailableCameraInfos = Collections.emptyList();
+        }
+        mCurrentCameraIndex = -1;
+        if (mAvailableCameraInfos.isEmpty()) {
+            if (mFrameListener != null) mFrameListener.onCameraUnavailable(0);
             return;
         }
 
-        try {
-            ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(getContext());
-            future.addListener(() -> {
-                try {
-                    mCameraProvider = future.get();
-                    if (mCameraProvider.getAvailableCameraInfos().isEmpty()) {
-                        Log.w(TAG, "CameraProvider 未找到可用相机，默认保持黑屏");
-                        if (mFrameListener != null) {
-                            mFrameListener.onCameraUnavailable(0);
-                        }
-                        return;
-                    }
-
-                    // 先确定默认相机：采集分辨率与目标旋转按该相机的传感器安装方向换算，使送入 SLAM 的原始帧始终是横向底图，与启动时的屏幕朝向无关
-                    final List<CameraInfo> startInfos = mCameraProvider.getAvailableCameraInfos();
-                    final Size analysisSize = analysisTargetSize(startInfos.get(pickDefaultCameraIndex(startInfos)));
-
-                    mFrameWidth = analysisSize.getWidth();
-                    mFrameHeight = analysisSize.getHeight();
-                    mCacheBitmap = Bitmap.createBitmap(mFrameWidth, mFrameHeight, Bitmap.Config.ARGB_8888);
-                    mCacheBitmap.eraseColor(0xFF000000);
-
-                    mAnalyzerExecutor = Executors.newSingleThreadExecutor();
-                    mIpcSendExecutor = Executors.newSingleThreadExecutor();
-
-                    ImageAnalysis.Builder builder = new ImageAnalysis.Builder()
-                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                            .setTargetRotation(Surface.ROTATION_0)
-                            .setTargetResolution(analysisSize);
-
-                    mImageAnalysis = builder.build();
-                    mImageAnalysis.setAnalyzer(mAnalyzerExecutor, new ImageAnalysis.Analyzer() {
-                        @Override
-                        public void analyze(@NonNull ImageProxy image) {
-                            if (mAnalyzerExecutor == null || mAnalyzerExecutor.isShutdown()) {
-                                image.close();
-                                return;
-                            }
-                            try {
-                                final long captureTimeNs = captureTimeNs(image);
-                                int w = image.getWidth();
-                                int h = image.getHeight();
-                                ImageProxy.PlaneProxy[] planes = image.getPlanes();
-                                if (planes.length == 0) {
-                                    image.close();
-                                    return;
-                                }
-
-                                ImageProxy.PlaneProxy rgbaPlane = planes[0];
-                                ByteBuffer buf = rgbaPlane.getBuffer();
-
-                                int rowStride = rgbaPlane.getRowStride();
-
-                                // SLAM 内参按横向底图标定，出现竖向帧时提示，便于定位异常机型
-                                if (w < h && !mPortraitFrameWarned) {
-                                    mPortraitFrameWarned = true;
-                                    Log.w(TAG, "相机帧为竖向尺寸 " + w + "x" + h + "，SLAM 内参按横向标定，跟踪可能异常");
-                                }
-
-                                // 上报真实帧尺寸：CameraX 解析出的分辨率可能与期望值不同
-                                if (w != mFrameWidth || h != mFrameHeight) {
-                                    mFrameWidth = w;
-                                    mFrameHeight = h;
-                                    if (mFrameListener != null) {
-                                        mFrameListener.onCameraStarted(w, h);
-                                    }
-                                }
-
-                                // 方向取自相机帧的 rotationDegrees，镜像取自用户开关
-                                final int imageRotation = image.getImageInfo().getRotationDegrees();
-                                final int rotationDegrees = sensorRotationDegrees(mDisplayRotation, imageRotation);
-                                reportMountRotation(sensorRotationDegrees(Surface.ROTATION_0, imageRotation));
-                                DisplayCorrection correction = mDisplayCorrection;
-                                if (correction == null
-                                        || correction.rawWidth != w || correction.rawHeight != h
-                                        || correction.rotationDegrees != DisplayCorrection.normalizeRotation(rotationDegrees)
-                                        || correction.mirrorH != mMirrorHorizontal
-                                        || correction.mirrorV != mMirrorVertical) {
-                                    correction = DisplayCorrection.create(w, h, rotationDegrees,
-                                            mMirrorHorizontal, mMirrorVertical);
-                                    mDisplayCorrection = correction;
-                                    if (!mCameraPreviewEnabled) postDisplayCorrection(correction);
-                                }
-
-                                // 先申请帧槽位，连接状态、配置下发与背压检查在此完成，只有被接收的帧才需要计算灰度。
-                                // 用 isConnected() 判断：未连上服务时拿不到槽位。
-                                final boolean ipcReady = mMenthaAR != null && mMenthaAR.isConnected();
-                                MenthaAR.Frame frame = null;
-                                boolean ipcTaken = false;
-                                if (ipcReady && FrameConverter.isAvailable() && mIsIpcProcessing.compareAndSet(false, true)) {
-                                    ipcTaken = true;
-                                    frame = mMenthaAR.beginFrame(w, h);
-                                    if (frame == null) {
-                                        // SLAM 处理落后：本帧只更新预览，不送 SLAM
-                                        mIsIpcProcessing.set(false);
-                                        ipcTaken = false;
-                                    }
-                                }
-
-                                boolean converted = false;
-                                if (FrameConverter.isAvailable()) {
-                                    // 单次遍历：灰度直接写进共享内存槽位，ARGB 直接写进预览位图（像素与 Java 路径逐位相同）
-                                    synchronized (mSyncLock) {
-                                        ensureCacheBitmap(correction.displayWidth, correction.displayHeight);
-                                        // 预览关闭时不做 ARGB 转换与纹理上传（预览层本就不绘制，灰度输出不受影响）
-                                        final boolean previewVisible = mCameraPreviewEnabled
-                                                && mCacheBitmap != null && !mCacheBitmap.isRecycled();
-                                        converted = FrameConverter.convert(buf, rowStride, w, h,
-                                                frame != null ? frame.gray : null,
-                                                previewVisible ? mCacheBitmap : null, correction);
-                                        if (converted && previewVisible) {
-                                            bitmapTimeNs = captureTimeNs;
-                                            bitmapCorrection = correction;
-                                            queueEvent(() -> {
-                                                synchronized (mSyncLock) {
-                                                    if (mSurfaceExist && mCacheBitmap != null && !mCacheBitmap.isRecycled()) {
-                                                        uploadPreviewTexture(mCacheBitmap);
-                                                    }
-                                                }
-                                            });
-                                        }
-                                    }
-                                    if (converted) {
-                                        requestRender();
-                                    }
-                                }
-
-                                if (converted) {
-                                    if (frame != null) {
-                                        final MenthaAR.Frame pending = frame;
-                                        if (mIpcSendExecutor != null && !mIpcSendExecutor.isShutdown()) {
-                                            mIpcSendExecutor.execute(() -> {
-                                                try {
-                                                    mMenthaAR.submitFrame(pending, captureTimeNs);
-                                                    if (mPendingDetectPlane) {
-                                                        mPendingDetectPlane = false;
-                                                        mMenthaAR.detectPlane();
-                                                    }
-                                                } catch (Exception e) {
-                                                    Log.e(TAG, "异步投递帧异常: " + e.getMessage());
-                                                } finally {
-                                                    mIsIpcProcessing.set(false);
-                                                }
-                                            });
-                                        } else {
-                                            mIsIpcProcessing.set(false);
-                                        }
-                                    }
-                                } else {
-                                    // native 转换不可用（或本帧失败）：走原 Java 路径；已取的槽位作废
-                                    if (ipcTaken) {
-                                        mIsIpcProcessing.set(false);
-                                    }
-                                    analyzeJavaPath(buf, rowStride, w, h, correction, ipcReady, captureTimeNs);
-                                }
-
-                                if (mFrameListener != null) {
-                                    mFrameListener.onCameraFrame();
-                                }
-
-                                image.close();
-                            } catch (Throwable e) {
-                                Log.e(TAG, "相机帧分析异常: " + e.getMessage());
-                                try {
-                                    image.close();
-                                } catch (Exception ignored) {}
-                            }
-                        }
-                    });
-
-                    mAvailableCameraInfos = new ArrayList<>(mCameraProvider.getAvailableCameraInfos());
-                    if (mAvailableCameraInfos.isEmpty()) {
-                        Log.w(TAG, "CameraProvider 未找到可用相机，保持黑屏");
-                        if (mFrameListener != null) {
-                            mFrameListener.onCameraUnavailable(0);
-                        }
-                        return;
-                    }
-
-                    final int targetIndex = pickDefaultCameraIndex(mAvailableCameraInfos);
-
-                    mCurrentCameraIndex = targetIndex;
-                    CameraSelector selector = mAvailableCameraInfos.get(mCurrentCameraIndex).getCameraSelector();
-
-                    mCameraProvider.unbindAll();
-                    mCameraX = mCameraProvider.bindToLifecycle((LifecycleOwner) getContext(), selector, mImageAnalysis);
-                    if (mFrameListener != null) {
-                        mFrameListener.onCameraStarted(mFrameWidth, mFrameHeight);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "CameraX 初始化失败: " + e.getMessage());
-                    if (mFrameListener != null) {
-                        mFrameListener.onCameraUnavailable(0);
-                    }
-                }
-            }, ContextCompat.getMainExecutor(getContext()));
-        } catch (Exception ex) {
-            Log.e(TAG, "初始化 CameraX 异常: " + ex.getMessage());
-            if (mFrameListener != null) {
-                mFrameListener.onCameraUnavailable(0);
-            }
-        }
+        if (mCapture == null) mCapture = new Camera2Capture(manager);
+        mIpcSendExecutor = Executors.newSingleThreadExecutor();
+        mSwitchingCamera = true;
+        openCamera(pickDefaultCameraIndex(), -1, null);
     }
 
     private void disconnectCamera() {
-        if (mCameraProvider != null) {
-            final ProcessCameraProvider provider = mCameraProvider;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                try {
-                    provider.unbindAll();
-                } catch (Exception e) {
-                    Log.e(TAG, "unbindAll error: " + e.getMessage());
-                }
-            });
-        }
-        if (mAnalyzerExecutor != null) {
-            mAnalyzerExecutor.shutdown();
-            mAnalyzerExecutor = null;
-        }
+        mCaptureListener = null;
+        if (mCapture != null) mCapture.stop();
+        mCurrentCameraIndex = -1;
+        mSwitchingCamera = false;
         if (mIpcSendExecutor != null) {
             mIpcSendExecutor.shutdown();
             mIpcSendExecutor = null;
         }
     }
 
-    // 默认优先后摄，其次前摄，最后第 0 个
-    private static int pickDefaultCameraIndex(List<CameraInfo> infos) {
-        for (int i = 0; i < infos.size(); i++) {
-            if (infos.get(i).getLensFacing() == CameraSelector.LENS_FACING_BACK) return i;
+    // 默认优先后摄，其次前摄，最后第一个可采集 YUV 的设备。
+    private int pickDefaultCameraIndex() {
+        int firstFront = -1;
+        for (int i = 0; i < mAvailableCameraInfos.size(); i++) {
+            CameraInfo info = mAvailableCameraInfos.get(i);
+            if (info.lensFacing == CameraCharacteristics.LENS_FACING_BACK) return i;
+            if (firstFront < 0 && info.isFrontFacing()) firstFront = i;
         }
-        for (int i = 0; i < infos.size(); i++) {
-            if (infos.get(i).getLensFacing() == CameraSelector.LENS_FACING_FRONT) return i;
-        }
-        return 0;
+        return firstFront < 0 ? 0 : firstFront;
     }
 
-    // 采集目标尺寸：CameraX 按目标旋转解释尺寸方向，选择使传感器缓冲为横向(长边为宽)的写法
-    private static Size analysisTargetSize(CameraInfo info) {
-        final int w = Math.min(CameraResolution.width, CameraResolution.height);
-        final int h = Math.max(CameraResolution.width, CameraResolution.height);
-        final int rel;
-        try {
-            rel = info.getSensorRotationDegrees(Surface.ROTATION_0);
-        } catch (Throwable t) {
-            return new Size(w, h);
-        }
-        return (rel == 90 || rel == 270) ? new Size(w, h) : new Size(h, w);
-    }
+    private void openCamera(int index, int previousIndex, CameraSwitchListener completion) {
+        CameraInfo info = mAvailableCameraInfos.get(index);
+        mCaptureListener = new Camera2Capture.Listener() {
+            private boolean sentMount;
+            private boolean started;
 
-    @OptIn(markerClass = ExperimentalCamera2Interop.class)
-    private long captureTimeNs(ImageProxy image) {
-        Camera camera = mCameraX;
-        if (camera != timestampCamera) {
-            timestampCamera = camera;
-            Integer source = null;
-            if (camera != null) {
-                try {
-                    source = Camera2CameraInfo.from(camera.getCameraInfo()).getCameraCharacteristic(
-                            android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
-                } catch (IllegalArgumentException ignored) {
-                    // 非 Camera2 后端使用分析回调到达时刻。
+            @Override
+            public void onStarted(Size size) {
+                started = true;
+                mCurrentCameraIndex = index;
+                mSwitchingCamera = false;
+                if (mFrameListener != null) {
+                    mFrameListener.onCameraStarted(size.getWidth(), size.getHeight());
+                }
+                if (completion != null) completion.onResult(SWITCH_SUCCESS, info);
+            }
+
+            @Override
+            public void onImage(Image image) {
+                synchronized (mSyncLock) {
+                    if (mCaptureListener != this) return;
+                    MenthaAR client = mMenthaAR;
+                    if (!sentMount && client != null) {
+                        client.setCameraMount(info.sensorOrientation, info.isFrontFacing());
+                        sentMount = true;
+                    }
+                    analyzeImage(info, image, client);
                 }
             }
-            realtimeTimestamps = source != null && source ==
-                    android.hardware.camera2.CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
-        }
-        long timestamp = image.getImageInfo().getTimestamp();
-        return realtimeTimestamps && timestamp > 0 ? timestamp : android.os.SystemClock.elapsedRealtimeNanos();
+
+            @Override
+            public void onError() {
+                boolean restorePrevious = !started && previousIndex >= 0;
+                synchronized (mSyncLock) {
+                    mCaptureListener = null;
+                    mCurrentCameraIndex = -1;
+                    mSwitchingCamera = restorePrevious;
+                    if (restorePrevious) {
+                        openCamera(previousIndex, -1, null);
+                    } else if (mFrameListener != null) {
+                        mFrameListener.onCameraUnavailable(mAvailableCameraInfos.size());
+                    }
+                }
+                if (!started && completion != null) completion.onResult(SWITCH_FAILED, null);
+            }
+        };
+        mCapture.open(info, mCaptureListener);
     }
 
-    // 当前相机在给定屏幕朝向下的图像顺时针旋转角；相机未就绪时用帧自带角度兜底
-    private int sensorRotationDegrees(int surfaceRotation, int fallback) {
-        final Camera camera = mCameraX;
-        if (camera == null) return fallback;
+    // 在相机线程处理；mSyncLock 保护位图和相机生命周期。
+    private void analyzeImage(CameraInfo camera, Image image, MenthaAR client) {
+        final int w = image.getWidth(), h = image.getHeight();
+        final long timestamp = image.getTimestamp();
+        final long captureTimeNs = camera.realtimeTimestamps && timestamp > 0
+                ? timestamp : SystemClock.elapsedRealtimeNanos();
+        final int rotation = camera.rotationDegrees(mDisplayRotation);
+        DisplayCorrection correction = mDisplayCorrection;
+        if (correction == null || correction.rawWidth != w || correction.rawHeight != h
+                || correction.rotationDegrees != rotation || correction.mirrorH != mMirrorHorizontal
+                || correction.mirrorV != mMirrorVertical) {
+            correction = DisplayCorrection.create(w, h, rotation, mMirrorHorizontal, mMirrorVertical);
+            mDisplayCorrection = correction;
+            if (!mCameraPreviewEnabled) postDisplayCorrection(correction);
+        }
+
+        boolean ipcTaken = client != null && client.isConnected()
+                && mIsIpcProcessing.compareAndSet(false, true);
+        boolean submitted = false;
         try {
-            return camera.getCameraInfo().getSensorRotationDegrees(surfaceRotation);
-        } catch (Throwable t) {
-            return fallback;
+            final MenthaAR.Frame frame = ipcTaken ? client.beginFrame(w, h) : null;
+            final boolean previewVisible = mCameraPreviewEnabled;
+            if (previewVisible) ensureCacheBitmap(correction.displayWidth, correction.displayHeight);
+            if (frame != null || previewVisible) {
+                mFrameConverter.convert(image, frame != null ? frame.gray : null,
+                        previewVisible ? mCacheBitmap : null, correction);
+            }
+            if (previewVisible) {
+                bitmapTimeNs = captureTimeNs;
+                bitmapCorrection = correction;
+                queueEvent(() -> {
+                    synchronized (mSyncLock) {
+                        if (mSurfaceExist && mCacheBitmap != null && !mCacheBitmap.isRecycled()) {
+                            uploadPreviewTexture(mCacheBitmap);
+                        }
+                    }
+                });
+                requestRender();
+            }
+            if (frame != null) {
+                final Camera2Capture.Listener capture = mCaptureListener;
+                mIpcSendExecutor.execute(() -> {
+                    try {
+                        // 与切换相机、下发安装参数使用同一把锁。
+                        synchronized (mSyncLock) {
+                            if (mCaptureListener != capture || !client.submitFrame(frame, captureTimeNs)) return;
+                            if (mPendingDetectPlane) {
+                                mPendingDetectPlane = false;
+                                client.detectPlane();
+                            }
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "异步投递帧异常", e);
+                    } finally {
+                        mIsIpcProcessing.set(false);
+                    }
+                });
+                submitted = true;
+            }
+            if (mFrameListener != null) mFrameListener.onCameraFrame();
+        } finally {
+            if (ipcTaken && !submitted) mIsIpcProcessing.set(false);
         }
-    }
-
-    // 相机安装角变化(首帧、切换相机)时下发一次
-    private void reportMountRotation(int mountDegrees) {
-        final MenthaAR client = mMenthaAR;
-        final Camera camera = mCameraX;
-        if (client == null || camera == null) return;
-        boolean front = camera.getCameraInfo().getLensFacing() == CameraSelector.LENS_FACING_FRONT;
-        if (mountDegrees == mSentMountDegrees && front == sentFrontFacing) return;
-        sentFrontFacing = front;
-        mSentMountDegrees = mountDegrees;
-        client.setCameraMount(mountDegrees, front);
     }
 
     private int readDisplayRotation() {
@@ -692,8 +512,8 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         if (rotation == mDisplayRotation) return;
         mDisplayRotation = rotation;
         final DisplayCorrection old = mDisplayCorrection;
-        if (old == null) return;
-        final int degrees = sensorRotationDegrees(rotation, old.rotationDegrees);
+        if (old == null || mCurrentCameraIndex < 0) return;
+        final int degrees = mAvailableCameraInfos.get(mCurrentCameraIndex).rotationDegrees(rotation);
         if (DisplayCorrection.normalizeRotation(degrees) == old.rotationDegrees) return;
         final DisplayCorrection fresh = DisplayCorrection.create(old.rawWidth, old.rawHeight, degrees,
                 mMirrorHorizontal, mMirrorVertical);
@@ -703,7 +523,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         requestRender();
     }
 
-    // 布局尺寸在屏幕转动后一定会变化：再读一次朝向，作为显示监听读到旧值时的兜底
+    // 布局尺寸变化后重新读取屏幕朝向。
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -734,27 +554,19 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             dm.unregisterDisplayListener(mDisplayListener);
             mDisplayListener = null;
         }
+        disableView();
+        if (mCapture != null) {
+            mCapture.release();
+            mCapture = null;
+        }
         super.onDetachedFromWindow();
     }
 
     public void autoFocusCenter() {
-        try {
-            if (mCameraX == null) return;
-            MeteringPointFactory factory = new SurfaceOrientedMeteringPointFactory(getWidth(), getHeight());
-            MeteringPoint point = factory.createPoint(getWidth() / 2f, getHeight() / 2f);
-            FocusMeteringAction action = new FocusMeteringAction.Builder(point)
-                    .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                    .build();
-            mCameraX.getCameraControl().startFocusAndMetering(action);
-        } catch (Exception e) {
-            Log.e(TAG, "居中自动对焦错误: " + e.getMessage());
-        }
+        if (mCapture != null) mCapture.focusCenter();
     }
 
     public List<CameraInfo> getAvailableCameraInfos() {
-        if (mCameraProvider != null) {
-            mAvailableCameraInfos = new ArrayList<>(mCameraProvider.getAvailableCameraInfos());
-        }
         return mAvailableCameraInfos;
     }
 
@@ -762,55 +574,24 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         return mCurrentCameraIndex;
     }
 
-    public CameraSwitchResult switchCamera() {
-        if (mCameraProvider == null || mState != STATE_STARTED) {
-            Log.w(TAG, "相机未启动或 Provider 为空，无法切换");
-            return new CameraSwitchResult(CameraSwitchResult.STATUS_FAILED, -1, null);
+    public void switchCamera(CameraSwitchListener completion) {
+        int count = mAvailableCameraInfos.size();
+        if (count == 1) {
+            completion.onResult(SWITCH_SINGLE_CAMERA, null);
+        } else {
+            switchCameraTo(count == 0 ? -1 : (mCurrentCameraIndex + 1) % count, completion);
         }
-        List<CameraInfo> cameras = getAvailableCameraInfos();
-        if (cameras.size() <= 1) {
-            Log.w(TAG, "设备仅有 " + cameras.size() + " 个可用相机，无法切换");
-            return new CameraSwitchResult(CameraSwitchResult.STATUS_SINGLE_CAMERA, -1, null);
-        }
-        int nextIndex = (mCurrentCameraIndex + 1) % cameras.size();
-        return switchCameraTo(nextIndex);
     }
 
-    @OptIn(markerClass = ExperimentalCamera2Interop.class)
-    public CameraSwitchResult switchCameraTo(int targetIndex) {
-        if (mCameraProvider == null || mState != STATE_STARTED) {
-            return new CameraSwitchResult(CameraSwitchResult.STATUS_FAILED, -1, null);
-        }
-        List<CameraInfo> cameras = getAvailableCameraInfos();
-        if (targetIndex < 0 || targetIndex >= cameras.size()) {
-            Log.e(TAG, "目标相机索引越界: " + targetIndex + ", 可用相机数: " + cameras.size());
-            return new CameraSwitchResult(CameraSwitchResult.STATUS_FAILED, -1, null);
-        }
-        CameraInfo targetCamera = cameras.get(targetIndex);
-        CameraSelector selector = targetCamera.getCameraSelector();
-        try {
-            mCameraProvider.unbindAll();
-            mCameraX = mCameraProvider.bindToLifecycle((LifecycleOwner) getContext(), selector, mImageAnalysis);
-            mCurrentCameraIndex = targetIndex;
-            int lensFacing = targetCamera.getLensFacing();
-            String camId = String.valueOf(targetIndex);
-            try {
-                camId = Camera2CameraInfo.from(targetCamera).getCameraId();
-            } catch (Throwable ignored) {}
-            Log.i(TAG, "成功切换至相机 index=" + targetIndex + ", lensFacing=" + lensFacing + ", id=" + camId);
-            return new CameraSwitchResult(CameraSwitchResult.STATUS_SUCCESS, lensFacing, camId);
-        } catch (Exception e) {
-            Log.e(TAG, "切换相机异常: " + e.getMessage(), e);
-            // 尝试恢复原相机
-            if (mCurrentCameraIndex >= 0 && mCurrentCameraIndex < cameras.size()) {
-                try {
-                    mCameraX = mCameraProvider.bindToLifecycle((LifecycleOwner) getContext(),
-                            cameras.get(mCurrentCameraIndex).getCameraSelector(), mImageAnalysis);
-                } catch (Exception restoreEx) {
-                    Log.e(TAG, "恢复原相机失败: " + restoreEx.getMessage());
-                }
+    public void switchCameraTo(int index, CameraSwitchListener completion) {
+        synchronized (mSyncLock) {
+            if (mState != STATE_STARTED || mCapture == null || mSwitchingCamera
+                    || index < 0 || index >= mAvailableCameraInfos.size()) {
+                completion.onResult(SWITCH_FAILED, null);
+                return;
             }
-            return new CameraSwitchResult(CameraSwitchResult.STATUS_FAILED, -1, null);
+            mSwitchingCamera = true;
+            openCamera(index, mCurrentCameraIndex, completion);
         }
     }
 
@@ -856,113 +637,6 @@ public class CameraPreviewView extends AspectGLSurfaceView {
         mImageTextureH = bitmap.getHeight();
     }
 
-    // 原 Java 转换路径（native 转换不可用时的回退）：整帧拷出 RGBA，再一次遍历同时写灰度 byte[] 与预览 int[]
-    private void analyzeJavaPath(ByteBuffer buf, int rowStride, int w, int h,
-                                 DisplayCorrection correction, boolean ipcReady, long captureTimeNs) {
-        int requiredSize = w * h;
-        int rgbaSize = w * h * 4;
-
-        if (mRgbaBuffers == null) {
-            mRgbaBuffers = new byte[2][];
-        }
-        if (mRgbaBuffers[mSendPing] == null || mRgbaBuffers[mSendPing].length < rgbaSize) {
-            mRgbaBuffers[mSendPing] = new byte[rgbaSize];
-        }
-        byte[] rgbaBuf = mRgbaBuffers[mSendPing];
-
-        int bufPos = buf.position();
-        if (rowStride == w * 4) {
-            buf.get(rgbaBuf, 0, Math.min(buf.remaining(), rgbaSize));
-        } else {
-            for (int row = 0; row < h; row++) {
-                buf.position(bufPos + row * rowStride);
-                buf.get(rgbaBuf, row * w * 4, Math.min(w * 4, buf.remaining()));
-            }
-        }
-        buf.position(bufPos);
-
-        if (mYuvSendBuffers == null) {
-            mYuvSendBuffers = new byte[2][];
-        }
-        if (mYuvSendBuffers[mSendPing] == null || mYuvSendBuffers[mSendPing].length < requiredSize) {
-            mYuvSendBuffers[mSendPing] = new byte[requiredSize];
-        }
-        byte[] yBuf = mYuvSendBuffers[mSendPing];
-
-        final int displaySize = correction.displayWidth * correction.displayHeight;
-        final int rowStep = correction.previewRowStep();
-
-        synchronized (mSyncLock) {
-            ensureCacheBitmap(correction.displayWidth, correction.displayHeight);
-            boolean previewVisible = mCameraPreviewEnabled
-                    && mCacheBitmap != null && !mCacheBitmap.isRecycled();
-            if (previewVisible && (mCachePixels == null || mCachePixels.length < displaySize)) {
-                mCachePixels = new int[displaySize];
-            }
-            int[] previewPixels = previewVisible ? mCachePixels : null;
-
-            // 一次遍历同时写两路：灰度按原始像素序供 SLAM 使用，
-            // ARGB 按矫正后的目标坐标写入，无需额外翻转
-            for (int y = 0; y < h; y++) {
-                final int srcRowOffset = y * w * 4;
-                final int yRowOffset = y * w;
-                int dstIdx = previewPixels != null ? correction.previewRowBase(y) : 0;
-                for (int x = 0; x < w; x++) {
-                    int srcIdx = srcRowOffset + x * 4;
-                    int r = rgbaBuf[srcIdx] & 0xFF;
-                    int g = rgbaBuf[srcIdx + 1] & 0xFF;
-                    int b = rgbaBuf[srcIdx + 2] & 0xFF;
-                    yBuf[yRowOffset + x] = (byte) ((r * 77 + g * 150 + b * 29) >> 8);
-                    if (previewPixels != null) {
-                        previewPixels[dstIdx] = 0xFF000000 | (r << 16) | (g << 8) | b;
-                        dstIdx += rowStep;
-                    }
-                }
-            }
-
-            if (previewPixels != null) {
-                bitmapTimeNs = captureTimeNs;
-                bitmapCorrection = correction;
-                mCacheBitmap.setPixels(previewPixels, 0, correction.displayWidth, 0, 0,
-                        correction.displayWidth, correction.displayHeight);
-                queueEvent(() -> {
-                    synchronized (mSyncLock) {
-                        if (mSurfaceExist && mCacheBitmap != null && !mCacheBitmap.isRecycled()) {
-                            uploadPreviewTexture(mCacheBitmap);
-                        }
-                    }
-                });
-                requestRender();
-            }
-        }
-
-        if (ipcReady) {
-            if (mIsIpcProcessing.compareAndSet(false, true)) {
-                final byte[] sendBuffer = yBuf;
-                mSendPing ^= 1;
-                final int frameW = w;
-                final int frameH = h;
-                if (mIpcSendExecutor != null && !mIpcSendExecutor.isShutdown()) {
-                    mIpcSendExecutor.execute(() -> {
-                        try {
-                            mMenthaAR.submitFrame(sendBuffer, frameW, frameH, captureTimeNs);
-                            if (mPendingDetectPlane) {
-                                mPendingDetectPlane = false;
-                                mMenthaAR.detectPlane();
-                            }
-                        } catch (Exception e) {
-                            Log.e(TAG, "异步 IPC 发送帧异常: " + e.getMessage());
-                        } finally {
-                            mIsIpcProcessing.set(false);
-                        }
-                    });
-                } else {
-                    mIsIpcProcessing.set(false);
-                }
-            }
-        }
-    }
-
     private class CameraRenderer implements GLSurfaceView.Renderer {
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
@@ -970,13 +644,13 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             bitmap.eraseColor(0xFF000000);
             mImageTextureId = GLUtils.loadTexture(bitmap, 0);
             if (mCameraPreviewEnabled && mMenthaAR != null) {
-            mMenthaAR.setPreviewTimeNs(bitmapTimeNs);
-            if (bitmapCorrection != null && uploadedCorrection != bitmapCorrection) {
-                uploadedCorrection = bitmapCorrection;
-                postDisplayCorrection(bitmapCorrection);
+                mMenthaAR.setPreviewTimeNs(bitmapTimeNs);
+                if (bitmapCorrection != null && uploadedCorrection != bitmapCorrection) {
+                    uploadedCorrection = bitmapCorrection;
+                    postDisplayCorrection(bitmapCorrection);
+                }
             }
-        }
-        mImageTextureW = bitmap.getWidth();
+            mImageTextureW = bitmap.getWidth();
             mImageTextureH = bitmap.getHeight();
             bitmap.recycle();
 
@@ -992,8 +666,12 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             mPassThroughRenderer.onSurfaceChanged(width, height);
             synchronized (mSyncLock) {
                 mSurfaceExist = true;
-                checkCurrentState();
             }
+            post(() -> {
+                synchronized (mSyncLock) {
+                    checkCurrentState();
+                }
+            });
         }
 
         @Override
@@ -1024,7 +702,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                 if (hasResult && pcChanged) {
                     final int points = mMenthaAR.readPointCloud(mPointCloudBuffer);
                     mPointCloudPoints = points;
-                    // 读到数据才推进版本号，读取被服务端重写打断时下一帧重试，不会丢一整帧点云。
+                    // 成功读取后更新点云版本，读取失败时下一帧重试。
                     if (points > 0) {
                         mPointCloudSeq = result.pointCloudId;
                     }
@@ -1043,8 +721,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
                     mVPMatrix[10] = -mVPMatrix[10];
                     mVPMatrix[11] = -mVPMatrix[11];
 
-                    // 显示层矫正(方向/镜像)左乘到投影矩阵：与预览位图的矫正严格等价，
-                    // 因此点云始终与屏上所见画面逐像素对齐，而与 SLAM 内部坐标系无关
+                    // 投影矩阵应用与预览一致的旋转和镜像，使点云与画面对齐。
                     final DisplayCorrection correction = mDisplayCorrection;
                     float[] drawMatrix = mVPMatrix;
                     if (correction != null && correction.needsCorrection()) {

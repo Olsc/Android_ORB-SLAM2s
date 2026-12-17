@@ -59,7 +59,7 @@ body:
     attributes:
       label: Describe the issue.
       description: What happened? Should something else have happened instead? Please provide steps to reproduce the issue if possible.
-      placeholder: Tell us what you see! 
+      placeholder: Tell us what you see!
     validations:
       required: true
   - type: textarea

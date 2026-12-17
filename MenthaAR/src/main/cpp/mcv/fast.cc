@@ -249,11 +249,8 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                         continue;
                     uint8_t mb[16];
                     std::memcpy(mb, &m, 16);
-                    if (nms)
-                    {
-                        const V16u8 sc = (S - Splat16(1)) & m;
-                        std::memcpy(curr + j, &sc, 16);
-                    }
+                    const V16u8 sc = (S - Splat16(1)) & m;
+                    std::memcpy(curr + j, &sc, 16);
                     for (int q = 0; q < 16; ++q)
                         if (mb[q])
                             cornerpos[ncorners++] = j + q;
@@ -275,8 +272,7 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                 if (!IsCorner(ptr, pixel, t))
                     continue;
                 cornerpos[ncorners++] = j;
-                if (nms)
-                    curr[j] = (uint8_t)CornerScore(ptr, pixel, t);
+                curr[j] = (uint8_t)CornerScore(ptr, pixel, t);
             }
         }
 

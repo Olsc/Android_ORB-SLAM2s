@@ -20,9 +20,14 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FileWriter;
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +39,15 @@ public class MapManager {
     private static final String TAG = "MapManager";
     private static final String MAP_DIR_NAME = "SLAM/maps";
     private static final String MAP_METADATA_EXT = ".json";
+    private static final int MAP_MAGIC = 0x4D415031;
+    private static final int MAP_VERSION = 1;
+    private static final int MAP_HEADER_BYTES = 16;
+    private static final int MAP_POINT_HEADER_BYTES = 20;
+    private static final int MAP_POINT_GEOMETRY_BYTES = 20;
+    private static final int MAP_DESCRIPTOR_BYTES = 32;
+    private static final int AR_INFO_MAGIC = 0x4152494E;
+    private static final int AR_INFO_VERSION = 1;
+    private static final int AR_OBJECT_FIELDS_BYTES = 17 * 4;
     // AR 物体用户状态(缩放、水平旋转、俯仰)的配套文件，紧随地图文件 *.bin 保存
     public static final String AR_OBJECT_STATE_EXT = ".arobj";
 
@@ -50,98 +64,137 @@ public class MapManager {
     }
 
     // 写入 AR 物体用户状态：state = {缩放系数, 水平旋转角, 俯仰角}
-    public static void writeArObjectState(String mapBinPath, float[] state) {
-        try (FileWriter w = new FileWriter(mapBinPath + AR_OBJECT_STATE_EXT, false)) {
-            w.write("1 " + state[0] + " " + state[1] + " " + state[2]);
-        } catch (Exception e) {
-            Log.w(TAG, "保存 AR 物体状态失败: " + e.getMessage());
+    public static void writeArObjectState(String mapBinPath, float[] state) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(mapBinPath + AR_OBJECT_STATE_EXT)) {
+            String value = "1 " + state[0] + " " + state[1] + " " + state[2];
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
         }
+    }
+
+    public static void installSavedMap(File stagedMap, File targetMap, boolean hasObjectState) throws IOException {
+        MapFileTransaction.install(stagedMap, targetMap, hasObjectState);
+    }
+
+    // 按原生加载器的 MAP1 布局逐点校验暂存地图。
+    static void requireSavableMap(File file) throws IOException {
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
+            ByteBuffer header = readMapHeader(in);
+            int magic = header.getInt();
+            int version = header.getInt();
+            header.getInt(); // 关键帧数量
+            int points = header.getInt();
+            int minPointBytes = MAP_POINT_HEADER_BYTES + MAP_POINT_GEOMETRY_BYTES;
+            if (magic != MAP_MAGIC || version != MAP_VERSION || points <= 0
+                    || file.length() < MAP_HEADER_BYTES + (long) points * minPointBytes) {
+                throw new IOException("Invalid or empty map: " + file);
+            }
+
+            ByteBuffer pointHeader = ByteBuffer.allocate(MAP_POINT_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+            byte[] payload = new byte[MAP_DESCRIPTOR_BYTES + MAP_POINT_GEOMETRY_BYTES];
+            for (int i = 0; i < points; i++) {
+                in.readFully(pointHeader.array());
+                int descriptorBytes = pointHeader.getInt(MAP_POINT_HEADER_BYTES - Integer.BYTES);
+                if (descriptorBytes != 0 && descriptorBytes != MAP_DESCRIPTOR_BYTES) {
+                    throw new IOException("Invalid descriptor length at map point " + i + ": " + file);
+                }
+                in.readFully(payload, 0, descriptorBytes + MAP_POINT_GEOMETRY_BYTES);
+            }
+        }
+    }
+
+    private static ByteBuffer readMapHeader(File file) throws IOException {
+        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+            return readMapHeader(in);
+        }
+    }
+
+    private static ByteBuffer readMapHeader(DataInputStream in) throws IOException {
+        byte[] header = new byte[MAP_HEADER_BYTES];
+        in.readFully(header);
+        return ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+    }
+
+    public static void recoverPendingSave(File mapFile) throws IOException {
+        synchronized (MapFileTransaction.LOCK) {
+            MapFileTransaction.recoverLocked(mapFile.getAbsoluteFile().getParentFile());
+        }
+    }
+
+    public static void deleteTemporaryFile(File file) {
+        MapFileTransaction.deleteTemporaryFile(file);
     }
 
     // 读取 AR 物体用户状态，文件不存在或损坏时返回 null
     public static float[] readArObjectState(String mapBinPath) {
-        File f = new File(mapBinPath + AR_OBJECT_STATE_EXT);
-        if (!f.exists()) return null;
-        try (FileInputStream fis = new FileInputStream(f)) {
-            byte[] buf = new byte[(int) Math.min(f.length(), 256)];
-            int n = fis.read(buf);
-            String[] t = new String(buf, 0, Math.max(n, 0), StandardCharsets.UTF_8).trim().split("\\s+");
-            if (t.length < 4 || !"1".equals(t[0])) return null;
-            float[] out = {Float.parseFloat(t[1]), Float.parseFloat(t[2]), Float.parseFloat(t[3])};
-            for (float v : out) {
-                if (Float.isNaN(v) || Float.isInfinite(v)) return null;
+        synchronized (MapFileTransaction.LOCK) {
+            try {
+                MapFileTransaction.recoverLocked(new File(mapBinPath).getAbsoluteFile().getParentFile());
+                File f = new File(mapBinPath + AR_OBJECT_STATE_EXT);
+                if (!f.exists()) return null;
+                try (FileInputStream fis = new FileInputStream(f)) {
+                    byte[] buf = new byte[(int) Math.min(f.length(), 256)];
+                    int n = fis.read(buf);
+                    String[] t = new String(buf, 0, Math.max(n, 0), StandardCharsets.UTF_8).trim().split("\\s+");
+                    if (t.length < 4 || !"1".equals(t[0])) return null;
+                    float[] out = {Float.parseFloat(t[1]), Float.parseFloat(t[2]), Float.parseFloat(t[3])};
+                    for (float v : out) {
+                        if (Float.isNaN(v) || Float.isInfinite(v)) return null;
+                    }
+                    return out;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "读取 AR 物体状态失败: " + e.getMessage());
+                return null;
             }
-            return out;
-        } catch (Exception e) {
-            Log.w(TAG, "读取 AR 物体状态失败: " + e.getMessage());
-            return null;
         }
     }
 
     public boolean deleteMap(String mapName) {
-        try {
-            File mapFile = new File(mMapDirectory, mapName + ".bin");
-            File arInfoFile = new File(mMapDirectory, mapName + ".bin.arinfo");
-            File metaFile = new File(mMapDirectory, mapName + MAP_METADATA_EXT);
-            File arObjFile = new File(mMapDirectory, mapName + ".bin" + AR_OBJECT_STATE_EXT);
-
-            boolean success = true;
-            if (mapFile.exists()) {
-                success = mapFile.delete();
+        if (mapName == null || !mapName.equals(new File(mapName).getName())) return false;
+        synchronized (MapFileTransaction.LOCK) {
+            try {
+                MapFileTransaction.recoverLocked(mMapDirectory);
+                File mapFile = getMapFile(mapName);
+                File arInfoFile = new File(mapFile.getPath() + ".arinfo");
+                File metaFile = new File(mMapDirectory, mapName + MAP_METADATA_EXT);
+                File arObjFile = new File(mapFile.getPath() + AR_OBJECT_STATE_EXT);
+                if (mapFile.exists() && !mapFile.delete()) return false;
+                boolean success = !arInfoFile.exists() || arInfoFile.delete();
+                success &= !metaFile.exists() || metaFile.delete();
+                success &= !arObjFile.exists() || arObjFile.delete();
+                if (success) Log.d(TAG, "地图已删除: " + mapName);
+                return success;
+            } catch (Exception e) {
+                Log.e(TAG, "删除地图失败: " + e.getMessage(), e);
+                return false;
             }
-            if (arInfoFile.exists()) {
-                success &= arInfoFile.delete();
-            }
-            if (metaFile.exists()) {
-                success &= metaFile.delete();
-            }
-            if (arObjFile.exists()) {
-                success &= arObjFile.delete();
-            }
-
-            if (success) {
-                Log.d(TAG, "地图已删除: " + mapName);
-            }
-            return success;
-        } catch (Exception e) {
-            Log.e(TAG, "删除地图失败: " + e.getMessage(), e);
-            return false;
         }
     }
 
     public ArrayList<MapInfo> getAllMaps() {
         ArrayList<MapInfo> maps = new ArrayList<>();
 
-        if (!mMapDirectory.exists()) {
-            return maps;
-        }
+        synchronized (MapFileTransaction.LOCK) {
+            try {
+                MapFileTransaction.recoverLocked(mMapDirectory);
+            } catch (IOException e) {
+                Log.e(TAG, "恢复地图事务失败", e);
+                return maps;
+            }
 
-        File[] files = mMapDirectory.listFiles();
-        if (files == null) {
-            return maps;
-        }
-
-        for (File file : files) {
-            if (file.getName().endsWith(".bin")) {
-                String mapName = file.getName().replace(".bin", "");
-                MapInfo info = loadMetadata(mapName);
-
-                // 若缺少元数据或信息为空，直接从 .bin 实际文件头解析真实帧数与地图点数并补齐 JSON
-                if (info == null || (info.keyFrames == 0 && info.mapPoints == 0)) {
-                    MapInfo binInfo = readBinHeader(file);
-                    if (info == null) {
-                        info = binInfo;
-                    } else if (binInfo.keyFrames > 0 || binInfo.mapPoints > 0) {
-                        info.keyFrames = binInfo.keyFrames;
-                        info.mapPoints = binInfo.mapPoints;
-                        info.hasPlane = binInfo.hasPlane;
-                    }
+            File[] files = mMapDirectory.listFiles();
+            if (files == null) return maps;
+            for (File file : files) {
+                if (!file.isFile() || !file.getName().endsWith(".bin")) continue;
+                MapInfo info = readBinHeader(file);
+                MapInfo cached = loadMetadata(info.name);
+                if (cached != null) info.createTime = cached.createTime;
+                if (cached == null || !info.name.equals(cached.name) || info.keyFrames != cached.keyFrames
+                        || info.mapPoints != cached.mapPoints || info.hasPlane != cached.hasPlane
+                        || info.fileSize != cached.fileSize) {
                     saveMetadata(info);
                 }
-
-                info.fileSize = file.length();
-                info.filePath = file.getAbsolutePath();
-
                 maps.add(info);
             }
         }
@@ -181,9 +234,10 @@ public class MapManager {
 
     // 从 .bin 二进制文件头读取关键帧与地图点数量
     private MapInfo readBinHeader(File file) {
-        String mapName = file.getName().replace(".bin", "");
         MapInfo info = new MapInfo();
-        info.name = mapName;
+        String fileName = file.getName();
+        info.name = fileName.substring(0, fileName.length() - ".bin".length());
+        info.filePath = file.getAbsolutePath();
         info.fileSize = file.length();
         info.createTime = file.lastModified();
         info.keyFrames = 0;
@@ -191,42 +245,54 @@ public class MapManager {
         info.hasPlane = false;
 
         // .bin 头部格式: magic(4B) + version(4B) + nKFs(4B) + nMPs(4B)
-        if (file.length() >= 16) {
-            try (FileInputStream fis = new FileInputStream(file)) {
-                byte[] header = new byte[16];
-                int read = fis.read(header);
-                if (read >= 16) {
-                    ByteBuffer buf = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
-                    int magic = buf.getInt();
-                    buf.getInt(); // version (4B, 暂未使用，仅跳过)
-                    int nKFs = buf.getInt();
-                    int nMPs = buf.getInt();
-                    // 兼容标准地图格式 (0x4D415031: MAP1)
-                    if (magic == 0x4D415031 || magic == 0x534D4150 || nKFs > 0 || nMPs > 0) {
-                        info.keyFrames = Math.max(0, nKFs);
-                        info.mapPoints = Math.max(0, nMPs);
-                    }
+        if (file.length() >= MAP_HEADER_BYTES) {
+            try {
+                ByteBuffer buf = readMapHeader(file);
+                int magic = buf.getInt();
+                buf.getInt(); // 版本号
+                int nKFs = buf.getInt();
+                int nMPs = buf.getInt();
+                if (magic == MAP_MAGIC || magic == 0x534D4150 || nKFs > 0 || nMPs > 0) {
+                    info.keyFrames = Math.max(0, nKFs);
+                    info.mapPoints = Math.max(0, nMPs);
                 }
-            } catch (Exception e) {
+            } catch (IOException e) {
                 Log.w(TAG, "解析 .bin 头失败: " + e.getMessage());
             }
         }
 
-        File arInfoFile = new File(mMapDirectory, mapName + ".bin.arinfo");
-        if (arInfoFile.exists()) {
-            info.hasPlane = true;
-            if (arInfoFile.length() >= 9) {
-                try (FileInputStream fis = new FileInputStream(arInfoFile)) {
-                    byte[] arHeader = new byte[9];
-                    if (fis.read(arHeader) >= 9) {
-                        info.hasPlane = (arHeader[8] != 0);
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-        }
-
+        info.hasPlane = hasSavedPlane(new File(file.getPath() + ".arinfo"));
         return info;
+    }
+
+    // 校验平面数据和对象记录边界，与原生加载器使用同一文件布局。
+    private static boolean hasSavedPlane(File file) {
+        if (!file.isFile()) return false;
+        try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+            if (Integer.reverseBytes(in.readInt()) != AR_INFO_MAGIC
+                    || Integer.reverseBytes(in.readInt()) != AR_INFO_VERSION || in.readUnsignedByte() != 1) {
+                return false;
+            }
+            // 原点、法向量和范围共七个浮点数。
+            for (int i = 0; i < 7; i++) {
+                float value = Float.intBitsToFloat(Integer.reverseBytes(in.readInt()));
+                if (Float.isNaN(value) || Float.isInfinite(value)) return false;
+            }
+            long objectCount = Integer.reverseBytes(in.readInt()) & 0xffffffffL;
+            long length = in.length();
+            int minObjectBytes = AR_OBJECT_FIELDS_BYTES + 4;
+            if (objectCount > (length - in.getFilePointer()) / minObjectBytes) return false;
+            for (long i = 0; i < objectCount; i++) {
+                in.seek(in.getFilePointer() + AR_OBJECT_FIELDS_BYTES);
+                long idBytes = Integer.reverseBytes(in.readInt()) & 0xffffffffL;
+                long idStart = in.getFilePointer();
+                if (idBytes > length - idStart) return false;
+                in.seek(idStart + idBytes);
+            }
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private MapInfo loadMetadata(String mapName) {

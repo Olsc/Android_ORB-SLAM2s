@@ -209,7 +209,7 @@ static std::string tryStripAudioStream(const std::string& path) {
     return "";
 }
 
-// ffmpeg 快速解码：检测到 ffmpeg 时按视频原始分辨率逐帧流式读取，避免 OpenCV 的解码瓶颈。
+// 探测 PATH 中是否有 FFmpeg。
 #ifdef _WIN32
 #  define BENCH_POPEN  _popen
 #  define BENCH_PCLOSE _pclose
@@ -646,7 +646,7 @@ int main(int argc, char** argv) {
     int globalFrameId = 0;
 
     auto lastProcessTime = std::chrono::steady_clock::now();
-    // 输入帧率高于目标时才跳帧，否则逐帧处理，避免快解码时漏送 SLAM。
+    // 输入帧率高于目标时抽帧，其余情况逐帧送入 SLAM。
     const bool needFrameSkip = (inputFps > TARGET_FPS + 0.5);
     const double processInterval = (gMaxSpeed || !needFrameSkip) ? 0.0 : 1.0 / TARGET_FPS;
 
@@ -1194,7 +1194,7 @@ void drawMemoryDashboard(cv::Mat& frame, const MemoryInfo& memInfo, const std::v
     int panelY = frame.rows - panelH - 15;
 
     cv::Rect panelRect(panelX, panelY, panelW, panelH);
-    if (panelY < 180) return; // 避免遮挡顶部仪表盘
+    if (panelY < 180) return; // 为顶部仪表盘预留空间。
     if (!clampRoiToImage(panelRect, frame)) return; // 帧过小/过窄时跳过，防止越界
 
     cv::Mat panelOverlay(panelRect.size(), frame.type(), cv::Scalar(20, 20, 25));
@@ -1294,8 +1294,7 @@ void drawScoreCardModal(cv::Mat& frame, const ScoreCard& card) {
     const float baseW = 520.0f, baseH = 340.0f;
     const int margin = 10;
 
-    // 根据当前帧大小计算等比缩放系数：小帧自动缩小以完整显示，
-    // 大帧不放大（保持设计尺寸），避免任何分辨率下越界。
+    // 按帧尺寸等比缩放面板，缩放系数上限为 1。
     float s = std::min(1.0f,
                        std::min((float)(frame.cols - 2 * margin) / baseW,
                                 (float)(frame.rows - 2 * margin) / baseH));

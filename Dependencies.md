@@ -22,7 +22,7 @@ App (Apache-2.0 module)
 
 - cgltf                      MIT License
                              https://github.com/jkuhlmann/cgltf
-- AndroidX / CameraX          Apache License 2.0
+- AndroidX                    Apache License 2.0
                              https://developer.android.com/jetpack
 
 Notes

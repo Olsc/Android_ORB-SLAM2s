@@ -206,7 +206,7 @@ void System::Shutdown()
     mpLocalMapper->RequestFinish();
     mpLoopCloser->RequestFinish();
 
-    // 确定性等待
+    // 等待局部建图和回环线程退出。
     if(mptLocalMapping && mptLocalMapping->joinable())
         mptLocalMapping->join();
     if(mptLoopClosing && mptLoopClosing->joinable())
@@ -219,9 +219,9 @@ void System::Shutdown()
 System::~System()
 {
     Shutdown();
-    // Shutdown 后各线程均已 join，按依赖序释放子模块
-    // Map 析构不调用 clear()，需在此显式 clear() 后再 delete
-    delete mpTracker; // Tracking 析构不再有线程成员（后台线程已停）
+    // Shutdown 等待后台线程退出，随后按依赖顺序释放子模块。
+    // 每张地图先调用 clear() 释放内容，再销毁对象。
+    delete mpTracker;
     delete mpLocalMapper;
     delete mpLoopCloser;
     delete mpFrameDrawer;
@@ -309,7 +309,7 @@ bool System::HasLoadedMap()
     return mpTracker && mpTracker->HasLoadedMapData();
 }
 
-// 完整拆除并释放旧子地图。前提由 CreateNewMap 时序保证：reloc 已 join、LM/LC 队列已清空、Tracking 线程串行执行、目标非当前地图，故可安全直删。
+// 摘除跨图引用并释放非当前子地图，由跟踪线程在重定位退出且建图、回环队列清空后调用。
 void System::RetireSubmap(Map* pOldMap)
 {
     const vector<KeyFrame*> vpKFs = pOldMap->GetAllKeyFrames();
@@ -319,7 +319,7 @@ void System::RetireSubmap(Map* pOldMap)
     KeyFrameSet spDyingKFs(vpKFs.begin(), vpKFs.end());
     MapPointSet spOwnMPs(vpOwnMPs.begin(), vpOwnMPs.end());
 
-    // 先剥离存活地图点对本图 KF 的观测（迁移点、跨图回环融合产物），否则先删 KF 会留下悬挂观测指针，后续法线/坏点判定将解引用已释放内存
+    // 先从存活地图点中移除对待销毁关键帧的观测，解除迁移点和跨图融合点的引用。
     MapPointSet spForeignSeen;
     for (size_t i = 0; i < vpKFs.size(); ++i) {
         KeyFrame* pKF = vpKFs[i];
@@ -331,12 +331,12 @@ void System::RetireSubmap(Map* pOldMap)
             if (!pForeign || spOwnMPs.count(pForeign) || pForeign->GetMap() == pOldMap || !spForeignSeen.insert(pForeign).second)
                 continue;
 
-            // 预先存在的坏点不碰不删，只回收剥离过程中退役的对象
+            // 跳过已标记为坏点的外部地图点。
             const bool bWasBad = pForeign->isBad();
             if (bWasBad)
                 continue;
 
-            // 预收集该点在本图 KF 上的全部观测（GetObservations 返回值拷贝，后续不再遍历其内部状态，规避摘除过程中的对象状态变化）
+            // 先从观测副本收集待移除的关键帧，再更新地图点的观测状态。
             vector<KeyFrame*> vObsToErase;
             const KeyFrameMap<size_t> obs = pForeign->GetObservations();
             for (KeyFrameMap<size_t>::const_iterator it = obs.begin(); it != obs.end(); ++it) {
@@ -344,8 +344,8 @@ void System::RetireSubmap(Map* pOldMap)
                     vObsToErase.push_back(it->first);
             }
 
-            // EraseObservation 在 nObs<=阈值时触发 SetBadFlag：只摘引用并移入外点所属 Map 的 Trash，不直接 delete 外点对象
-            // 外点内存由所属 Map 的生命周期管理，在此 delete 会引发 Destroyed Mutex/UAF 崩溃
+            // 观测量降至阈值时，EraseObservation 会标记坏点并将其移入所属地图的待回收队列。
+            // 外部地图点由其所属地图统一释放。
             for (size_t k = 0; k < vObsToErase.size(); ++k)
                 pForeign->EraseObservation(vObsToErase[k]);
         }
@@ -599,7 +599,7 @@ std::vector<MapPoint*> System::GetAllMapPoints()
     return allPoints;
 }
 
-void System::SaveMap(const std::string &filename, int maxMapPoints)
+bool System::SaveMap(const std::string &filename, int maxMapPoints)
 {
     // 二进制序列化：保存完整的KF和MP信息以提高重定位精度
     LOGD("保存地图: 开始保存地图到 %s (特征点上限=%d)", filename.c_str(), maxMapPoints);
@@ -618,6 +618,10 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
     for(MapPoint* pMP : vpMPs) {
         if(pMP && !pMP->isBad())
             vpValidMPs.push_back(pMP);
+    }
+    if (vpValidMPs.empty()) {
+        LOGE("保存地图: 当前没有有效地图点");
+        return false;
     }
 
     // 2. 将地图特征点按时间线排序（mnId递增：从早期旧点到晚期新点）
@@ -639,7 +643,7 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
     std::ofstream ofs(filename, std::ios::binary);
     if(!ofs.is_open()){
         LOGE("保存地图: 无法打开文件 %s", filename.c_str());
-        return;
+        return false;
     }
     const uint32_t magic = SYSTEM_MAP_FILE_MAGIC;
     const uint32_t version = SYSTEM_MAP_FILE_VERSION;
@@ -682,17 +686,24 @@ void System::SaveMap(const std::string &filename, int maxMapPoints)
         ofs.write(reinterpret_cast<const char*>(&maxd), sizeof(maxd));
     }
     ofs.close();
+    if (!ofs) {
+        LOGE("保存地图: 写入失败 %s", filename.c_str());
+        return false;
+    }
     LOGD("保存地图: 完成写入 %s (KF=%u, MP=%u)", filename.c_str(), nKFs, nMPs);
+    return true;
 }
 
 bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
 {
     LOGD("加载地图: %s (ID=%d, 追加=%d)", filename.c_str(), mapId, bAppend);
-    std::ifstream ifs(filename, std::ios::binary);
+    std::ifstream ifs(filename, std::ios::binary | std::ios::ate);
     if(!ifs.is_open()){
         LOGE("加载地图: 无法打开文件 %s", filename.c_str());
         return false;
     }
+    const std::streamoff fileSize = ifs.tellg();
+    ifs.seekg(0);
     uint32_t magic=0, version=0;
     uint32_t nKFs=0, nMPs=0;
     if(!ifs.read(reinterpret_cast<char*>(&magic), sizeof(magic)) ||
@@ -739,6 +750,12 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
     };
     static_assert(sizeof(PointHeader) == 20, "MAP1 point header must match the file layout");
     constexpr size_t geometrySize = 5 * sizeof(float);
+    constexpr std::streamoff minPointSize = sizeof(PointHeader) + geometrySize;
+    const std::streamoff remaining = fileSize - static_cast<std::streamoff>(ifs.tellg());
+    if (remaining < 0 || nMPs > static_cast<uint64_t>(remaining / minPointSize)) {
+        LOGE("加载地图: 地图点数量与文件大小不一致");
+        return false;
+    }
     struct StoredMapPoint {
         float xyz[3];
         uint32_t descriptorLength;
@@ -781,8 +798,7 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         mvpLoadedMapPoints.clear();
     }
 
-    // 不完全清空 KeyFrameDatabase，保留当前扫描建立的关键帧
-    // mpKeyFrameDatabase->clear(); // 清空会丢失当前扫描建立的关键帧，故保留
+    // 保留关键帧数据库中当前扫描建立的关键帧。
 
     while(!storedPoints.empty())
     {
@@ -800,7 +816,7 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         const mcv::Mat nrm(3, 1, MCV_32F, geometry);
         pMP->SetNormalAndDepth(nrm, geometry[3], geometry[4]);
 
-        // 保持发现比例为 1，避免刚加载的点被视为跟踪质量低。
+        // 新载入地图点的初始发现比例设为 1。
         const int initialObservations = point.descriptorLength != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
         pMP->IncreaseVisible(initialObservations);
         pMP->IncreaseFound(initialObservations);

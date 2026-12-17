@@ -48,7 +48,7 @@ def parse_mentha_profile(file_path, output_json):
                         break
                     name_id, name_len = struct.unpack('II', header_data)
 
-                    # 极其重要的安全检查：名称长度异常（例如大于 1024 字节），通常意味着解析错位
+                    # 只接受长度为 1 至 1024 字节的名称记录。
                     if name_len > 1024 or name_len == 0:
                         raise ValueError(f"异常的名称长度: {name_len} 字节")
 
@@ -110,11 +110,11 @@ def parse_mentha_profile(file_path, output_json):
 
                 name_id, tid, ts_ns, ev_type = struct.unpack('IIQB', event_data[:17])
 
-                # C++ 结构体对齐诊断：检查 ev_type 是否为合法的 0 或 1
+                # 事件类型只允许 Begin 和 End。
                 if ev_type not in (0, 1):
-                    # 类型不合法，说明当前位置大概率不是一个真正的 0xEE 事件记录，或者流已经对齐失效
+                    # 类型无效时，从当前标记的下一字节开始重新同步。
                     corrupted_segments += 1
-                    f.seek(current_offset + 1) # 向前滑动 1 字节，重新寻找同步点
+                    f.seek(current_offset + 1)
                     resynchronize_stream(f, name_map, events)
                     continue
 
@@ -130,9 +130,8 @@ def parse_mentha_profile(file_path, output_json):
                 })
 
             else:
-                # 读到了未知标记（非 0xFF 也非 0xEE），说明已经发生流错位！
+                # 标记无法识别时，从下一字节开始重新同步。
                 corrupted_segments += 1
-                # 向前滑动 1 字节，尝试重新同步流
                 f.seek(current_offset + 1)
                 resynchronize_stream(f, name_map, events)
 
@@ -177,7 +176,7 @@ def resynchronize_stream(f, name_map, events):
         # 在当前数据块中寻找可能作为 marker 的 0xEE 或 0xFF
         for i, byte in enumerate(data):
             if byte in (0xEE, 0xFF):
-                # 找到了候选标记，将文件指针定位到这里，交回给主循环尝试解析
+                # 将读取位置移至候选标记，交给主循环验证。
                 f.seek(pos + i)
                 return
 
