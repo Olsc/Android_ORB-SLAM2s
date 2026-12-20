@@ -1,7 +1,5 @@
 # Contributor License Agreement
 
-[简体中文](ContributorLicenseAgreement_zh.md) | [English](ContributorLicenseAgreement.md) | [Русский](ContributorLicenseAgreement_ru.md) | [한국어](ContributorLicenseAgreement_ko.md) | [日本語](ContributorLicenseAgreement_ja.md)
-
 Thank you for your interest in the Android ORB-SLAM2s Project (the "Project"). To clarify the intellectual property license granted with Contributions from any person or entity, the Project must have on record a signed Contributor License Agreement ("CLA") from each Contributor, indicating agreement with the license terms below. This agreement is for your protection as a Contributor as well as the protection of the Project and its users. It does not change your rights to use your own Contributions for any other purpose.
 
 You accept and agree to the following terms and conditions for Your Contributions (past, present, and future) that you submit to the Project. Except for the license granted herein to the Project and recipients of software distributed by the Project, You reserve all right, title, and interest in and to Your Contributions.

@@ -1,4 +1,4 @@
-![Banner](img/banner_1.png)
+![Banner](img/banner_1.svg)
 ![Banner](img/banner_2.png)
 
 <div align="center">
@@ -44,23 +44,6 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ---
 
-# 🎯 ORB-SLAM2s：Android 空间计算与轻量级 AR 演示
-
-_ORB-SLAM2s 中的小写 's' 代表 **智能 · 快速 · 小巧**，强调与原始 ORB-SLAM2 相比，具有增强的智能、更快的性能和更轻的体积。_
-
-本项目使用的是小写 s，另外一篇大写 S 的论文名为 ORB-SLAM2S：
-
-```
-(Y. Diao, R. Cen, F. Xue and X. Su, "ORB-SLAM2S: A Fast ORB-SLAM2 System
-with Sparse Optical Flow Tracking," 2021 13th International Conference
-on Advanced Computational Intelligence (ICACI), Wanzhou, China, 2021,
-pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
-```
-
-与本文在性能优化上的理念相同，但尚未集成此论文里的方法，此论文可作为未来优化方向的优质参考。衷心感谢学者们的付出和共享。
-
----
-
 ![Banner](img/note1.svg)
 
 ## 📋 项目概述
@@ -103,10 +86,6 @@ pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
 | 高通 骁龙 AR1 Gen 1     | Rokid Glass3 企业版   | 30 FPS          |
 | 联发科 天玑 6300        | 联想小新平板11        | 30 FPS          |
 | 紫光展锐 W527           | 超戴 CD12MAX (手表)   | 10 FPS (锁帧)   |
-
-### 🌑 暗帧检测
-
-为确保流畅的用户体验，系统会监控曝光水平。当环境太暗时，SLAM 跟踪会暂停以避免计算延迟和"丢失"状态。
 
 ---
 

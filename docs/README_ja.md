@@ -1,4 +1,4 @@
-![Banner](img/banner_1.png)
+![Banner](img/banner_1.svg)
 ![Banner](img/banner_2.png)
 
 <div align="center">
@@ -44,23 +44,6 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ---
 
-# 🎯 ORB-SLAM2s: Android 空間コンピューティングと軽量 AR デモ
-
-_ORB-SLAM2s の小文字の 's' は **Smart · Swift · Small**（スマート・迅速・小型）を意味し、元の ORB-SLAM2 と比較して強化された知能性、より高速なパフォーマンス、より軽量なサイズを強調しています。_
-
-このプロジェクトでは小文字の 's' を使用しています。大文字の 'S' を持つ別の論文 ORB-SLAM2S：
-
-```
-(Y. Diao, R. Cen, F. Xue and X. Su, "ORB-SLAM2S: A Fast ORB-SLAM2 System
-with Sparse Optical Flow Tracking," 2021 13th International Conference
-on Advanced Computational Intelligence (ICACI), Wanzhou, China, 2021,
-pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
-```
-
-同論文は、このプロジェクトと同様の性能最適化のコンセプトを持っていますが、その手法はまだ統合されていません。しかし、この論文は今後の最適化方向性に対する貴重な参考資料となるでしょう。研究者の皆様の貢献と共有に心より感謝いたします。
-
----
-
 ![Banner](img/note1.svg)
 
 ## 📋 プロジェクト概要
@@ -103,10 +86,6 @@ pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
 | Snapdragon AR1 Gen 1     | Rokid Glass3 ENTERPRISE            | 30 FPS                |
 | MediaTek Dimensity 6300  | Lenovo Xiaoxin Pad 11              | 20-30 FPS             |
 | UNISOC W527              | Chaodai CD12MAX (スマートウォッチ) | 10 FPS (フレーム固定) |
-
-### 🌑 暗所フレーム検出
-
-スムーズなユーザーエクスペリエンスを確保するために、システムは露出レベルを監視します。環境が暗すぎる場合、SLAM 追跡は一時停止され、計算遅延や「ロスト」状態を回避します。
 
 ---
 
