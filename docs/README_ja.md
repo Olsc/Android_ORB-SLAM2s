@@ -1,4 +1,4 @@
-![Banner](img/banner_1.png)
+![Banner](img/banner_1.svg)
 ![Banner](img/banner_2.png)
 
 <div align="center">
