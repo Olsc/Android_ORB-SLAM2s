@@ -44,23 +44,6 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ---
 
-# 🎯 ORB-SLAM2s: Android Spatial Computing & Lightweight AR Demo
-
-_The lowercase 's' in ORB-SLAM2s stands for **Smart · Swift · Small**, emphasizing enhanced intelligence, faster performance, and lighter weight compared to the original ORB-SLAM2._
-
-This project uses lowercase 's'. Another paper with uppercase 'S' named ORB-SLAM2S:
-
-```
-(Y. Diao, R. Cen, F. Xue and X. Su, "ORB-SLAM2S: A Fast ORB-SLAM2 System
-with Sparse Optical Flow Tracking," 2021 13th International Conference
-on Advanced Computational Intelligence (ICACI), Wanzhou, China, 2021,
-pp. 160-165, doi: 10.1109/ICACI52617.2021.9435915.)
-```
-
-It shares similar performance optimization concepts with this project, though its methods have not yet been integrated. This paper can serve as a valuable reference for future optimization directions. Sincere gratitude to the scholars for their contributions and sharing.
-
----
-
 ![Banner](docs/img/note1.svg)
 
 ## 📋 Project Overview
@@ -103,10 +86,6 @@ Currently tested primarily on Qualcomm Snapdragon platform CPUs:
 | Snapdragon AR1 Gen 1     | Rokid Glass3 ENTERPRISE  | 30 FPS           |
 | MediaTek Dimensity 6300  | Lenovo Xiaoxin Pad 11    | 30 FPS           |
 | UNISOC W527              | Chaodai CD12MAX (Watch)  | 10 FPS (Locked)  |
-
-### 🌑 Dark Frame Detection
-
-To ensure a smooth user experience, the system monitors exposure levels. When the environment is too dark, SLAM tracking is paused to avoid computational lag and "lost" states.
 
 ---
 
