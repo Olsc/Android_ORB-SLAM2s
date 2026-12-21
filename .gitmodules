@@ -1,4 +1,0 @@
-[submodule "app/src/main/cpp/Thirdparty/cgltf"]
-	path = app/src/main/cpp/Thirdparty/cgltf
-	url = https://github.com/jkuhlmann/cgltf.git
-	branch = master
