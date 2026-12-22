@@ -48,7 +48,7 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ## 📋 Project Overview
 
-**ORB-SLAM2s** is an enhanced spatial computing tool based on ORB-SLAM2 for Android. It supports real-time sparse point cloud mapping, map saving/loading, and relocation matching. By combining computer vision, inertial navigation (IMU), and Augmented Reality (AR) technologies, this project provides stable **6DoF** (Six Degrees of Freedom) spatial positioning for mobile devices.
+**MenthaAR (ORB-SLAM2s)** is an Android spatial computing tool based on ORB-SLAM2. It supports real-time sparse point cloud mapping, map saving and loading, and relocalization against saved maps. It combines computer vision, motion sensor fusion, and augmented reality (AR) to provide stable six-degrees-of-freedom (**6DoF**) positioning on mobile devices.
 
 ---
 
@@ -57,22 +57,21 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 - **🗺️ Point Cloud SLAM Mapping** —— Real-time sparse mapping based on monocular camera input
 - **💾 Map Persistence** —— Save maps to local storage and reload them for future sessions
 - **🎯 Relocalization & Matching** —— Pose estimation and feature matching upon loading existing maps
-- **📊 Confidence Visualization** —— Visual tracking of keypoints and matching statistics between current frames and the loaded map
+- **📊 Map Statistics & Management** —— Real-time keyframe / map-point counts and a map list with plane flags and AR-info metadata
 - **📐 Plane Detection** —— Intelligent floor/surface detection based on current pose and point cloud data
-- **🎨 Native AR Rendering** —— High-performance 3D rendering via **cgltf** and OpenGL ES, supporting fast loading of large GLB/glTF 3D models and interactive placement on detected planes
-- **🌑 Dark Frame Detection** —— Automatically skips dark or low-quality frames to prevent SLAM thread blocking
+- **🎨 Native AR Rendering** —— Uses **cgltf** and OpenGL ES to render the bundled GLB model and place it on a detected plane
 - **🖱️ AR Object Management** —— Place, scale (pinch gesture), and interact with 3D objects, with persistent multi-map anchor lifecycle management
-- **🧭 3DOF Orientation Tracking** —— Three-degrees-of-freedom orientation tracking using onboard device sensors, with multi-tier fallback (Rotation Vector / Game Rotation Vector / Accelerometer + Magnetometer / Gyroscope integration / Gravity only), providing smooth attitude compensation during visual tracking loss or quick panning
+- **🧭 3DOF Orientation Tracking** —— Three-degrees-of-freedom orientation tracking using onboard device sensors, with multi-tier fallback (Game Rotation Vector / Rotation Vector / Gyroscope integration / Accelerometer + Magnetometer / Gravity only), providing smooth attitude compensation during visual tracking loss or quick panning
 - **📑 Multi-Map Support** —— Simultaneous loading and matching of multiple map files
 - **🖥️ Cross-Platform Support** —— Standalone desktop and embedded platform implementations for Windows, macOS, Linux (including LoongArch64), PlayStation Vita, and more, featuring offline benchmarking tools
 
 ---
 
-## ⚡ Performance Metrics
+## 📱 Tested Android devices
 
-Currently tested primarily on Qualcomm Snapdragon platform CPUs:
+The test results below are provided for reference.
 
-| SoC                      | Device                   | Performance      |
+| SoC                      | Device                   | Reported FPS |
 | ------------------------ | ------------------------ | ---------------- |
 | Snapdragon 8 Elite       | Xiaomi 15                | 30 FPS           |
 | Snapdragon 8 Gen 3       | Redmi K80                | 30 FPS           |
@@ -95,7 +94,6 @@ Currently tested primarily on Qualcomm Snapdragon platform CPUs:
 - [x] Map Save / Load functionality
 - [x] Relocalization Matching
 - [x] Native AR Rendering Engine
-- [x] Dark Frame Skip Logic
 - [x] 3D AR Object Management & Multi-map Anchor Persistence
 - [x] Simultaneous loading and matching of multiple map files
 - [x] 3DoF Sensor fusion & auxiliary tracking
@@ -109,6 +107,7 @@ Currently tested primarily on Qualcomm Snapdragon platform CPUs:
 - [ ] Deepen sensor fusion (VIO —— Visual Inertial Odometry)
 - [ ] SLAM frequency downsampling and adaptive noise handling
 - [ ] Refined sensor gating logic
+- [ ] Dark / low-quality frame detection and automatic skip
 - [ ] Integration with **Unity3D**
 
 ---
@@ -240,7 +239,7 @@ If you use this Android adaptation (ORB-SLAM2s) in an academic work, please ackn
 
 ---
 
-# ⚙️ Prerequisites
+# ⚙️ SLAM engine dependencies
 
 ## mcv
 
@@ -248,7 +247,7 @@ The SLAM engine no longer depends on OpenCV. Matrices, key points, image resize/
 
 ## HBST (Hierarchical Bag of Scalable Trees)
 
-We have integrated [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) for fast and scalable image matching. It significantly improves loop closing and relocalization performance compared to traditional bag-of-words matching.
+We use [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) for image matching in loop closure and relocalization.
 
 ## Eigen3
 
