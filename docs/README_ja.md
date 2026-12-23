@@ -61,7 +61,7 @@
 
 以下のテスト結果は参考値です。
 
-| SoC                      | デバイス                           | 記録された FPS |
+| SoC                      | デバイス                               | 記録された FPS             |
 | ------------------------ | ---------------------------------- | --------------------- |
 | Snapdragon 8 Elite       | Xiaomi 15                          | 30 FPS                |
 | Snapdragon 8 Gen 3       | Redmi K80                          | 30 FPS                |
@@ -74,7 +74,7 @@
 | Snapdragon 835           | Xiaomi 6                           | 30 FPS                |
 | Snapdragon AR1 Gen 1     | Rokid Glass3 ENTERPRISE            | 30 FPS                |
 | MediaTek Dimensity 6300  | Lenovo Xiaoxin Pad 11              | 30 FPS                |
-| UNISOC W527              | Chaodai CD12MAX (スマートウォッチ) | 10 FPS (フレーム固定) |
+| UNISOC W527              | Chaodai CD12MAX (スマートウォッチ)         | 10 FPS (フレーム固定)       |
 
 ---
 
@@ -121,11 +121,11 @@ ORB-SLAM2 コアライブラリは [GPLv3 ライセンス](https://github.com/ra
 
 ### 3 種類のパッケージ
 
-| パッケージ | モジュール | applicationId | ライセンス | 説明 |
-|---|---|---|---|---|
-| **app**（フル版） | `:app` | `com.orb.slam2s` | GPLv3 の条件で配布（エンジンを含む） | すべてを含み、他の APK なしで利用可能 |
-| **MenthaAR-Service**（サービスパッケージ） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | ランチャーからの起動口を持たないサービスです。バインドには署名レベルの権限が必要です。 |
-| **app サービス版**（app-lite） | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | MenthaAR-Service 用のクライアント。 |
+| パッケージ                           | モジュール               | applicationId    | ライセンス                 | 説明                                          |
+| ------------------------------- | ------------------- | ---------------- | --------------------- | ------------------------------------------- |
+| **app**（フル版）                    | `:app`              | `com.orb.slam2s` | GPLv3 の条件で配布（エンジンを含む） | すべてを含み、他の APK なしで利用可能                       |
+| **MenthaAR-Service**（サービスパッケージ） | `:MenthaAR-Service` | `com.mentha.ar`  | GPLv3                 | ランチャーからの起動口を持たないサービスです。バインドには署名レベルの権限が必要です。 |
+| **app サービス版**（app-lite）         | `:app-lite`         | `com.orb.slam2s` | Apache-2.0            | MenthaAR-Service 用のクライアント。                  |
 
 フル版とサービス版は `applicationId` が同じため、同時にインストールできません。ビルドコマンド: `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`。
 

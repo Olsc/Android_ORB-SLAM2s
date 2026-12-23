@@ -61,7 +61,7 @@
 
 The test results below are provided for reference.
 
-| SoC                      | Device                   | Reported FPS |
+| SoC                      | Device                   | Reported FPS     |
 | ------------------------ | ------------------------ | ---------------- |
 | Snapdragon 8 Elite       | Xiaomi 15                | 30 FPS           |
 | Snapdragon 8 Gen 3       | Redmi K80                | 30 FPS           |
@@ -121,11 +121,11 @@ For a closed-source version of ORB-SLAM2 for commercial purposes, please contact
 
 ### Three Packages
 
-| Package | Module | applicationId | License | Description |
-|---|---|---|---|---|
-| **app** (full) | `:app` | `com.orb.slam2s` | GPLv3 terms (bundles the engine) | Everything in one APK, no other APK needed |
-| **MenthaAR-Service** (service) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | Service-only APK with no launcher entry. Binding requires a signature-level permission. |
-| **app-lite** (service edition) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | Client for MenthaAR-Service. |
+| Package                        | Module              | applicationId    | License                          | Description                                                                             |
+| ------------------------------ | ------------------- | ---------------- | -------------------------------- | --------------------------------------------------------------------------------------- |
+| **app** (full)                 | `:app`              | `com.orb.slam2s` | GPLv3 terms (bundles the engine) | Everything in one APK, no other APK needed                                              |
+| **MenthaAR-Service** (service) | `:MenthaAR-Service` | `com.mentha.ar`  | GPLv3                            | Service-only APK with no launcher entry. Binding requires a signature-level permission. |
+| **app-lite** (service edition) | `:app-lite`         | `com.orb.slam2s` | Apache-2.0                       | Client for MenthaAR-Service.                                                            |
 
 The full and service editions share the same `applicationId`, so they cannot be installed side by side. Build with `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`.
 

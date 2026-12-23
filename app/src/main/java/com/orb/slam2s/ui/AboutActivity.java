@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.Toolbar;
 
+import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
 import androidx.core.text.BidiFormatter;
 import androidx.core.view.ViewCompat;
@@ -31,6 +32,7 @@ import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+@SuppressWarnings("unused") // 由 Android 框架根据清单实例化。
 public class AboutActivity extends Activity {
     private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
     private Button checkUpdate;
@@ -92,7 +94,7 @@ public class AboutActivity extends Activity {
         SpannableString text = new SpannableString(name + "\n" + getString(description));
         text.setSpan(new ClickableSpan() {
             @Override
-            public void onClick(View view) {
+            public void onClick(@NonNull View view) {
                 openUrl(url);
             }
         }, 0, name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -112,7 +114,7 @@ public class AboutActivity extends Activity {
                 String tag = GitHubReleases.latestTag();
                 if (tag == null) {
                     finishCheck(R.string.about_no_release, null);
-                } else if (GitHubReleases.compareVersions(tag, BuildConfig.VERSION_NAME) > 0) {
+                } else if (GitHubReleases.isNewerThanInstalled(tag)) {
                     finishCheck(R.string.about_update_available, tag);
                 } else {
                     finishCheck(R.string.about_up_to_date, null);
@@ -153,7 +155,7 @@ public class AboutActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean("checking", !checkUpdate.isEnabled());
         outState.putString("status", updateStatus.getText().toString());

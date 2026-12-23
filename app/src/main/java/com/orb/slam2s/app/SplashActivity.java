@@ -63,7 +63,7 @@ public class SplashActivity extends Activity {
         }
         enableStrictModeForDebug();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        // 启动时自检桌面图标组件状态，桌面图标缺少时自动补齐
+        // 启动时检查桌面图标组件并恢复缺失的图标。
         IconManager.ensureLauncherIcon(this);
         setupDynamicShortcuts();
         if (checkPermission()) {

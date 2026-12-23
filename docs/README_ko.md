@@ -61,7 +61,7 @@
 
 아래 테스트 결과는 참고용입니다.
 
-| SoC                      | 장치                           | 기록된 FPS |
+| SoC                      | 장치                             | 기록된 FPS               |
 | ------------------------ | ------------------------------ | --------------------- |
 | Snapdragon 8 Elite       | Xiaomi 15                      | 30 FPS                |
 | Snapdragon 8 Gen 3       | Redmi K80                      | 30 FPS                |
@@ -74,7 +74,7 @@
 | Snapdragon 835           | Xiaomi 6                       | 30 FPS                |
 | Snapdragon AR1 Gen 1     | Rokid Glass3 ENTERPRISE        | 30 FPS                |
 | MediaTek Dimensity 6300  | Lenovo Xiaoxin Pad 11          | 30 FPS                |
-| UNISOC W527              | Chaodai CD12MAX (스마트워치)   | 10 FPS (프레임 고정)  |
+| UNISOC W527              | Chaodai CD12MAX (스마트워치)        | 10 FPS (프레임 고정)       |
 
 ---
 
@@ -121,11 +121,11 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 ### 세 가지 패키지
 
-| 패키지 | 모듈 | applicationId | 라이선스 | 설명 |
-|---|---|---|---|---|
-| **app**(전체 버전) | `:app` | `com.orb.slam2s` | GPLv3 조건으로 배포(엔진 포함) | 모든 내용을 포함하며 다른 APK 없이 사용 가능 |
-| **MenthaAR-Service**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 런처 항목이 없는 서비스입니다. 바인딩에는 서명 수준 권한이 필요합니다. |
-| **app 서비스 버전**(app-lite) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | MenthaAR-Service용 클라이언트. |
+| 패키지                           | 모듈                  | applicationId    | 라이선스                 | 설명                                       |
+| ----------------------------- | ------------------- | ---------------- | -------------------- | ---------------------------------------- |
+| **app**(전체 버전)                | `:app`              | `com.orb.slam2s` | GPLv3 조건으로 배포(엔진 포함) | 모든 내용을 포함하며 다른 APK 없이 사용 가능              |
+| **MenthaAR-Service**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar`  | GPLv3                | 런처 항목이 없는 서비스입니다. 바인딩에는 서명 수준 권한이 필요합니다. |
+| **app 서비스 버전**(app-lite)      | `:app-lite`         | `com.orb.slam2s` | Apache-2.0           | MenthaAR-Service용 클라이언트.                 |
 
 전체 버전과 서비스 버전은 `applicationId`가 같아 동시에 설치할 수 없습니다. 빌드 명령: `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`.
 

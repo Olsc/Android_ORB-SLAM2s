@@ -1,5 +1,7 @@
 package com.orb.slam2s.ui;
 
+import com.orb.slam2s.BuildConfig;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -54,16 +56,16 @@ final class GitHubReleases {
         }
     }
 
-    static int compareVersions(String first, String second) {
-        String[] firstParts = versionParts(first);
-        String[] secondParts = versionParts(second);
-        for (int i = 0; i < firstParts.length; i++) {
-            int comparison = new BigInteger(firstParts[i]).compareTo(new BigInteger(secondParts[i]));
+    static boolean isNewerThanInstalled(String releaseTag) {
+        String[] releaseParts = versionParts(releaseTag);
+        String[] installedParts = versionParts(BuildConfig.VERSION_NAME);
+        for (int i = 0; i < releaseParts.length; i++) {
+            int comparison = new BigInteger(releaseParts[i]).compareTo(new BigInteger(installedParts[i]));
             if (comparison != 0) {
-                return comparison;
+                return comparison > 0;
             }
         }
-        return 0;
+        return false;
     }
 
     private static String[] versionParts(String version) {

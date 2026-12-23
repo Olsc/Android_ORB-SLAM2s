@@ -681,7 +681,9 @@ void transpose(const Mat& src, Mat& dst)
 
     Mat tmp;
     Mat& out = overlaps ? tmp : dst;
-    out.create(src.cols, src.rows, src.flags);
+    const int dstRows = src.cols;
+    const int dstCols = src.rows;
+    out.create(dstRows, dstCols, src.flags);
     for (int i = 0; i < src.rows; ++i)
         for (int j = 0; j < src.cols; ++j)
             std::memcpy(out.data + out.step * (size_t)j + (size_t)i * esz, src.data + src.step * (size_t)i + (size_t)j * esz, esz);

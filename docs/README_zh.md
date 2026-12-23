@@ -61,20 +61,20 @@
 
 下表测试数据可供参考：
 
-| SoC                     | 设备                  | 记录的 FPS |
+| SoC                     | 设备                    | 记录的 FPS         |
 | ----------------------- | --------------------- | --------------- |
-| 高通 骁龙 8 Elite       | 小米 15               | 30 FPS          |
-| 高通 骁龙 8 Gen 3       | 红米 K80              | 30 FPS          |
-| 高通 骁龙 8 Gen 2       | 小米 13 Pro           | 30 FPS          |
-| 高通 骁龙 8+ Gen 1      | 红米 K60              | 30 FPS          |
-| 高通 骁龙 870           | 小米 10S              | 30 FPS          |
-| 高通 骁龙 7s Gen 2      | Redmi Pad Pro         | 30 FPS          |
-| 高通 骁龙 6s Gen 2      | Redmi Pad 2 SE 4G     | 30 FPS          |
-| 高通 骁龙 765G 5G       | vivo iQOO Z1x         | 30 FPS          |
-| 高通 骁龙 835           | 小米 6                | 30 FPS          |
-| 高通 骁龙 AR1 Gen 1     | Rokid Glass3 企业版   | 30 FPS          |
-| 联发科 天玑 6300        | 联想小新平板11        | 30 FPS          |
-| 紫光展锐 W527           | 超戴 CD12MAX (手表)   | 10 FPS (锁帧)   |
+| 高通 骁龙 8 Elite           | 小米 15                 | 30 FPS          |
+| 高通 骁龙 8 Gen 3           | 红米 K80                | 30 FPS          |
+| 高通 骁龙 8 Gen 2           | 小米 13 Pro             | 30 FPS          |
+| 高通 骁龙 8+ Gen 1          | 红米 K60                | 30 FPS          |
+| 高通 骁龙 870               | 小米 10S                | 30 FPS          |
+| 高通 骁龙 7s Gen 2          | Redmi Pad Pro         | 30 FPS          |
+| 高通 骁龙 6s Gen 2          | Redmi Pad 2 SE 4G     | 30 FPS          |
+| 高通 骁龙 765G 5G           | vivo iQOO Z1x         | 30 FPS          |
+| 高通 骁龙 835               | 小米 6                  | 30 FPS          |
+| 高通 骁龙 AR1 Gen 1         | Rokid Glass3 企业版      | 30 FPS          |
+| 联发科 天玑 6300             | 联想小新平板11              | 30 FPS          |
+| 紫光展锐 W527               | 超戴 CD12MAX (手表)       | 10 FPS (锁帧)     |
 
 ---
 
@@ -121,11 +121,11 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 ### 三种安装包
 
-| 包 | 模块 | applicationId | 许可证 | 说明 |
-|---|---|---|---|---|
-| **app**（完整版） | `:app` | `com.orb.slam2s` | 含引擎，按 GPLv3 条款分发 | 包含全部内容，无需安装其他 APK 即可使用 |
-| **MenthaAR-Service**（服务包） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 独立服务，无桌面启动入口。绑定需要签名级权限。 |
-| **app 服务版**（app-lite） | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | 搭配 MenthaAR-Service 使用的客户端。 |
+| 包                         | 模块                  | applicationId    | 许可证              | 说明                          |
+| ------------------------- | ------------------- | ---------------- | ---------------- | --------------------------- |
+| **app**（完整版）              | `:app`              | `com.orb.slam2s` | 含引擎，按 GPLv3 条款分发 | 包含全部内容，无需安装其他 APK 即可使用      |
+| **MenthaAR-Service**（服务包） | `:MenthaAR-Service` | `com.mentha.ar`  | GPLv3            | 独立服务，无桌面启动入口。绑定需要签名级权限。     |
+| **app 服务版**（app-lite）     | `:app-lite`         | `com.orb.slam2s` | Apache-2.0       | 搭配 MenthaAR-Service 使用的客户端。 |
 
 完整版与服务版 `applicationId` 相同，不能同时安装。构建命令：`./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`。
 

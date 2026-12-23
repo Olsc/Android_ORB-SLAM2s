@@ -63,7 +63,6 @@ public class CandyDrawable extends Drawable {
     private float mScrim = 0f;
     private float mFill = 1f;
     private float mRim = 1f;
-    private int mTint = 0xFF0A9DFF;
     private float mTintBase = 0f;
     private int mBase = 0;
     private float mHalo = 0f;
@@ -98,13 +97,14 @@ public class CandyDrawable extends Drawable {
         TypedArray a = theme != null
                 ? theme.obtainStyledAttributes(attrs, R.styleable.CandyDrawable, 0, 0)
                 : r.obtainAttributes(attrs, R.styleable.CandyDrawable);
+        int tint;
         try {
             mRadius = a.getDimension(R.styleable.CandyDrawable_candyRadius, 16f * mDensity);
             mInset = a.getDimension(R.styleable.CandyDrawable_candyInset, 0f);
             mScrim = a.getFloat(R.styleable.CandyDrawable_candyScrim, 0f);
             mFill = a.getFloat(R.styleable.CandyDrawable_candyFill, 1f);
             mRim = a.getFloat(R.styleable.CandyDrawable_candyRim, 1f);
-            mTint = a.getColor(R.styleable.CandyDrawable_candyTint, 0xFF0A9DFF);
+            tint = a.getColor(R.styleable.CandyDrawable_candyTint, 0xFF0A9DFF);
             mTintBase = a.getFloat(R.styleable.CandyDrawable_candyTintLevel, 0f);
             mBase = a.getColor(R.styleable.CandyDrawable_candyBase, 0);
             mHalo = a.getFloat(R.styleable.CandyDrawable_candyGlow, 0f);
@@ -115,11 +115,11 @@ public class CandyDrawable extends Drawable {
         }
         mBasePaint.setColor(mBase);
         mScrimPaint.setColor(0xFF000000);
-        mHaloPaint.setStrokeWidth(1.0f * mDensity);
-        mInnerPaint.setStrokeWidth(1.0f * mDensity);
-        mTintPaint.setColor(mTint);
+        mHaloPaint.setStrokeWidth(mDensity);
+        mInnerPaint.setStrokeWidth(mDensity);
+        mTintPaint.setColor(tint);
         mSoftRimPaint.setStrokeWidth(2f * mDensity);
-        mRimPaint.setStrokeWidth(1f * mDensity);
+        mRimPaint.setStrokeWidth(mDensity);
     }
 
     @Override

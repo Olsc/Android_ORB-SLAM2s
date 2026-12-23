@@ -31,16 +31,12 @@ public final class CameraResolution {
 
     // 根据屏幕尺寸选择最接近且不超过屏幕的竖屏分辨率
     public static void computeOptimal(int screenWidth, int screenHeight) {
-        // 统一换算到竖屏方向，宽为短边
-        if (screenWidth > screenHeight) {
-            final int tmp = screenWidth;
-            screenWidth = screenHeight;
-            screenHeight = tmp;
-        }
+        final int portraitWidth = Math.min(screenWidth, screenHeight);
+        final int portraitHeight = Math.max(screenWidth, screenHeight);
         int targetW = PORTRAIT_TARGETS[PORTRAIT_TARGETS.length - 1][0];
         int targetH = PORTRAIT_TARGETS[PORTRAIT_TARGETS.length - 1][1];
         for (int[] candidate : PORTRAIT_TARGETS) {
-            if (candidate[0] <= screenWidth && candidate[1] <= screenHeight) {
+            if (candidate[0] <= portraitWidth && candidate[1] <= portraitHeight) {
                 targetW = candidate[0];
                 targetH = candidate[1];
                 break;
