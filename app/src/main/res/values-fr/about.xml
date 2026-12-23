@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">À propos</string>
+    <string name="about_version">Version installée %1$s</string>
+    <string name="about_check_update">Rechercher des mises à jour</string>
+    <string name="about_open_source">Projets open source</string>
+    <string name="about_checking">Recherche en cours…</string>
+    <string name="about_no_release">Aucune version stable publiée.</string>
+    <string name="about_update_available">Mise à jour disponible · %1$s</string>
+    <string name="about_up_to_date">L’application est à jour.</string>
+    <string name="about_update_failed">Impossible de vérifier les mises à jour.</string>
+    <string name="about_view_update">Voir la mise à jour sur GitHub</string>
+    <string name="about_no_browser">Aucun navigateur disponible.</string>
+    <string name="about_credit_menthaar">Application et moteur de RA mobile (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Base du moteur de SLAM visuel (GPLv3)</string>
+    <string name="about_credit_android_port">Portage Android d’origine de ORB-SLAM2</string>
+    <string name="about_credit_dbow">Reconnaissance visuelle de lieux dans ORB-SLAM2</string>
+    <string name="about_credit_opencv">Implémentations de référence pour mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Appariement d’images pour la relocalisation et la fermeture de boucle (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Optimisation de graphes et moindres carrés non linéaires (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrices et algèbre linéaire (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Analyse de modèles glTF et GLB (MIT)</string>
+    <string name="about_credit_androidx">Compatibilité Android, activités et listes (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Bibliothèque standard utilisée par les dépendances Android (Apache-2.0)</string>
+</resources>

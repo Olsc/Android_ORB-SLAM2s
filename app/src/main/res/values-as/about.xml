@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">এপটোৰ বিষয়ে</string>
+    <string name="about_version">ইনষ্টল কৰা সংস্কৰণ %1$s</string>
+    <string name="about_check_update">আপডেট পৰীক্ষা কৰক</string>
+    <string name="about_open_source">মুক্ত উৎসৰ প্ৰকল্প</string>
+    <string name="about_checking">আপডেট পৰীক্ষা কৰি থকা হৈছে…</string>
+    <string name="about_no_release">এতিয়াও কোনো স্থিৰ সংস্কৰণ নাই।</string>
+    <string name="about_update_available">আপডেট উপলব্ধ · %1$s</string>
+    <string name="about_up_to_date">এপটো আপডেট হৈ আছে।</string>
+    <string name="about_update_failed">আপডেট পৰীক্ষা কৰিব পৰা নগ’ল।</string>
+    <string name="about_view_update">GitHub-ত আপডেট চাওক</string>
+    <string name="about_no_browser">কোনো ব্ৰাউজাৰ উপলব্ধ নাই।</string>
+    <string name="about_credit_menthaar">মোবাইল AR এপ আৰু ইঞ্জিন (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">দৃশ্যভিত্তিক SLAM ইঞ্জিনৰ ভিত্তি (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2-ৰ মূল Android প’ৰ্ট</string>
+    <string name="about_credit_dbow">ORB-SLAM2-ত দৃশ্যৰ পৰা ঠাই চিনাক্তকৰণ</string>
+    <string name="about_credit_opencv">mcv-ৰ আৰ্হি ৰূপায়ণ (Apache-2.0)</string>
+    <string name="about_credit_hbst">পুনৰ স্থান নিৰ্ণয় আৰু লুপ বন্ধৰ বাবে ছবি মিলোৱা (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">গ্ৰাফ অপ্টিমাইজেচন আৰু অৰৈখিক ন্যূনতম বৰ্গ পদ্ধতি (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">মেট্ৰিক্স আৰু ৰৈখিক বীজগণিত (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF আৰু GLB মডেল বিশ্লেষণ (MIT)</string>
+    <string name="about_credit_androidx">Android সামঞ্জস্য, কাৰ্যকলাপ আৰু তালিকা (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android নিৰ্ভৰতাসমূহে ব্যৱহাৰ কৰা মানক লাইব্ৰেৰী (Apache-2.0)</string>
+</resources>

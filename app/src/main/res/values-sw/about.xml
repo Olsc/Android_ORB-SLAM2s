@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Kuhusu programu</string>
+    <string name="about_version">Toleo lililosakinishwa %1$s</string>
+    <string name="about_check_update">Angalia masasisho</string>
+    <string name="about_open_source">Miradi ya programu huria</string>
+    <string name="about_checking">Inaangalia masasisho…</string>
+    <string name="about_no_release">Hakuna toleo thabiti bado.</string>
+    <string name="about_update_available">Sasisho linapatikana · %1$s</string>
+    <string name="about_up_to_date">Programu imesasishwa.</string>
+    <string name="about_update_failed">Haikuweza kuangalia masasisho.</string>
+    <string name="about_view_update">Tazama sasisho kwenye GitHub</string>
+    <string name="about_no_browser">Hakuna kivinjari kinachopatikana.</string>
+    <string name="about_credit_menthaar">Programu na injini ya AR kwa simu (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Msingi wa injini ya SLAM inayotumia picha (GPLv3)</string>
+    <string name="about_credit_android_port">Toleo la awali la ORB-SLAM2 kwa Android</string>
+    <string name="about_credit_dbow">Utambuzi wa maeneo kwa picha katika ORB-SLAM2</string>
+    <string name="about_credit_opencv">Utekelezaji wa marejeleo wa mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Ulinganishaji wa picha kwa ujanibishaji upya na kufunga kitanzi (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Uboreshaji wa grafu na miraba midogo isiyo ya mstari (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matriki na aljebra ya mstari (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Uchanganuzi wa modeli za glTF na GLB (MIT)</string>
+    <string name="about_credit_androidx">Upatanifu wa Android, shughuli na orodha (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Maktaba sanifu inayotumiwa na vitegemezi vya Android (Apache-2.0)</string>
+</resources>

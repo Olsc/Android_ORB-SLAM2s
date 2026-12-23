@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">دربارهٔ برنامه</string>
+    <string name="about_version">نسخهٔ نصب‌شده %1$s</string>
+    <string name="about_check_update">بررسی به‌روزرسانی‌ها</string>
+    <string name="about_open_source">پروژه‌های متن‌باز</string>
+    <string name="about_checking">در حال بررسی به‌روزرسانی…</string>
+    <string name="about_no_release">هنوز نسخهٔ پایداری منتشر نشده است.</string>
+    <string name="about_update_available">به‌روزرسانی موجود است · %1$s</string>
+    <string name="about_up_to_date">برنامه به‌روز است.</string>
+    <string name="about_update_failed">بررسی به‌روزرسانی‌ها ممکن نبود.</string>
+    <string name="about_view_update">مشاهدهٔ به‌روزرسانی در GitHub</string>
+    <string name="about_no_browser">مرورگری در دسترس نیست.</string>
+    <string name="about_credit_menthaar">برنامه و موتور واقعیت افزوده برای موبایل (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">پایهٔ موتور SLAM بصری (GPLv3)</string>
+    <string name="about_credit_android_port">درگاه اصلی ORB-SLAM2 برای Android</string>
+    <string name="about_credit_dbow">شناسایی بصری مکان‌ها در ORB-SLAM2</string>
+    <string name="about_credit_opencv">پیاده‌سازی‌های مرجع برای mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">تطبیق تصویر برای مکان‌یابی دوباره و بستن حلقه (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">بهینه‌سازی گراف و کمترین مربعات غیرخطی (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ماتریس‌ها و جبر خطی (MPL-2.0)</string>
+    <string name="about_credit_cgltf">تجزیهٔ مدل‌های glTF و GLB (MIT)</string>
+    <string name="about_credit_androidx">سازگاری با Android، فعالیت‌ها و فهرست‌ها (Apache-2.0)</string>
+    <string name="about_credit_kotlin">کتابخانهٔ استاندارد وابستگی‌های Android (Apache-2.0)</string>
+</resources>

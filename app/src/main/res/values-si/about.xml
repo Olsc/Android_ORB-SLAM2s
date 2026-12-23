@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">යෙදුම ගැන</string>
+    <string name="about_version">ස්ථාපිත අනුවාදය %1$s</string>
+    <string name="about_check_update">යාවත්කාලීන පරීක්ෂා කරන්න</string>
+    <string name="about_open_source">විවෘත මූලාශ්‍ර ව්‍යාපෘති</string>
+    <string name="about_checking">යාවත්කාලීන පරීක්ෂා කරමින්…</string>
+    <string name="about_no_release">ස්ථාවර නිකුතුවක් තවම නැත.</string>
+    <string name="about_update_available">යාවත්කාලීනයක් තිබේ · %1$s</string>
+    <string name="about_up_to_date">යෙදුම යාවත්කාලීනයි.</string>
+    <string name="about_update_failed">යාවත්කාලීන පරීක්ෂා කිරීමට නොහැකි විය.</string>
+    <string name="about_view_update">GitHub හි යාවත්කාලීනය බලන්න</string>
+    <string name="about_no_browser">වෙබ් බ්‍රවුසරයක් නොමැත.</string>
+    <string name="about_credit_menthaar">ජංගම AR යෙදුම සහ එන්ජිම (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">දෘශ්‍ය SLAM එන්ජිමේ පදනම (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 හි මුල් Android අනුවර්තනය</string>
+    <string name="about_credit_dbow">ORB-SLAM2 හි දෘශ්‍ය ස්ථාන හඳුනාගැනීම</string>
+    <string name="about_credit_opencv">mcv සඳහා යොමු ක්‍රියාත්මක කිරීම් (Apache-2.0)</string>
+    <string name="about_credit_hbst">නැවත ස්ථානගත කිරීම සහ ලූප වැසීම සඳහා රූප ගැළපීම (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ප්‍රස්තාර ප්‍රශස්තකරණය සහ අරේඛීය අවම වර්ග (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">න්‍යාස සහ රේඛීය වීජ ගණිතය (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF සහ GLB ආකෘති විග්‍රහ කිරීම (MIT)</string>
+    <string name="about_credit_androidx">Android අනුකූලතාව, ක්‍රියාකාරකම් සහ ලැයිස්තු (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android පරායත්තතා භාවිත කරන සම්මත පුස්තකාලය (Apache-2.0)</string>
+</resources>

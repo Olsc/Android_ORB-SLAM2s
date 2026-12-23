@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Quant a l’aplicació</string>
+    <string name="about_version">Versió instal·lada %1$s</string>
+    <string name="about_check_update">Comprova si hi ha actualitzacions</string>
+    <string name="about_open_source">Projectes de codi obert</string>
+    <string name="about_checking">S’estan comprovant les actualitzacions…</string>
+    <string name="about_no_release">Encara no hi ha una versió estable.</string>
+    <string name="about_update_available">Actualització disponible · %1$s</string>
+    <string name="about_up_to_date">L’aplicació està al dia.</string>
+    <string name="about_update_failed">No s’han pogut comprovar les actualitzacions.</string>
+    <string name="about_view_update">Mostra l’actualització al GitHub</string>
+    <string name="about_no_browser">No hi ha cap navegador disponible.</string>
+    <string name="about_credit_menthaar">Aplicació i motor de RA mòbil (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Base del motor de SLAM visual (GPLv3)</string>
+    <string name="about_credit_android_port">Adaptació original d’ORB-SLAM2 per a Android</string>
+    <string name="about_credit_dbow">Reconeixement visual de llocs a ORB-SLAM2</string>
+    <string name="about_credit_opencv">Implementacions de referència per a mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Correspondència d’imatges per relocalitzar i tancar bucles (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Optimització de grafs i mínims quadrats no lineals (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrius i àlgebra lineal (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Anàlisi de models glTF i GLB (MIT)</string>
+    <string name="about_credit_androidx">Compatibilitat amb Android, activitats i llistes (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Biblioteca estàndard de les dependències d’Android (Apache-2.0)</string>
+</resources>

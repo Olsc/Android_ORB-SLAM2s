@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Ilova haqida</string>
+    <string name="about_version">O‘rnatilgan versiya %1$s</string>
+    <string name="about_check_update">Yangilanishlarni tekshirish</string>
+    <string name="about_open_source">Ochiq kodli loyihalar</string>
+    <string name="about_checking">Yangilanishlar tekshirilmoqda…</string>
+    <string name="about_no_release">Barqaror versiya hali yo‘q.</string>
+    <string name="about_update_available">Yangilanish mavjud · %1$s</string>
+    <string name="about_up_to_date">Ilova yangilangan.</string>
+    <string name="about_update_failed">Yangilanishlarni tekshirib bo‘lmadi.</string>
+    <string name="about_view_update">Yangilanishni GitHub’da ko‘rish</string>
+    <string name="about_no_browser">Brauzer mavjud emas.</string>
+    <string name="about_credit_menthaar">Mobil AR ilovasi va dvigateli (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Vizual SLAM dvigatelining asosi (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 ning dastlabki Android porti</string>
+    <string name="about_credit_dbow">ORB-SLAM2 da joylarni tasvirdan tanish</string>
+    <string name="about_credit_opencv">mcv uchun namunaviy tatbiqlar (Apache-2.0)</string>
+    <string name="about_credit_hbst">Qayta joylashuvni aniqlash va siklni yopish uchun tasvirlarni moslashtirish (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Graflarni optimallash va chiziqsiz eng kichik kvadratlar (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matritsalar va chiziqli algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF va GLB modellarini tahlil qilish (MIT)</string>
+    <string name="about_credit_androidx">Android mosligi, faoliyatlar va ro‘yxatlar (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android bog‘liqliklari foydalanadigan standart kutubxona (Apache-2.0)</string>
+</resources>

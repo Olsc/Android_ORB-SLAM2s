@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Tungkol sa app</string>
+    <string name="about_version">Naka-install na bersyon %1$s</string>
+    <string name="about_check_update">Tingnan kung may update</string>
+    <string name="about_open_source">Mga open-source na proyekto</string>
+    <string name="about_checking">Tinitingnan kung may update…</string>
+    <string name="about_no_release">Wala pang stable na release.</string>
+    <string name="about_update_available">May update · %1$s</string>
+    <string name="about_up_to_date">Napapanahon ang app.</string>
+    <string name="about_update_failed">Hindi masuri kung may update.</string>
+    <string name="about_view_update">Tingnan ang update sa GitHub</string>
+    <string name="about_no_browser">Walang magagamit na browser.</string>
+    <string name="about_credit_menthaar">Mobile AR app at engine (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Batayan ng visual SLAM engine (GPLv3)</string>
+    <string name="about_credit_android_port">Orihinal na Android port ng ORB-SLAM2</string>
+    <string name="about_credit_dbow">Visual na pagkilala ng lugar sa ORB-SLAM2</string>
+    <string name="about_credit_opencv">Mga sangguniang implementasyon para sa mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Pagtutugma ng mga larawan para sa relocalization at loop closure (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Pag-optimize ng graph at nonlinear least squares (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Mga matrix at linear algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Pag-parse ng mga modelong glTF at GLB (MIT)</string>
+    <string name="about_credit_androidx">Android compatibility, mga activity, at listahan (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Standard library ng mga dependency ng Android (Apache-2.0)</string>
+</resources>

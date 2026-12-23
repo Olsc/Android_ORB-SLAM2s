@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">अ‍ॅपविषयी</string>
+    <string name="about_version">इंस्टॉल केलेली आवृत्ती %1$s</string>
+    <string name="about_check_update">अपडेट तपासा</string>
+    <string name="about_open_source">मुक्त स्रोत प्रकल्प</string>
+    <string name="about_checking">अपडेट तपासत आहे…</string>
+    <string name="about_no_release">अजून स्थिर आवृत्ती उपलब्ध नाही.</string>
+    <string name="about_update_available">अपडेट उपलब्ध · %1$s</string>
+    <string name="about_up_to_date">अ‍ॅप अद्ययावत आहे.</string>
+    <string name="about_update_failed">अपडेट तपासता आले नाहीत.</string>
+    <string name="about_view_update">GitHub वर अपडेट पहा</string>
+    <string name="about_no_browser">ब्राउझर उपलब्ध नाही.</string>
+    <string name="about_credit_menthaar">मोबाइल AR अ‍ॅप आणि इंजिन (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">दृश्याधारित SLAM इंजिनचा पाया (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 चे मूळ Android पोर्ट</string>
+    <string name="about_credit_dbow">ORB-SLAM2 मधील दृश्याधारित ठिकाण ओळख</string>
+    <string name="about_credit_opencv">mcv साठी संदर्भ अंमलबजावणी (Apache-2.0)</string>
+    <string name="about_credit_hbst">पुनर्स्थानीकरण आणि लूप बंद करण्यासाठी प्रतिमा जुळवणे (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ग्राफ ऑप्टिमायझेशन आणि अरेषीय किमान वर्गपद्धती (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">मॅट्रिक्स आणि रेषीय बीजगणित (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF आणि GLB मॉडेल पार्सिंग (MIT)</string>
+    <string name="about_credit_androidx">Android सुसंगतता, अ‍ॅक्टिव्हिटी आणि याद्या (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android अवलंबनांसाठी मानक लायब्ररी (Apache-2.0)</string>
+</resources>

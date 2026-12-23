@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Rakenduse teave</string>
+    <string name="about_version">Installitud versioon %1$s</string>
+    <string name="about_check_update">Otsi värskendusi</string>
+    <string name="about_open_source">Avatud lähtekoodiga projektid</string>
+    <string name="about_checking">Värskenduste otsimine…</string>
+    <string name="about_no_release">Stabiilset versiooni pole veel avaldatud.</string>
+    <string name="about_update_available">Värskendus saadaval · %1$s</string>
+    <string name="about_up_to_date">Rakendus on ajakohane.</string>
+    <string name="about_update_failed">Värskendusi ei õnnestunud kontrollida.</string>
+    <string name="about_view_update">Vaata värskendust GitHubis</string>
+    <string name="about_no_browser">Brauser pole saadaval.</string>
+    <string name="about_credit_menthaar">Mobiilne AR-rakendus ja mootor (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Visuaalse SLAM-mootori alus (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 algne Androidi port</string>
+    <string name="about_credit_dbow">Visuaalne kohatuvastus ORB-SLAM2-s</string>
+    <string name="about_credit_opencv">mcv võrdlusrakendused (Apache-2.0)</string>
+    <string name="about_credit_hbst">Piltide sobitamine taaslokaliseerimiseks ja silmuse sulgemiseks (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Graafide optimeerimine ja mittelineaarsed vähimruudud (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Maatriksid ja lineaaralgebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF- ja GLB-mudelite parsimine (MIT)</string>
+    <string name="about_credit_androidx">Androidi ühilduvus, tegevused ja loendid (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Androidi sõltuvuste standardteek (Apache-2.0)</string>
+</resources>

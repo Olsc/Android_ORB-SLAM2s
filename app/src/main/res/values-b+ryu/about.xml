@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">アプリぬくとぅ</string>
+    <string name="about_version">入っちょーるバージョン %1$s</string>
+    <string name="about_check_update">更新確かみーん</string>
+    <string name="about_open_source">オープンソースぬプロジェクト</string>
+    <string name="about_checking">更新確かみとーん…</string>
+    <string name="about_no_release">安定版や、なーだねーびらん。</string>
+    <string name="about_update_available">新しいバージョンぬあいびーん · %1$s</string>
+    <string name="about_up_to_date">アプリや最新やいびーん。</string>
+    <string name="about_update_failed">更新確かみららんたん。</string>
+    <string name="about_view_update">GitHubうてぃ更新みーん</string>
+    <string name="about_no_browser">使らりーるブラウザぬねーびらん。</string>
+    <string name="about_credit_menthaar">モバイルARアプリとぅエンジン (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">視覚SLAMエンジンぬ土台 (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2ぬ元ぬAndroid移植</string>
+    <string name="about_credit_dbow">ORB-SLAM2ぬ画像からぬ場所認識</string>
+    <string name="about_credit_opencv">mcvぬ参考実装 (Apache-2.0)</string>
+    <string name="about_credit_hbst">再位置推定とぅループ閉じ込みぬ画像照合 (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">グラフ最適化とぅ非線形最小二乗法 (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">行列とぅ線形代数 (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTFとぅGLBモデルぬ解析 (MIT)</string>
+    <string name="about_credit_androidx">Android互換性、アクティビティ、リスト (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Androidぬ依存ライブラリが使いる標準ライブラリ (Apache-2.0)</string>
+</resources>

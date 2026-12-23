@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">מידע על האפליקציה</string>
+    <string name="about_version">גרסה מותקנת %1$s</string>
+    <string name="about_check_update">בדיקת עדכונים</string>
+    <string name="about_open_source">מיזמי קוד פתוח</string>
+    <string name="about_checking">מתבצעת בדיקת עדכונים…</string>
+    <string name="about_no_release">טרם פורסמה גרסה יציבה.</string>
+    <string name="about_update_available">יש עדכון זמין · %1$s</string>
+    <string name="about_up_to_date">האפליקציה מעודכנת.</string>
+    <string name="about_update_failed">לא ניתן לבדוק אם יש עדכונים.</string>
+    <string name="about_view_update">הצגת העדכון ב-GitHub</string>
+    <string name="about_no_browser">אין דפדפן זמין.</string>
+    <string name="about_credit_menthaar">אפליקציה ומנוע AR לנייד (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">הבסיס למנוע SLAM חזותי (GPLv3)</string>
+    <string name="about_credit_android_port">ההסבה המקורית של ORB-SLAM2 ל-Android</string>
+    <string name="about_credit_dbow">זיהוי חזותי של מקומות ב-ORB-SLAM2</string>
+    <string name="about_credit_opencv">מימושי ייחוס עבור mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">התאמת תמונות למיקום מחדש ולסגירת לולאות (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">מיטוב גרפים וריבועים פחותים לא ליניאריים (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">מטריצות ואלגברה ליניארית (MPL-2.0)</string>
+    <string name="about_credit_cgltf">ניתוח מודלים מסוג glTF ו-GLB (MIT)</string>
+    <string name="about_credit_androidx">תאימות ל-Android, פעילויות ורשימות (Apache-2.0)</string>
+    <string name="about_credit_kotlin">ספרייה תקנית המשמשת את יחסי התלות של Android (Apache-2.0)</string>
+</resources>

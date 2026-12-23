@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Σχετικά</string>
+    <string name="about_version">Εγκατεστημένη έκδοση %1$s</string>
+    <string name="about_check_update">Έλεγχος ενημερώσεων</string>
+    <string name="about_open_source">Έργα ανοιχτού κώδικα</string>
+    <string name="about_checking">Έλεγχος για ενημερώσεις…</string>
+    <string name="about_no_release">Δεν υπάρχει ακόμη σταθερή έκδοση.</string>
+    <string name="about_update_available">Διαθέσιμη ενημέρωση · %1$s</string>
+    <string name="about_up_to_date">Η εφαρμογή είναι ενημερωμένη.</string>
+    <string name="about_update_failed">Δεν ήταν δυνατός ο έλεγχος ενημερώσεων.</string>
+    <string name="about_view_update">Προβολή ενημέρωσης στο GitHub</string>
+    <string name="about_no_browser">Δεν υπάρχει διαθέσιμο πρόγραμμα περιήγησης.</string>
+    <string name="about_credit_menthaar">Εφαρμογή και μηχανή AR για κινητές συσκευές (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Βάση της μηχανής οπτικού SLAM (GPLv3)</string>
+    <string name="about_credit_android_port">Αρχική μεταφορά του ORB-SLAM2 σε Android</string>
+    <string name="about_credit_dbow">Οπτική αναγνώριση τοποθεσιών στο ORB-SLAM2</string>
+    <string name="about_credit_opencv">Υλοποιήσεις αναφοράς για το mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Αντιστοίχιση εικόνων για επανεντοπισμό και κλείσιμο βρόχων (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Βελτιστοποίηση γράφων και μη γραμμικά ελάχιστα τετράγωνα (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Πίνακες και γραμμική άλγεβρα (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Ανάλυση μοντέλων glTF και GLB (MIT)</string>
+    <string name="about_credit_androidx">Συμβατότητα Android, δραστηριότητες και λίστες (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Τυπική βιβλιοθήκη για εξαρτήσεις Android (Apache-2.0)</string>
+</resources>

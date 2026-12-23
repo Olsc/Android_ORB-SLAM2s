@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Perihal apl</string>
+    <string name="about_version">Versi dipasang %1$s</string>
+    <string name="about_check_update">Semak kemas kini</string>
+    <string name="about_open_source">Projek sumber terbuka</string>
+    <string name="about_checking">Menyemak kemas kini…</string>
+    <string name="about_no_release">Belum ada keluaran stabil.</string>
+    <string name="about_update_available">Kemas kini tersedia · %1$s</string>
+    <string name="about_up_to_date">Apl sudah dikemas kini.</string>
+    <string name="about_update_failed">Tidak dapat menyemak kemas kini.</string>
+    <string name="about_view_update">Lihat kemas kini di GitHub</string>
+    <string name="about_no_browser">Tiada pelayar tersedia.</string>
+    <string name="about_credit_menthaar">Apl dan enjin AR mudah alih (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Asas enjin SLAM visual (GPLv3)</string>
+    <string name="about_credit_android_port">Port Android asal ORB-SLAM2</string>
+    <string name="about_credit_dbow">Pengecaman tempat secara visual dalam ORB-SLAM2</string>
+    <string name="about_credit_opencv">Pelaksanaan rujukan untuk mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Padanan imej untuk penyetempatan semula dan penutupan gelung (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Pengoptimuman graf dan kuasa dua terkecil tak linear (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matriks dan algebra linear (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Penghuraian model glTF dan GLB (MIT)</string>
+    <string name="about_credit_androidx">Keserasian Android, aktiviti dan senarai (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Pustaka piawai untuk kebergantungan Android (Apache-2.0)</string>
+</resources>

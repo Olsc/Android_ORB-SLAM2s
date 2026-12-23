@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ಆ್ಯಪ್ ಕುರಿತು</string>
+    <string name="about_version">ಸ್ಥಾಪಿಸಿದ ಆವೃತ್ತಿ %1$s</string>
+    <string name="about_check_update">ನವೀಕರಣಗಳನ್ನು ಪರಿಶೀಲಿಸಿ</string>
+    <string name="about_open_source">ಮುಕ್ತ ಮೂಲ ಯೋಜನೆಗಳು</string>
+    <string name="about_checking">ನವೀಕರಣಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…</string>
+    <string name="about_no_release">ಇನ್ನೂ ಸ್ಥಿರ ಬಿಡುಗಡೆ ಇಲ್ಲ.</string>
+    <string name="about_update_available">ನವೀಕರಣ ಲಭ್ಯವಿದೆ · %1$s</string>
+    <string name="about_up_to_date">ಆ್ಯಪ್ ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯಲ್ಲಿದೆ.</string>
+    <string name="about_update_failed">ನವೀಕರಣಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗಲಿಲ್ಲ.</string>
+    <string name="about_view_update">GitHub ನಲ್ಲಿ ನವೀಕರಣ ನೋಡಿ</string>
+    <string name="about_no_browser">ಯಾವುದೇ ಬ್ರೌಸರ್ ಲಭ್ಯವಿಲ್ಲ.</string>
+    <string name="about_credit_menthaar">ಮೊಬೈಲ್ AR ಆ್ಯಪ್ ಮತ್ತು ಎಂಜಿನ್ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ದೃಶ್ಯಾಧಾರಿತ SLAM ಎಂಜಿನ್‌ನ ಅಡಿಪಾಯ (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 ನ ಮೂಲ Android ಪೋರ್ಟ್</string>
+    <string name="about_credit_dbow">ORB-SLAM2 ನಲ್ಲಿನ ದೃಶ್ಯಾಧಾರಿತ ಸ್ಥಳ ಗುರುತಿಸುವಿಕೆ</string>
+    <string name="about_credit_opencv">mcv ಗಾಗಿ ಉಲ್ಲೇಖ ಅನುಷ್ಠಾನಗಳು (Apache-2.0)</string>
+    <string name="about_credit_hbst">ಮರುಸ್ಥಳೀಕರಣ ಮತ್ತು ಲೂಪ್ ಮುಚ್ಚುವಿಕೆಗಾಗಿ ಚಿತ್ರ ಹೊಂದಾಣಿಕೆ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ಗ್ರಾಫ್ ಆಪ್ಟಿಮೈಸೇಶನ್ ಮತ್ತು ರೇಖಾತೀತ ಕನಿಷ್ಠ ವರ್ಗಗಳು (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ಮ್ಯಾಟ್ರಿಕ್ಸ್ ಮತ್ತು ರೇಖೀಯ ಬೀಜಗಣಿತ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF ಮತ್ತು GLB ಮಾದರಿಗಳ ಪಾರ್ಸಿಂಗ್ (MIT)</string>
+    <string name="about_credit_androidx">Android ಹೊಂದಾಣಿಕೆ, ಆ್ಯಕ್ಟಿವಿಟಿಗಳು ಮತ್ತು ಪಟ್ಟಿಗಳು (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android ಅವಲಂಬನೆಗಳು ಬಳಸುವ ಪ್ರಮಾಣಿತ ಲೈಬ್ರರಿ (Apache-2.0)</string>
+</resources>

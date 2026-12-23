@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">អំពីកម្មវិធី</string>
+    <string name="about_version">កំណែដែលបានដំឡើង %1$s</string>
+    <string name="about_check_update">ពិនិត្យរកបច្ចុប្បន្នភាព</string>
+    <string name="about_open_source">គម្រោងកូដបើកចំហ</string>
+    <string name="about_checking">កំពុងពិនិត្យរកបច្ចុប្បន្នភាព…</string>
+    <string name="about_no_release">មិនទាន់មានកំណែស្ថិរភាពទេ។</string>
+    <string name="about_update_available">មានបច្ចុប្បន្នភាព · %1$s</string>
+    <string name="about_up_to_date">កម្មវិធីបានធ្វើបច្ចុប្បន្នភាពរួចហើយ។</string>
+    <string name="about_update_failed">មិនអាចពិនិត្យរកបច្ចុប្បន្នភាពបានទេ។</string>
+    <string name="about_view_update">មើលបច្ចុប្បន្នភាពនៅ GitHub</string>
+    <string name="about_no_browser">មិនមានកម្មវិធីរុករកទេ។</string>
+    <string name="about_credit_menthaar">កម្មវិធី និងម៉ាស៊ីន AR សម្រាប់ទូរសព្ទ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">មូលដ្ឋានម៉ាស៊ីន SLAM ដោយប្រើរូបភាព (GPLv3)</string>
+    <string name="about_credit_android_port">កំណែដើមនៃ ORB-SLAM2 ដែលបានបម្លែងមក Android</string>
+    <string name="about_credit_dbow">ការសម្គាល់ទីកន្លែងតាមរូបភាពក្នុង ORB-SLAM2</string>
+    <string name="about_credit_opencv">ការអនុវត្តយោងសម្រាប់ mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">ការផ្គូផ្គងរូបភាពដើម្បីកំណត់ទីតាំងឡើងវិញ និងបិទរង្វិលជុំ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">បង្កើនប្រសិទ្ធភាពក្រាប និងវិធីការេតូចបំផុតមិនលីនេអ៊ែរ (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ម៉ាទ្រីស និងពិជគណិតលីនេអ៊ែរ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">វិភាគម៉ូដែល glTF និង GLB (MIT)</string>
+    <string name="about_credit_androidx">ភាពត្រូវគ្នាជាមួយ Android សកម្មភាព និងបញ្ជី (Apache-2.0)</string>
+    <string name="about_credit_kotlin">បណ្ណាល័យស្តង់ដារសម្រាប់ផ្នែកពឹងផ្អែករបស់ Android (Apache-2.0)</string>
+</resources>

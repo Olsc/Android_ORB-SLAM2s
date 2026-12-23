@@ -24,4 +24,14 @@
             android:targetPackage="com.orb.slam2s"
             android:targetClass="com.orb.slam2s.ui.IconSelectActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="about"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_about"
+        android:shortcutShortLabel="@string/about_title">
+        <intent
+            android:action="com.orb.slam2s.action.ABOUT"
+            android:targetPackage="com.orb.slam2s"
+            android:targetClass="com.orb.slam2s.app.SplashActivity" />
+    </shortcut>
 </shortcuts>

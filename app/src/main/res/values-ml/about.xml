@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ആപ്പിനെക്കുറിച്ച്</string>
+    <string name="about_version">ഇൻസ്റ്റാൾ ചെയ്ത പതിപ്പ് %1$s</string>
+    <string name="about_check_update">അപ്‌ഡേറ്റുകൾ പരിശോധിക്കുക</string>
+    <string name="about_open_source">ഓപ്പൺ സോഴ്‌സ് പ്രോജക്റ്റുകൾ</string>
+    <string name="about_checking">അപ്‌ഡേറ്റുകൾ പരിശോധിക്കുന്നു…</string>
+    <string name="about_no_release">സ്ഥിരതയുള്ള പതിപ്പ് ഇതുവരെ ലഭ്യമല്ല.</string>
+    <string name="about_update_available">അപ്‌ഡേറ്റ് ലഭ്യമാണ് · %1$s</string>
+    <string name="about_up_to_date">ആപ്പ് ഏറ്റവും പുതിയ പതിപ്പിലാണ്.</string>
+    <string name="about_update_failed">അപ്‌ഡേറ്റുകൾ പരിശോധിക്കാനായില്ല.</string>
+    <string name="about_view_update">GitHub-ൽ അപ്‌ഡേറ്റ് കാണുക</string>
+    <string name="about_no_browser">ബ്രൗസർ ലഭ്യമല്ല.</string>
+    <string name="about_credit_menthaar">മൊബൈൽ AR ആപ്പും എൻജിനും (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ദൃശ്യാധിഷ്ഠിത SLAM എൻജിന്റെ അടിസ്ഥാനം (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2-ന്റെ ആദ്യ Android പോർട്ട്</string>
+    <string name="about_credit_dbow">ORB-SLAM2-ൽ ദൃശ്യത്തിൽനിന്ന് സ്ഥലം തിരിച്ചറിയൽ</string>
+    <string name="about_credit_opencv">mcv-ക്കായുള്ള മാതൃകാ നടപ്പാക്കലുകൾ (Apache-2.0)</string>
+    <string name="about_credit_hbst">പുനഃസ്ഥാനനിർണയത്തിനും ലൂപ്പ് അടയ്ക്കുന്നതിനും ചിത്രങ്ങൾ പൊരുത്തപ്പെടുത്തൽ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ഗ്രാഫ് ഒപ്റ്റിമൈസേഷനും നോൺലീനിയർ ലീസ്റ്റ് സ്ക്വയറുകളും (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">മാട്രിക്സുകളും ലീനിയർ ആൽജിബ്രയും (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF, GLB മോഡലുകൾ പാഴ്‌സ് ചെയ്യൽ (MIT)</string>
+    <string name="about_credit_androidx">Android അനുയോജ്യത, ആക്റ്റിവിറ്റികൾ, ലിസ്റ്റുകൾ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android ആശ്രിത ഘടകങ്ങൾ ഉപയോഗിക്കുന്ന സ്റ്റാൻഡേർഡ് ലൈബ്രറി (Apache-2.0)</string>
+</resources>

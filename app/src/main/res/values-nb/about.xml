@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Om appen</string>
+    <string name="about_version">Installert versjon %1$s</string>
+    <string name="about_check_update">Se etter oppdateringer</string>
+    <string name="about_open_source">Prosjekter med åpen kildekode</string>
+    <string name="about_checking">Ser etter oppdateringer…</string>
+    <string name="about_no_release">Ingen stabil versjon ennå.</string>
+    <string name="about_update_available">Oppdatering tilgjengelig · %1$s</string>
+    <string name="about_up_to_date">Appen er oppdatert.</string>
+    <string name="about_update_failed">Kunne ikke se etter oppdateringer.</string>
+    <string name="about_view_update">Se oppdateringen på GitHub</string>
+    <string name="about_no_browser">Ingen nettleser tilgjengelig.</string>
+    <string name="about_credit_menthaar">Mobil AR-app og motor (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Grunnlag for den visuelle SLAM-motoren (GPLv3)</string>
+    <string name="about_credit_android_port">Opprinnelig Android-port av ORB-SLAM2</string>
+    <string name="about_credit_dbow">Visuell stedsgjenkjenning i ORB-SLAM2</string>
+    <string name="about_credit_opencv">Referanseimplementasjoner for mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Bildesamsvar for relokalisering og sløyfelukking (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Grafoptimalisering og ikke-lineære minste kvadrater (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matriser og lineær algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Tolking av glTF- og GLB-modeller (MIT)</string>
+    <string name="about_credit_androidx">Android-kompatibilitet, aktiviteter og lister (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Standardbibliotek for Android-avhengigheter (Apache-2.0)</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">பயன்பாட்டைப் பற்றி</string>
+    <string name="about_version">நிறுவிய பதிப்பு %1$s</string>
+    <string name="about_check_update">புதுப்பிப்புகளைச் சரிபார்</string>
+    <string name="about_open_source">திறந்த மூலத் திட்டங்கள்</string>
+    <string name="about_checking">புதுப்பிப்புகள் சரிபார்க்கப்படுகின்றன…</string>
+    <string name="about_no_release">நிலையான பதிப்பு இன்னும் இல்லை.</string>
+    <string name="about_update_available">புதுப்பிப்பு உள்ளது · %1$s</string>
+    <string name="about_up_to_date">பயன்பாடு புதுப்பித்த நிலையில் உள்ளது.</string>
+    <string name="about_update_failed">புதுப்பிப்புகளைச் சரிபார்க்க முடியவில்லை.</string>
+    <string name="about_view_update">GitHub-இல் புதுப்பிப்பைக் காண்க</string>
+    <string name="about_no_browser">உலாவி எதுவும் இல்லை.</string>
+    <string name="about_credit_menthaar">மொபைல் AR பயன்பாடும் இயந்திரமும் (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">காட்சிசார் SLAM இயந்திரத்தின் அடிப்படை (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 இன் அசல் Android தழுவல்</string>
+    <string name="about_credit_dbow">ORB-SLAM2 இல் காட்சிசார் இட அறிதல்</string>
+    <string name="about_credit_opencv">mcv க்கான மேற்கோள் செயலாக்கங்கள் (Apache-2.0)</string>
+    <string name="about_credit_hbst">மீளிடங்காணல் மற்றும் சுழல் மூடலுக்கான படப் பொருத்தம் (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">வரைபட உகப்பாக்கம் மற்றும் நேரியலற்ற குறைந்தபட்ச வர்க்கங்கள் (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">அணிகளும் நேரியல் இயற்கணிதமும் (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF மற்றும் GLB மாதிரிகளைப் பகுத்தல் (MIT)</string>
+    <string name="about_credit_androidx">Android இணக்கத்தன்மை, செயல்பாடுகள் மற்றும் பட்டியல்கள் (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android சார்புகள் பயன்படுத்தும் நிலையான நூலகம் (Apache-2.0)</string>
+</resources>

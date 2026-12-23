@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">このアプリについて</string>
+    <string name="about_version">インストール済みバージョン %1$s</string>
+    <string name="about_check_update">アップデートを確認</string>
+    <string name="about_open_source">オープンソースプロジェクト</string>
+    <string name="about_checking">アップデートを確認中…</string>
+    <string name="about_no_release">安定版はまだ公開されていません。</string>
+    <string name="about_update_available">アップデートあり · %1$s</string>
+    <string name="about_up_to_date">最新の状態です。</string>
+    <string name="about_update_failed">アップデートを確認できませんでした。</string>
+    <string name="about_view_update">GitHub でアップデートを見る</string>
+    <string name="about_no_browser">利用できるブラウザがありません。</string>
+    <string name="about_credit_menthaar">モバイル AR アプリとエンジン (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ビジュアル SLAM エンジンの基盤 (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 のオリジナル Android 移植版</string>
+    <string name="about_credit_dbow">ORB-SLAM2 の画像による場所認識</string>
+    <string name="about_credit_opencv">mcv の一部アルゴリズムの参考実装 (Apache-2.0)</string>
+    <string name="about_credit_hbst">再ローカライゼーションとループ閉じ込みの画像照合 (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">グラフ最適化と非線形最小二乗法 (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">行列演算と線形代数 (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF と GLB モデルの解析 (MIT)</string>
+    <string name="about_credit_androidx">Android の互換性、アクティビティ、リスト用コンポーネント (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android の依存ライブラリが使用する標準ライブラリ (Apache-2.0)</string>
+</resources>

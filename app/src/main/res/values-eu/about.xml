@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Aplikazioari buruz</string>
+    <string name="about_version">Instalatutako bertsioa %1$s</string>
+    <string name="about_check_update">Bilatu eguneratzeak</string>
+    <string name="about_open_source">Kode irekiko proiektuak</string>
+    <string name="about_checking">Eguneratzeak bilatzen…</string>
+    <string name="about_no_release">Oraindik ez dago bertsio egonkorrik.</string>
+    <string name="about_update_available">Eguneratzea eskuragarri · %1$s</string>
+    <string name="about_up_to_date">Aplikazioa eguneratuta dago.</string>
+    <string name="about_update_failed">Ezin izan dira eguneratzeak egiaztatu.</string>
+    <string name="about_view_update">Ikusi eguneratzea GitHuben</string>
+    <string name="about_no_browser">Ez dago arakatzailerik erabilgarri.</string>
+    <string name="about_credit_menthaar">Mugikorretarako AR aplikazioa eta motorra (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">SLAM bisualaren motorraren oinarria (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2ren jatorrizko Android egokitzapena</string>
+    <string name="about_credit_dbow">Lekuen ikusizko ezagutza ORB-SLAM2n</string>
+    <string name="about_credit_opencv">mcvrako erreferentziazko inplementazioak (Apache-2.0)</string>
+    <string name="about_credit_hbst">Irudien parekatzea birkokatzeko eta begiztak ixteko (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Grafoen optimizazioa eta karratu txikienen metodo ez-lineala (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrizeak eta aljebra lineala (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF eta GLB modeloen analisia (MIT)</string>
+    <string name="about_credit_androidx">Androidekiko bateragarritasuna, jarduerak eta zerrendak (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Androiden mendekotasunen liburutegi estandarra (Apache-2.0)</string>
+</resources>

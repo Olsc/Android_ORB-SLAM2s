@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ଆପ୍ ବିଷୟରେ</string>
+    <string name="about_version">ସଂସ୍ଥାପିତ ସଂସ୍କରଣ %1$s</string>
+    <string name="about_check_update">ଅପଡେଟ୍ ଯାଞ୍ଚ କରନ୍ତୁ</string>
+    <string name="about_open_source">ମୁକ୍ତ ଉତ୍ସ ପ୍ରକଳ୍ପ</string>
+    <string name="about_checking">ଅପଡେଟ୍ ଯାଞ୍ଚ ଚାଲିଛି…</string>
+    <string name="about_no_release">ଏପର୍ଯ୍ୟନ୍ତ ସ୍ଥିର ସଂସ୍କରଣ ନାହିଁ।</string>
+    <string name="about_update_available">ଅପଡେଟ୍ ଉପଲବ୍ଧ · %1$s</string>
+    <string name="about_up_to_date">ଆପ୍ ଅଦ୍ୟତନ ଅଛି।</string>
+    <string name="about_update_failed">ଅପଡେଟ୍ ଯାଞ୍ଚ ହୋଇପାରିଲା ନାହିଁ।</string>
+    <string name="about_view_update">GitHubରେ ଅପଡେଟ୍ ଦେଖନ୍ତୁ</string>
+    <string name="about_no_browser">କୌଣସି ବ୍ରାଉଜର ଉପଲବ୍ଧ ନାହିଁ।</string>
+    <string name="about_credit_menthaar">ମୋବାଇଲ୍ AR ଆପ୍ ଓ ଇଞ୍ଜିନ୍ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ଦୃଶ୍ୟଭିତ୍ତିକ SLAM ଇଞ୍ଜିନର ଆଧାର (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2ର ମୂଳ Android ପୋର୍ଟ</string>
+    <string name="about_credit_dbow">ORB-SLAM2ରେ ଦୃଶ୍ୟରୁ ସ୍ଥାନ ଚିହ୍ନଟ</string>
+    <string name="about_credit_opencv">mcv ପାଇଁ ସନ୍ଦର୍ଭ କାର୍ଯ୍ୟାନ୍ୱୟନ (Apache-2.0)</string>
+    <string name="about_credit_hbst">ପୁନଃ ସ୍ଥାନ ନିର୍ଣ୍ଣୟ ଓ ଲୁପ୍ ବନ୍ଦ ପାଇଁ ଛବି ମେଳ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ଗ୍ରାଫ୍ ଅପ୍ଟିମାଇଜେସନ୍ ଓ ଅରୈଖିକ ସର୍ବନିମ୍ନ ବର୍ଗ ପଦ୍ଧତି (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ମ୍ୟାଟ୍ରିକ୍ସ ଓ ରୈଖିକ ବୀଜଗଣିତ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF ଓ GLB ମଡେଲ୍ ବିଶ୍ଳେଷଣ (MIT)</string>
+    <string name="about_credit_androidx">Android ସୁସଙ୍ଗତି, ଆକ୍ଟିଭିଟି ଓ ତାଲିକା (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android ନିର୍ଭରତାର ମାନକ ଲାଇବ୍ରେରୀ (Apache-2.0)</string>
+</resources>

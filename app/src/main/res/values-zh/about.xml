@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">关于</string>
+    <string name="about_version">当前版本 %1$s</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_open_source">开源项目</string>
+    <string name="about_checking">正在检查 GitHub Releases…</string>
+    <string name="about_no_release">暂无正式发布版本。</string>
+    <string name="about_update_available">发现新版本 · %1$s</string>
+    <string name="about_up_to_date">当前应用已是最新版本。</string>
+    <string name="about_update_failed">无法检查更新。请重试，或打开 GitHub Releases 查看。</string>
+    <string name="about_view_update">在 GitHub 查看新版</string>
+    <string name="about_no_browser">找不到可打开此链接的浏览器。</string>
+    <string name="about_credit_menthaar">移动增强现实应用及引擎。应用采用 Apache-2.0，引擎采用 GPLv3。</string>
+    <string name="about_credit_orbslam">薄荷 AR 引擎的视觉 SLAM 基础。GPLv3。</string>
+    <string name="about_credit_android_port">ORB-SLAM2 的原始 Android 移植项目。</string>
+    <string name="about_credit_dbow">上游 ORB-SLAM2 使用的视觉地点识别库。</string>
+    <string name="about_credit_opencv">mcv 部分算法的实现参考。Apache-2.0。</string>
+    <string name="about_credit_hbst">用于重定位和回环检测中的图像匹配。BSD 3-Clause。</string>
+    <string name="about_credit_g2o">用于图优化和非线性最小二乘。核心组件采用 BSD 许可证。</string>
+    <string name="about_credit_eigen">用于矩阵及线性代数运算。MPL-2.0。</string>
+    <string name="about_credit_cgltf">用于解析 glTF 和 GLB 模型。MIT。</string>
+    <string name="about_credit_androidx">提供 Android 兼容性、界面及列表组件。Apache-2.0。</string>
+    <string name="about_credit_kotlin">Android 依赖所用的 Kotlin 标准库。Apache-2.0。</string>
+</resources>

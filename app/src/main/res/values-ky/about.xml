@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Колдонмо тууралуу</string>
+    <string name="about_version">Орнотулган версия %1$s</string>
+    <string name="about_check_update">Жаңыртууларды текшерүү</string>
+    <string name="about_open_source">Ачык булактуу долбоорлор</string>
+    <string name="about_checking">Жаңыртуулар текшерилүүдө…</string>
+    <string name="about_no_release">Туруктуу чыгарылыш азырынча жок.</string>
+    <string name="about_update_available">Жаңыртуу жеткиликтүү · %1$s</string>
+    <string name="about_up_to_date">Колдонмо жаңыртылган.</string>
+    <string name="about_update_failed">Жаңыртууларды текшерүү мүмкүн болгон жок.</string>
+    <string name="about_view_update">Жаңыртууну GitHub’дан көрүү</string>
+    <string name="about_no_browser">Браузер жеткиликтүү эмес.</string>
+    <string name="about_credit_menthaar">Мобилдик AR колдонмосу жана кыймылдаткычы (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Визуалдык SLAM кыймылдаткычынын негизи (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2нин түпкү Android порту</string>
+    <string name="about_credit_dbow">ORB-SLAM2де жерлерди сүрөт аркылуу таануу</string>
+    <string name="about_credit_opencv">mcv үчүн үлгү ишке ашыруулар (Apache-2.0)</string>
+    <string name="about_credit_hbst">Кайра жайгашууну аныктоо жана циклди жабуу үчүн сүрөттөрдү дал келтирүү (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Графтарды оптималдаштыруу жана сызыктуу эмес эң кичине квадраттар (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Матрицалар жана сызыктуу алгебра (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF жана GLB моделдерин талдоо (MIT)</string>
+    <string name="about_credit_androidx">Android шайкештиги, аракеттер жана тизмелер (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android көз карандылыктарынын стандарттык китепканасы (Apache-2.0)</string>
+</resources>

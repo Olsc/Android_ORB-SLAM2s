@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ກ່ຽວກັບແອັບ</string>
+    <string name="about_version">ເວີຊັນທີ່ຕິດຕັ້ງ %1$s</string>
+    <string name="about_check_update">ກວດຫາອັບເດດ</string>
+    <string name="about_open_source">ໂຄງການໂອເພັນຊອດ</string>
+    <string name="about_checking">ກຳລັງກວດຫາອັບເດດ…</string>
+    <string name="about_no_release">ຍັງບໍ່ມີເວີຊັນທີ່ສະຖຽນ.</string>
+    <string name="about_update_available">ມີອັບເດດ · %1$s</string>
+    <string name="about_up_to_date">ແອັບເປັນເວີຊັນຫຼ້າສຸດແລ້ວ.</string>
+    <string name="about_update_failed">ກວດຫາອັບເດດບໍ່ໄດ້.</string>
+    <string name="about_view_update">ເບິ່ງອັບເດດໃນ GitHub</string>
+    <string name="about_no_browser">ບໍ່ມີເບຣົາເຊີໃຫ້ໃຊ້.</string>
+    <string name="about_credit_menthaar">ແອັບ ແລະເອັນຈິນ AR ສຳລັບມືຖື (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ພື້ນຖານຂອງເອັນຈິນ SLAM ທີ່ໃຊ້ພາບ (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 ສະບັບຕົ້ນທີ່ດັດແປງໃຫ້ໃຊ້ກັບ Android</string>
+    <string name="about_credit_dbow">ການຈື່ຈຳສະຖານທີ່ຈາກພາບໃນ ORB-SLAM2</string>
+    <string name="about_credit_opencv">ການນຳໃຊ້ອ້າງອີງຂອງ mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">ການຈັບຄູ່ພາບເພື່ອຫາຕຳແໜ່ງຄືນ ແລະປິດວົງຮອບ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ການປັບກຣາຟໃຫ້ເໝາະສົມ ແລະວິທີກຳລັງສອງນ້ອຍສຸດແບບບໍ່ເປັນເສັ້ນຊື່ (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ເມທຣິກ ແລະພຶດຊະຄະນິດເສັ້ນຊື່ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">ການແຍກວິເຄາະໂມເດວ glTF ແລະ GLB (MIT)</string>
+    <string name="about_credit_androidx">ການຮອງຮັບ Android, ກິດຈະກຳ ແລະລາຍການ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">ໄລບຣາຣີມາດຕະຖານສຳລັບລະບົບທີ່ Android ເພິ່ງພາ (Apache-2.0)</string>
+</resources>

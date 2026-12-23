@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Mayelana nohlelo</string>
+    <string name="about_version">Inguqulo efakiwe %1$s</string>
+    <string name="about_check_update">Hlola izibuyekezo</string>
+    <string name="about_open_source">Amaphrojekthi omthombo ovulekile</string>
+    <string name="about_checking">Ihlola izibuyekezo…</string>
+    <string name="about_no_release">Ayikho inguqulo ezinzile okwamanje.</string>
+    <string name="about_update_available">Isibuyekezo siyatholakala · %1$s</string>
+    <string name="about_up_to_date">Uhlelo lusesikhathini.</string>
+    <string name="about_update_failed">Ayikwazanga ukuhlola izibuyekezo.</string>
+    <string name="about_view_update">Buka isibuyekezo ku-GitHub</string>
+    <string name="about_no_browser">Asikho isiphequluli esitholakalayo.</string>
+    <string name="about_credit_menthaar">Uhlelo nenjini ye-AR yeselula (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Isisekelo senjini ye-SLAM esebenzisa izithombe (GPLv3)</string>
+    <string name="about_credit_android_port">Ukuguqulelwa kokuqala kwe-ORB-SLAM2 ku-Android</string>
+    <string name="about_credit_dbow">Ukubona izindawo ngezithombe ku-ORB-SLAM2</string>
+    <string name="about_credit_opencv">Ukusetshenziswa okuyizibonelo kwe-mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Ukuqhathanisa izithombe ukuze kutholakale indawo kabusha futhi kuvalwe umjikelezo (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Ukuthuthukisa amagrafu nendlela yezikwele ezincane ezingaqondile (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Omatriki ne-aljebra yomugqa (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Ukuhlaziya amamodeli e-glTF nawe-GLB (MIT)</string>
+    <string name="about_credit_androidx">Ukuhambisana ne-Android, imisebenzi nezinhlu (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Ilabhulali evamile yezincika ze-Android (Apache-2.0)</string>
+</resources>

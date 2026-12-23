@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">О апликацији</string>
+    <string name="about_version">Инсталирана верзија %1$s</string>
+    <string name="about_check_update">Провери ажурирања</string>
+    <string name="about_open_source">Пројекти отвореног кода</string>
+    <string name="about_checking">Провера ажурирања…</string>
+    <string name="about_no_release">Још нема стабилног издања.</string>
+    <string name="about_update_available">Доступно ажурирање · %1$s</string>
+    <string name="about_up_to_date">Апликација је ажурна.</string>
+    <string name="about_update_failed">Провера ажурирања није успела.</string>
+    <string name="about_view_update">Прикажи ажурирање на GitHub-у</string>
+    <string name="about_no_browser">Нема доступног прегледача.</string>
+    <string name="about_credit_menthaar">Мобилна AR апликација и погон (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Основа визуелног SLAM погона (GPLv3)</string>
+    <string name="about_credit_android_port">Изворни порт ORB-SLAM2 за Android</string>
+    <string name="about_credit_dbow">Визуелно препознавање места у ORB-SLAM2</string>
+    <string name="about_credit_opencv">Референтне имплементације за mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Упаривање слика за релокализацију и затварање петљи (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Оптимизација графова и нелинеарни најмањи квадрати (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Матрице и линеарна алгебра (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Рашчлањивање glTF и GLB модела (MIT)</string>
+    <string name="about_credit_androidx">Компатибилност са Android-ом, активности и листе (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Стандардна библиотека зависности за Android (Apache-2.0)</string>
+</resources>

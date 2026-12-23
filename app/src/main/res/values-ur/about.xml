@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ایپ کے بارے میں</string>
+    <string name="about_version">انسٹال شدہ ورژن %1$s</string>
+    <string name="about_check_update">اپ ڈیٹس چیک کریں</string>
+    <string name="about_open_source">اوپن سورس منصوبے</string>
+    <string name="about_checking">اپ ڈیٹس چیک ہو رہی ہیں…</string>
+    <string name="about_no_release">ابھی کوئی مستحکم ریلیز دستیاب نہیں۔</string>
+    <string name="about_update_available">اپ ڈیٹ دستیاب ہے · %1$s</string>
+    <string name="about_up_to_date">ایپ اپ ٹو ڈیٹ ہے۔</string>
+    <string name="about_update_failed">اپ ڈیٹس چیک نہیں ہو سکیں۔</string>
+    <string name="about_view_update">GitHub پر اپ ڈیٹ دیکھیں</string>
+    <string name="about_no_browser">کوئی براؤزر دستیاب نہیں۔</string>
+    <string name="about_credit_menthaar">موبائل AR ایپ اور انجن (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">بصری SLAM انجن کی بنیاد (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 کا اصل Android پورٹ</string>
+    <string name="about_credit_dbow">ORB-SLAM2 میں مقامات کی بصری شناخت</string>
+    <string name="about_credit_opencv">mcv کے لیے حوالہ جاتی نفاذ (Apache-2.0)</string>
+    <string name="about_credit_hbst">دوبارہ محل وقوع معلوم کرنے اور لوپ بند کرنے کے لیے تصاویر کی مماثلت (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">گراف کی اصلاح اور غیر خطی کم ترین مربعات (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">میٹرکس اور خطی الجبرا (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF اور GLB ماڈلز کی تجزیہ کاری (MIT)</string>
+    <string name="about_credit_androidx">Android مطابقت، سرگرمیاں اور فہرستیں (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android کی منحصر لائبریریوں کے لیے معیاری لائبریری (Apache-2.0)</string>
+</resources>

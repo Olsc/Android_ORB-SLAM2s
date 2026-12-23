@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ઍપ વિશે</string>
+    <string name="about_version">ઇન્સ્ટૉલ કરેલું સંસ્કરણ %1$s</string>
+    <string name="about_check_update">અપડેટ તપાસો</string>
+    <string name="about_open_source">મુક્ત સ્રોત પ્રોજેક્ટ્સ</string>
+    <string name="about_checking">અપડેટ તપાસી રહ્યાં છીએ…</string>
+    <string name="about_no_release">હજુ કોઈ સ્થિર સંસ્કરણ નથી.</string>
+    <string name="about_update_available">અપડેટ ઉપલબ્ધ છે · %1$s</string>
+    <string name="about_up_to_date">ઍપ અપ ટુ ડેટ છે.</string>
+    <string name="about_update_failed">અપડેટ તપાસી શકાયાં નથી.</string>
+    <string name="about_view_update">GitHub પર અપડેટ જુઓ</string>
+    <string name="about_no_browser">કોઈ બ્રાઉઝર ઉપલબ્ધ નથી.</string>
+    <string name="about_credit_menthaar">મોબાઇલ AR ઍપ અને એન્જિન (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">દૃશ્ય-આધારિત SLAM એન્જિનનો આધાર (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2નું મૂળ Android પોર્ટ</string>
+    <string name="about_credit_dbow">ORB-SLAM2માં દૃશ્યથી સ્થળ ઓળખ</string>
+    <string name="about_credit_opencv">mcv માટે સંદર્ભ અમલીકરણ (Apache-2.0)</string>
+    <string name="about_credit_hbst">પુનઃસ્થાન નિર્ધારણ અને લૂપ બંધ કરવા માટે છબીઓનું મિલાન (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ગ્રાફ ઑપ્ટિમાઇઝેશન અને અરૈખિક ન્યૂનતમ વર્ગો (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">મેટ્રિક્સ અને રૈખિક બીજગણિત (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF અને GLB મોડેલનું પાર્સિંગ (MIT)</string>
+    <string name="about_credit_androidx">Android સુસંગતતા, ઍક્ટિવિટી અને સૂચિઓ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android નિર્ભરતાઓ માટે માનક લાઇબ્રેરી (Apache-2.0)</string>
+</resources>

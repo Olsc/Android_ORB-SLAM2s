@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">About</string>
+    <string name="about_version">Installed version %1$s</string>
+    <string name="about_check_update">Check for updates</string>
+    <string name="about_releases" translatable="false">GitHub Releases</string>
+    <string name="about_open_source">Open-source projects</string>
+    <string name="about_checking">Checking GitHub Releases…</string>
+    <string name="about_no_release">No stable release is available yet.</string>
+    <string name="about_update_available">Update available · %1$s</string>
+    <string name="about_up_to_date">Your app is up to date.</string>
+    <string name="about_update_failed">Could not check for updates. Try again or open GitHub Releases.</string>
+    <string name="about_view_update">View update on GitHub</string>
+    <string name="about_no_browser">No browser is available to open this link.</string>
+    <string name="about_credit_menthaar">Mobile AR app and engine. App: Apache-2.0. Engine: GPLv3.</string>
+    <string name="about_credit_orbslam">Visual SLAM foundation for the MenthaAR engine. GPLv3.</string>
+    <string name="about_credit_android_port">Original Android port of ORB-SLAM2.</string>
+    <string name="about_credit_dbow">Visual place recognition in upstream ORB-SLAM2.</string>
+    <string name="about_credit_opencv">Reference implementations for selected mcv algorithms. Apache-2.0.</string>
+    <string name="about_credit_hbst">Image matching for relocalization and loop closure. BSD 3-Clause.</string>
+    <string name="about_credit_g2o">Graph optimization and nonlinear least squares. BSD for the core components.</string>
+    <string name="about_credit_eigen">Matrix operations and linear algebra. MPL-2.0.</string>
+    <string name="about_credit_cgltf">glTF and GLB model parsing. MIT.</string>
+    <string name="about_credit_androidx">Android compatibility, activity and list components. Apache-2.0.</string>
+    <string name="about_credit_kotlin">Standard library used by Android dependencies. Apache-2.0.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Аппын тухай</string>
+    <string name="about_version">Суулгасан хувилбар %1$s</string>
+    <string name="about_check_update">Шинэчлэлт шалгах</string>
+    <string name="about_open_source">Нээлттэй эхийн төслүүд</string>
+    <string name="about_checking">Шинэчлэлт шалгаж байна…</string>
+    <string name="about_no_release">Тогтвортой хувилбар хараахан гараагүй.</string>
+    <string name="about_update_available">Шинэчлэлт байна · %1$s</string>
+    <string name="about_up_to_date">Апп шинэчлэгдсэн байна.</string>
+    <string name="about_update_failed">Шинэчлэлт шалгаж чадсангүй.</string>
+    <string name="about_view_update">Шинэчлэлтийг GitHub дээр харах</string>
+    <string name="about_no_browser">Хөтөч байхгүй байна.</string>
+    <string name="about_credit_menthaar">Гар утасны AR апп ба хөдөлгүүр (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Дүрсэнд суурилсан SLAM хөдөлгүүрийн үндэс (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2-ийн анхны Android порт</string>
+    <string name="about_credit_dbow">ORB-SLAM2 дахь газрыг дүрсээр таних</string>
+    <string name="about_credit_opencv">mcv-ийн жишиг хэрэгжүүлэлт (Apache-2.0)</string>
+    <string name="about_credit_hbst">Дахин байршуулах ба давталт хаахад зориулсан зураг тааруулалт (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Графын оновчлол ба шугаман бус хамгийн бага квадрат (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Матриц ба шугаман алгебр (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF ба GLB загварыг задлан боловсруулах (MIT)</string>
+    <string name="about_credit_androidx">Android нийцтэй байдал, үйл ажиллагаа ба жагсаалт (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android хамаарлуудын стандарт сан (Apache-2.0)</string>
+</resources>

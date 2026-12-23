@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Қолданба туралы</string>
+    <string name="about_version">Орнатылған нұсқа %1$s</string>
+    <string name="about_check_update">Жаңартуларды тексеру</string>
+    <string name="about_open_source">Ашық кодты жобалар</string>
+    <string name="about_checking">Жаңартулар тексерілуде…</string>
+    <string name="about_no_release">Тұрақты шығарылым әлі жоқ.</string>
+    <string name="about_update_available">Жаңарту қолжетімді · %1$s</string>
+    <string name="about_up_to_date">Қолданба жаңартылған.</string>
+    <string name="about_update_failed">Жаңартуларды тексеру мүмкін болмады.</string>
+    <string name="about_view_update">Жаңартуды GitHub-та көру</string>
+    <string name="about_no_browser">Браузер қолжетімді емес.</string>
+    <string name="about_credit_menthaar">Мобильді AR қолданбасы мен қозғалтқышы (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Визуалды SLAM қозғалтқышының негізі (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 жүйесінің бастапқы Android порты</string>
+    <string name="about_credit_dbow">ORB-SLAM2 жүйесіндегі орындарды бейнеден тану</string>
+    <string name="about_credit_opencv">mcv үшін үлгі іске асырулар (Apache-2.0)</string>
+    <string name="about_credit_hbst">Қайта локализация мен тұйық ілмекті анықтауға арналған кескіндерді сәйкестендіру (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Графтарды оңтайландыру және сызықтық емес ең кіші квадраттар (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Матрицалар және сызықтық алгебра (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF және GLB үлгілерін талдау (MIT)</string>
+    <string name="about_credit_androidx">Android үйлесімділігі, әрекеттер және тізімдер (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android тәуелділіктерінің стандартты кітапханасы (Apache-2.0)</string>
+</resources>

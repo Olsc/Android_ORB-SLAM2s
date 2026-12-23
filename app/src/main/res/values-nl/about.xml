@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Over</string>
+    <string name="about_version">Geïnstalleerde versie %1$s</string>
+    <string name="about_check_update">Controleren op updates</string>
+    <string name="about_open_source">Opensourceprojecten</string>
+    <string name="about_checking">Zoeken naar updates…</string>
+    <string name="about_no_release">Nog geen stabiele versie beschikbaar.</string>
+    <string name="about_update_available">Update beschikbaar · %1$s</string>
+    <string name="about_up_to_date">De app is bijgewerkt.</string>
+    <string name="about_update_failed">Kan niet controleren op updates.</string>
+    <string name="about_view_update">Update op GitHub bekijken</string>
+    <string name="about_no_browser">Geen browser beschikbaar.</string>
+    <string name="about_credit_menthaar">Mobiele AR-app en engine (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Basis voor de visuele SLAM-engine (GPLv3)</string>
+    <string name="about_credit_android_port">Oorspronkelijke Android-port van ORB-SLAM2</string>
+    <string name="about_credit_dbow">Visuele plaatsherkenning in ORB-SLAM2</string>
+    <string name="about_credit_opencv">Referentie-implementaties voor mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Beeldvergelijking voor herlokalisatie en lussluiting (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Graafoptimalisatie en niet-lineaire kleinste kwadraten (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrices en lineaire algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF- en GLB-modellen verwerken (MIT)</string>
+    <string name="about_credit_androidx">Android-compatibiliteit, activiteiten en lijsten (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Standaardbibliotheek voor Android-afhankelijkheden (Apache-2.0)</string>
+</resources>

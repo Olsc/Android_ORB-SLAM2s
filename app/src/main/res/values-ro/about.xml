@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Despre aplicație</string>
+    <string name="about_version">Versiune instalată %1$s</string>
+    <string name="about_check_update">Verifică actualizările</string>
+    <string name="about_open_source">Proiecte cu sursă deschisă</string>
+    <string name="about_checking">Se verifică actualizările…</string>
+    <string name="about_no_release">Nu există încă o versiune stabilă.</string>
+    <string name="about_update_available">Actualizare disponibilă · %1$s</string>
+    <string name="about_up_to_date">Aplicația este la zi.</string>
+    <string name="about_update_failed">Actualizările nu au putut fi verificate.</string>
+    <string name="about_view_update">Vezi actualizarea pe GitHub</string>
+    <string name="about_no_browser">Nu este disponibil niciun browser.</string>
+    <string name="about_credit_menthaar">Aplicație și motor de RA mobilă (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Baza motorului SLAM vizual (GPLv3)</string>
+    <string name="about_credit_android_port">Portarea originală a ORB-SLAM2 pe Android</string>
+    <string name="about_credit_dbow">Recunoașterea vizuală a locurilor în ORB-SLAM2</string>
+    <string name="about_credit_opencv">Implementări de referință pentru mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Potrivirea imaginilor pentru relocalizare și închiderea buclelor (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Optimizarea grafurilor și metoda neliniară a celor mai mici pătrate (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrici și algebră liniară (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Analiza modelelor glTF și GLB (MIT)</string>
+    <string name="about_credit_androidx">Compatibilitate Android, activități și liste (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Biblioteca standard a dependențelor Android (Apache-2.0)</string>
+</resources>
