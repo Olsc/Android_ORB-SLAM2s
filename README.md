@@ -36,11 +36,15 @@
 
 **MenthaAR (ORB-SLAM2s)** is a general-purpose augmented reality (AR) solution for smartphones and other mobile devices. It relies primarily on visual detection and localization and can, in principle, run on any Android device equipped with a camera. Its main capabilities include spatial scanning, plane detection, and relocalization against saved maps.
 
-**Tracking and fallback.** MenthaAR uses onboard sensors as a fallback when the camera view is limited. Sensor vendors and accuracy vary across phones, so reliable **6DoF** tracking is difficult without device-specific tuning. If point cloud tracking is lost, MenthaAR automatically switches to a more stable **3DoF** mode.
+**Adapting to the environment**
 
-**Design priorities.** MenthaAR prioritizes AR visual quality, stability, and responsiveness. Traditional SLAM functions such as mapping and loop closure have a reduced role.
+Like a car shifting gears, MenthaAR automatically adapts its tracking mode to changing conditions. MenthaAR uses onboard sensors as a fallback when the camera view is limited. Sensor vendors and accuracy vary across phones, so reliable **6DoF** tracking is difficult without device-specific tuning. If point cloud tracking is lost, MenthaAR automatically switches to a more stable **3DoF** mode.
 
-**Platforms and license.** The project supports Windows, Linux, and macOS across multiple CPU instruction sets. The core algorithms draw on ORB-SLAM2, and the engine retains its GPLv3 license.
+**Design priorities**
+
+MenthaAR prioritizes AR visual quality, stability, and responsiveness. Traditional SLAM functions such as mapping and loop closure have a reduced role.
+
+The project supports Windows, Linux, and macOS across multiple CPU instruction sets. The core algorithms draw on ORB-SLAM2, and the engine retains its GPLv3 license. See the platform and license sections below for details.
 
 ---
 
