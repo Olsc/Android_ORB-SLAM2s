@@ -13,13 +13,11 @@
 
 # 🌿 MenthaAR
 
-**Visual SLAM solution compatible with almost all Android phones**
+**A general-purpose augmented reality solution for mobile devices**
 
 </div>
 
 ---
-
-> **In a nutshell**: An enhanced spatial computing tool based on ORB-SLAM2 for Android, providing stable 6DoF spatial positioning for mobile devices.
 
 <p align="center">
 <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white"/>
@@ -48,7 +46,13 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ## 📋 Project Overview
 
-**MenthaAR (ORB-SLAM2s)** is an Android spatial computing tool based on ORB-SLAM2. It supports real-time sparse point cloud mapping, map saving and loading, and relocalization against saved maps. It combines computer vision, motion sensor fusion, and augmented reality (AR) to provide stable six-degrees-of-freedom (**6DoF**) positioning on mobile devices.
+**MenthaAR (ORB-SLAM2s)** is a general-purpose augmented reality (AR) solution for smartphones and other mobile devices. It relies primarily on visual detection and localization and can, in principle, run on any Android device equipped with a camera. Its main capabilities include spatial scanning, plane detection, and relocalization against saved maps.
+
+**Tracking and fallback.** MenthaAR uses onboard sensors as a fallback when the camera view is limited. Sensor vendors and accuracy vary across phones, so reliable **6DoF** tracking is difficult without device-specific tuning. If point cloud tracking is lost, MenthaAR automatically switches to a more stable **3DoF** mode.
+
+**Design priorities.** MenthaAR prioritizes AR visual quality, stability, and responsiveness. Traditional SLAM functions such as mapping and loop closure have a reduced role.
+
+**Platforms and license.** The project supports Windows, Linux, and macOS across multiple CPU instruction sets. The core algorithms draw on ORB-SLAM2, and the engine retains its GPLv3 license.
 
 ---
 
