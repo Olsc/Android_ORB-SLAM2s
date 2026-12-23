@@ -30,18 +30,6 @@
 
 ---
 
-## 🙏 감사의 말
-
-**【삼가 고개 숙여 감사】 원본 ORB-SLAM2 코어：**
-
-https://github.com/raulmur/ORB_SLAM2
-
-**【삼가 고개 숙여 감사】 원본 Android ORB-SLAM2 프로젝트：**
-
-https://github.com/Martin20150405/SLAM_AR_Android.git
-
----
-
 ![Banner](img/note1.svg)
 
 ## 📋 프로젝트 개요
@@ -58,16 +46,14 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ## ✨ 핵심 기능
 
-- **🗺️ 포인트 클라우드 SLAM 매핑** —— 단안 카메라 입력 기반의 실시간 희소 매핑
+- **🗺️ 공간 스캔** —— 단안 카메라로 실시간 희소 포인트 클라우드 생성
 - **💾 지도 지속성** —— 로컬 저장소에 지도 저장 및 향후 세션을 위해 다시 로드
 - **🎯 재로컬라이제이션 및 매칭** —— 기존 지도 로드 시 자세 추정 및 특징 매칭
 - **📊 지도 통계 및 관리** —— 실시간 키프레임 / 지도 포인트 수 통계, 평면 플래그 및 AR 정보 메타데이터가 포함된 지도 목록 관리
 - **📐 평면 감지** —— 현재 자세와 포인트 클라우드 데이터 기반의 바닥/표면 감지
 - **🎨 네이티브 AR 렌더링** —— **cgltf**와 OpenGL ES로 내장 GLB 모델을 렌더링하고 감지된 평면 위에 배치
 - **🖱️ AR 오브젝트 관리** —— 3D 객체 배치, 핀치 제스처로 확대/축소 및 다중 지도 앵커 라이프사이클 관리
-- **🧭 3DOF 방향 추적** —— 내장 기기 센서를 이용한 3자유도 방향 추적, 다단계 대체 소스 지원(게임 회전 벡터 / 회전 벡터 / 자이로스코프 적분 / 가속도계 + 자력계 / 중력 벡터만)으로 단안 시각의 일시적 추적 실패나 급격한 회전 시에도 부드럽게 자세 보정
 - **📑 다중 지도 지원** —— 여러 지도 파일의 동시 로드 및 매칭
-- **🖥️ 크로스 플랫폼 지원** —— Windows, macOS, Linux(룽신 LoongArch64 포함) 및 PlayStation Vita를 위한 독립형 데스크톱/임베디드 실행 및 오프라인 벤치마크 기능 제공
 
 ---
 
@@ -92,17 +78,6 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 ---
 
-## ✅ 진행 상황 추적기
-
-- [x] 희소 포인트 클라우드 SLAM 매핑
-- [x] 지도 저장 / 로드 기능
-- [x] 재로컬라이제이션 매칭
-- [x] 네이티브 AR 렌더링 엔진
-- [x] 3D AR 오브젝트 관리 및 다중 지도 앵커 라이프사이클 유지
-- [x] 다중 지도 파일의 동시 로드 및 매칭
-- [x] 3DoF 융합 센서 보조 추적
-- [x] 크로스 플랫폼 독립 실행 및 벤치마크(Windows / macOS / Linux / LoongArch64 / PS Vita)
-
 ## 🗺️ 향후 로드맵
 
 - [ ] 매핑 속도 및 초기화 개선
@@ -124,31 +99,8 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 
 ## 💝 감사의 글
 
-이 프로젝트는 다음과 같은 훌륭한 오픈 소스 라이브러리들을 기반으로 구축되었습니다：
-
 - [ORB-SLAM2](https://github.com/raulmur/ORB_SLAM2)
-- [g2o](https://github.com/RainerKuemmerle/g2o)
-- [Eigen](http://eigen.tuxfamily.org/)
-
----
-
-# 📚 ORB-SLAM2
-
-**저자：** [Raul Mur-Artal](http://webdiis.unizar.es/~raulmur/)、[Juan D. Tardos](http://webdiis.unizar.es/~jdtardos/)、[J. M. M. Montiel](http://webdiis.unizar.es/~josemari/) 및 [Dorian Galvez-Lopez](http://doriangalvez.com/) ([DBoW2](https://github.com/dorian3d/DBoW2))
-
-ORB-SLAM2는 **단안**, **스테레오** 및 **RGB-D** 카메라용 실시간 SLAM 라이브러리로, 카메라 궤적과 희소 3D 재구성을 계산합니다(스테레오 및 RGB-D의 경우 실제 스케일로). 루프를 감지하고 카메라를 실시간으로 재로컬라이즈할 수 있습니다. [KITTI 데이터셋](http://www.cvlibs.net/datasets/kitti/eval_odometry.php)에서는 스테레오 또는 단안, [TUM 데이터셋](http://vision.in.tum.de/data/datasets/rgbd-dataset)에서는 RGB-D 또는 단안, [EuRoC 데이터셋](http://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets)에서는 스테레오 또는 단안으로 SLAM 시스템을 실행하는 예제를 제공합니다.
-
-<a href="https://www.youtube.com/embed/ufvPS5wJAx0" target="_blank"><img src="http://img.youtube.com/vi/ufvPS5wJAx0/0.jpg" alt="ORB-SLAM2" width="240" height="180" border="10" /></a>
-<a href="https://www.youtube.com/embed/T-9PYCKhDLM" target="_blank"><img src="http://img.youtube.com/vi/T-9PYCKhDLM/0.jpg" alt="ORB-SLAM2" width="240" height="180" border="10" /></a>
-<a href="https://www.youtube.com/embed/kPwy8yA4CKM" target="_blank"><img src="http://img.youtube.com/vi/kPwy8yA4CKM/0.jpg" alt="ORB-SLAM2" width="240" height="180" border="10" /></a>
-
-### 📖 관련 출판물
-
-**[단안]** Raúl Mur-Artal, J. M. M. Montiel and Juan D. Tardós. **ORB-SLAM: A Versatile and Accurate Monocular SLAM System**. _IEEE Transactions on Robotics,_ vol. 31, no. 5, pp. 1147–1163, 2015. (**2015 IEEE Transactions on Robotics Best Paper Award**). **[PDF](http://webdiis.unizar.es/~raulmur/MurMontielTardosTRO15.pdf)**
-
-**[스테레오 및 RGB-D]** Raúl Mur-Artal and Juan D. Tardós. **ORB-SLAM2: an Open-Source SLAM System for Monocular, Stereo and RGB-D Cameras**. _IEEE Transactions on Robotics,_ vol. 33, no. 5, pp. 1255–1262, 2017. **[PDF](https://128.84.21.199/pdf/1610.06475.pdf)**
-
-**[DBoW2 Place Recognizer]** Dorian Gálvez-López and Juan D. Tardós. **Bags of Binary Words for Fast Place Recognition in Image Sequences**. _IEEE Transactions on Robotics,_ vol. 28, no. 5, pp. 1188–1197, 2012. **[PDF](http://doriangalvez.com/php/dl.php?dlp=GalvezTRO12.pdf)**
+- [원본 Android 포팅 프로젝트](https://github.com/Martin20150405/SLAM_AR_Android.git)
 
 ---
 
@@ -162,9 +114,7 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 ## 이 프로젝트 (ORB-SLAM2s)
 
-본 프로젝트는 Android IPC 프로세스 격리를 기반으로 한 다중 모듈 라이선스 아키텍처를 채택합니다:
-
-- **`app/` 모듈**: **[Apache License 2.0](https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/app/LICENSE)** (Apache-2.0)에 따라 라이선스가 부여됩니다. UI, 카메라 프리뷰, GLB 모델 렌더링만 포함하며, 소스 코드에 GPL 전용 코드는 없습니다. 서비스 버전(`app-lite`)은 엔진에 전혀 의존하지 않고, 전체 버전은 엔진을 별도 모듈로 링크합니다.
+- **`app/` 모듈**: **[Apache License 2.0](https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/app/LICENSE)** (Apache-2.0). UI, 카메라 미리보기, GLB 렌더링을 담당합니다.
 - **IPC 인터페이스**(`app/src/main/java/com/orb/slam2s/ipc/` 및 `ISlamService.aidl`): **Apache-2.0 또는 GPLv3 듀얼 라이선스**(택일, [LICENSE-DUAL.txt](../app/src/main/java/com/orb/slam2s/ipc/LICENSE-DUAL.txt) 참조)입니다. AIDL 프로토콜과 공유 메모리 클라이언트만 포함합니다.
 - **`MenthaAR/` 엔진 모듈**: ORB-SLAM2에서 파생되었으며 **[GNU General Public License v3.0](https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/MenthaAR/LICENSE)** (GPLv3)에 따라 라이선스가 부여됩니다. C++ SLAM 핵심 알고리즘, 자세 센서, 자세 융합이 포함되어 있습니다.
 - **프로세스 격리**: `app`과 `MenthaAR` 엔진은 별도 프로세스(서비스 버전에서는 별도 APK)에서 실행되며 Binder IPC와 공유 메모리(Ashmem/memfd)로만 데이터를 교환합니다.
@@ -174,8 +124,8 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 | 패키지 | 모듈 | applicationId | 라이선스 | 설명 |
 |---|---|---|---|---|
 | **app**(전체 버전) | `:app` | `com.orb.slam2s` | GPLv3 조건으로 배포(엔진 포함) | 모든 내용을 포함하며 다른 APK 없이 사용 가능 |
-| **MenthaAR-Service**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 서비스 전용이며 런처 진입점이 없음(아이콘은 시스템 설정의 앱 목록에만 표시). 바인딩은 서명 수준 권한으로 보호 |
-| **app 서비스 버전**(app-lite) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | app만 포함하고 엔진 코드는 없음. MenthaAR 서비스 패키지 설치 필요. app 부분을 완전히 분리하여 다른 라이선스에 대응 가능. 서비스 패키지와 동일한 서명 필요 |
+| **MenthaAR-Service**(서비스 패키지) | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 런처 항목이 없는 서비스입니다. 바인딩에는 서명 수준 권한이 필요합니다. |
+| **app 서비스 버전**(app-lite) | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | MenthaAR-Service용 클라이언트. |
 
 전체 버전과 서비스 버전은 `applicationId`가 같아 동시에 설치할 수 없습니다. 빌드 명령: `./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`.
 
@@ -186,7 +136,7 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 ### App 배포
 
-이 저장소에서 빌드된 전체 버전 `app` APK에는 런타임 의존성으로 GPLv3 엔진(`MenthaAR`)이 포함됩니다. 이 APK를 배포하는 경우 엔진에 대해 GPLv3 의무를 준수해야 합니다. 즉, `MenthaAR`의 해당 소스 코드(또는 소스 제공에 대한 서면 제안)를 제공하고, GPLv3 라이선스 전문을 포함하며, 수정한 내용을 표시해야 합니다. `app/`의 Apache-2.0 파일은 저작권 및 NOTICE 요구 사항을 유지합니다. `app/`의 Apache-2.0 라이선스는 GPLv3 엔진에 추가 제한을 부과할 수 없습니다. 서비스 버전의 경우 `app-lite`(Apache-2.0)에는 엔진 코드가 없습니다. `MenthaAR` 서비스 APK는 GPLv3만으로 라이선스되며, 이를 배포할 때도 동일한 GPLv3 의무(`MenthaAR` 소스 코드 제공, 라이선스 전문 첨부, 수정 사항 표시)가 따릅니다.
+`app` 또는 `MenthaAR-Service`를 배포할 때는 GPLv3에 따라 `MenthaAR` 엔진의 해당 소스 코드(또는 소스 제공에 대한 서면 제안)와 GPLv3 전문을 제공하고 수정 사항을 표시해야 합니다. `app/`의 Apache-2.0 파일에 있는 저작권 및 NOTICE 정보를 유지하고 엔진에 추가 제한을 부과하지 마십시오.
 
 > 이 섹션은 요약이며 법률 자문이 아닙니다. 상업적 배포 전에 변호사와 상담하십시오.
 
@@ -196,17 +146,26 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 
 ## 타사 종속성 및 라이선스
 
-이 프로젝트는 뛰어난 여러 오픈 소스 타사 라이브러리에 의존합니다. 당사는 각각의 오픈 소스 라이선스를 엄격하게 준수합니다：
-
 - **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 라이선스**. 엔진은 더 이상 OpenCV를 링크하지 않으며, `mcv/`의 일부 알고리즘(Jacobi SVD, 쌍선형 리사이즈, FAST 구조, PnP RANSAC 흐름)은 Apache-2.0 구현을 따릅니다.
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause 라이선스**. 빠르고 확장 가능한 이미지 매칭에 사용됩니다.
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD 라이선스**(핵심 구성 요소). 비선형 최적화에 사용됩니다.
 - **[Eigen3](http://eigen.tuxfamily.org/)** —— **MPL2 (Mozilla Public License v2.0)**. 행렬 연산 및 대수 계산에 사용됩니다.
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT 라이선스**. app 모듈에서 3D 모델을 네이티브 방식으로 고성능 로드하기 위한 단일 파일 C 언어 glTF 2.0 / GLB 파서.
 
-타사 라이선스와 관련된 문제는 각각의 공식 리포지토리를 참조하십시오.
+### mcv
+
+행렬, 특징점, 이미지 리사이즈/경계 확장/그레이 변환, FAST-9, SVD/고유값 분해, EPnP + RANSAC, Rodrigues는 `MenthaAR/src/main/cpp/mcv/`(순수 C++11, CPU 전용 명령 없음)에서 구현되며 Android, Linux, Windows, macOS, PS Vita가 공유합니다.
 
 ### 📝 학술적 인용
+
+**[단안]** Raúl Mur-Artal, J. M. M. Montiel and Juan D. Tardós. **ORB-SLAM: A Versatile and Accurate Monocular SLAM System**. _IEEE Transactions on Robotics,_ vol. 31, no. 5, pp. 1147–1163, 2015. (**2015 IEEE Transactions on Robotics Best Paper Award**). **[PDF](http://webdiis.unizar.es/~raulmur/MurMontielTardosTRO15.pdf)**
+
+**[스테레오 및 RGB-D]** Raúl Mur-Artal and Juan D. Tardós. **ORB-SLAM2: an Open-Source SLAM System for Monocular, Stereo and RGB-D Cameras**. _IEEE Transactions on Robotics,_ vol. 33, no. 5, pp. 1255–1262, 2017. **[PDF](https://128.84.21.199/pdf/1610.06475.pdf)**
+
+**[DBoW2 Place Recognizer]** Dorian Gálvez-López and Juan D. Tardós. **Bags of Binary Words for Fast Place Recognition in Image Sequences**. _IEEE Transactions on Robotics,_ vol. 28, no. 5, pp. 1188–1197, 2012. **[PDF](http://doriangalvez.com/php/dl.php?dlp=GalvezTRO12.pdf)**
+
+<details>
+<summary>BibTeX 인용</summary>
 
 학술 작업에서 ORB-SLAM2(단안)를 사용하는 경우, 다음을 인용하십시오：
 
@@ -239,27 +198,9 @@ ORB-SLAM2 코어 라이브러리는 [GPLv3 라이선스](https://github.com/raul
 }
 ```
 
+</details>
+
 이 Android 어댑테이션(ORB-SLAM2s)을 학술 작업에서 사용하는 경우, 적절히 이 오픈소스 URL을 기재하십시오.
-
----
-
-# ⚙️ SLAM 엔진 의존성
-
-## mcv
-
-SLAM 엔진은 OpenCV에 의존하지 않습니다. 행렬, 특징점, 이미지 리사이즈/경계 확장/그레이 변환, FAST-9, SVD/고유값 분해, EPnP + RANSAC, Rodrigues는 `MenthaAR/src/main/cpp/mcv/`(순수 C++11, CPU 전용 명령 없음)에서 구현되며 Android, Linux, Windows, macOS, PS Vita가 공유합니다.
-
-## HBST（Hierarchical Bag of Scalable Trees）
-
-루프 클로징과 재로컬라이제이션의 이미지 매칭에 [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)를 사용합니다.
-
-## Eigen3
-
-g2o에 필요합니다(아래 참조). 다운로드 및 설치 지침은 다음에서 찾을 수 있습니다：http://eigen.tuxfamily.org
-
-## g2o（Thirdparty 폴더에 포함됨）
-
-비선형 최적화에는 수정된 [g2o](https://github.com/RainerKuemmerle/g2o) 라이브러리를 사용합니다. 이 수정된 라이브러리(BSD 라이선스)는 _Thirdparty_ 폴더에 포함되어 있습니다.
 
 ---
 
