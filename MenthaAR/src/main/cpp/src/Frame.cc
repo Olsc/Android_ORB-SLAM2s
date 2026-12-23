@@ -244,20 +244,15 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
     if(v_num < mnMinY*PcZ || v_num > mnMaxY*PcZ)
         return false;
 
-    const float invz = 1.0f/PcZ;
-    const float u = u_num * invz;
-    const float v = v_num * invz;
-
     // 检查常规点的距离不变性和视角。对于没有描述符的已加载点，放宽约束以允许基于投影的匹配。
-    const float POx = p3f.x - mOw_arr[0];
-    const float POy = p3f.y - mOw_arr[1];
-    const float POz = p3f.z - mOw_arr[2];
-    const float distSq = POx*POx + POy*POy + POz*POz;
-
     float viewCos = 1.0f;
     int nPredictedLevel = 0;
     if(!pMP->mbFromLoadedMap)
     {
+        const float POx = p3f.x - mOw_arr[0];
+        const float POy = p3f.y - mOw_arr[1];
+        const float POz = p3f.z - mOw_arr[2];
+        const float distSq = POx*POx + POy*POy + POz*POz;
         const float maxDistanceInv = pMP->GetMaxDistanceInvariance();
         const float minDistanceInv = pMP->GetMinDistanceInvariance();
         // 先用距离平方判定
@@ -281,7 +276,10 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
         nPredictedLevel = std::min(std::max(0, mnScaleLevels/2), mnScaleLevels-1);
     }
 
-    // 跟踪使用的数据
+    // 只为通过全部筛选的点计算像素投影。
+    const float invz = 1.0f/PcZ;
+    const float u = u_num * invz;
+    const float v = v_num * invz;
     pMP->mbTrackInView = true;
     pMP->mTrackProjX = u;
     pMP->mTrackProjXR = u - mbf*invz;
