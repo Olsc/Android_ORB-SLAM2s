@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">เกี่ยวกับแอป</string>
+    <string name="about_version">เวอร์ชันที่ติดตั้ง %1$s</string>
+    <string name="about_check_update">ตรวจสอบการอัปเดต</string>
+    <string name="about_open_source">โครงการโอเพนซอร์ส</string>
+    <string name="about_checking">กำลังตรวจสอบการอัปเดต…</string>
+    <string name="about_no_release">ยังไม่มีรุ่นเสถียร</string>
+    <string name="about_update_available">มีการอัปเดต · %1$s</string>
+    <string name="about_up_to_date">แอปเป็นเวอร์ชันล่าสุดแล้ว</string>
+    <string name="about_update_failed">ตรวจสอบการอัปเดตไม่ได้</string>
+    <string name="about_view_update">ดูการอัปเดตบน GitHub</string>
+    <string name="about_no_browser">ไม่มีเบราว์เซอร์ที่ใช้งานได้</string>
+    <string name="about_credit_menthaar">แอปและเอนจิน AR สำหรับอุปกรณ์เคลื่อนที่ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">พื้นฐานของเอนจิน SLAM แบบใช้ภาพ (GPLv3)</string>
+    <string name="about_credit_android_port">โครงการพอร์ต ORB-SLAM2 ไปยัง Android ดั้งเดิม</string>
+    <string name="about_credit_dbow">การจดจำสถานที่ด้วยภาพใน ORB-SLAM2</string>
+    <string name="about_credit_opencv">การใช้งานอ้างอิงสำหรับ mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">การจับคู่ภาพเพื่อระบุตำแหน่งใหม่และปิดลูป (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">การหาค่าเหมาะที่สุดบนกราฟและกำลังสองน้อยที่สุดแบบไม่เชิงเส้น (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">เมทริกซ์และพีชคณิตเชิงเส้น (MPL-2.0)</string>
+    <string name="about_credit_cgltf">การแยกวิเคราะห์โมเดล glTF และ GLB (MIT)</string>
+    <string name="about_credit_androidx">ความเข้ากันได้กับ Android, Activity และรายการ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">ไลบรารีมาตรฐานสำหรับไลบรารีที่ Android ใช้งาน (Apache-2.0)</string>
+</resources>

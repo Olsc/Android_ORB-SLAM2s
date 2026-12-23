@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">O aplikaci</string>
+    <string name="about_version">Nainstalovaná verze %1$s</string>
+    <string name="about_check_update">Zkontrolovat aktualizace</string>
+    <string name="about_open_source">Projekty s otevřeným zdrojovým kódem</string>
+    <string name="about_checking">Kontrola aktualizací…</string>
+    <string name="about_no_release">Zatím není k dispozici stabilní verze.</string>
+    <string name="about_update_available">Aktualizace je k dispozici · %1$s</string>
+    <string name="about_up_to_date">Aplikace je aktuální.</string>
+    <string name="about_update_failed">Aktualizace se nepodařilo zkontrolovat.</string>
+    <string name="about_view_update">Zobrazit aktualizaci na GitHubu</string>
+    <string name="about_no_browser">Není dostupný žádný prohlížeč.</string>
+    <string name="about_credit_menthaar">Mobilní aplikace a engine AR (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Základ enginu vizuálního SLAM (GPLv3)</string>
+    <string name="about_credit_android_port">Původní port ORB-SLAM2 pro Android</string>
+    <string name="about_credit_dbow">Vizuální rozpoznávání míst v ORB-SLAM2</string>
+    <string name="about_credit_opencv">Referenční implementace pro mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Párování snímků pro relokalizaci a uzavření smyčky (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Optimalizace grafů a nelineární metoda nejmenších čtverců (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matice a lineární algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Analýza modelů glTF a GLB (MIT)</string>
+    <string name="about_credit_androidx">Kompatibilita s Androidem, aktivity a seznamy (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Standardní knihovna závislostí Androidu (Apache-2.0)</string>
+</resources>

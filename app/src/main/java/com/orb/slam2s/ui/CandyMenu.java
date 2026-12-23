@@ -126,7 +126,7 @@ public final class CandyMenu {
     }
 
     private static float clamp01(float v) {
-        return v < 0f ? 0f : (v > 1f ? 1f : v);
+        return v < 0f ? 0f : Math.min(v, 1f);
     }
 
     // 立即结束进行中的变形：落到最终状态，卡片恢复自适应尺寸

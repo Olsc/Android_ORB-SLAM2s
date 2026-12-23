@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Apie programą</string>
+    <string name="about_version">Įdiegta versija %1$s</string>
+    <string name="about_check_update">Tikrinti naujinimus</string>
+    <string name="about_open_source">Atvirojo kodo projektai</string>
+    <string name="about_checking">Tikrinami naujinimai…</string>
+    <string name="about_no_release">Stabilios versijos dar nėra.</string>
+    <string name="about_update_available">Pasiekiamas naujinimas · %1$s</string>
+    <string name="about_up_to_date">Programa atnaujinta.</string>
+    <string name="about_update_failed">Nepavyko patikrinti naujinimų.</string>
+    <string name="about_view_update">Peržiūrėti naujinimą „GitHub“</string>
+    <string name="about_no_browser">Nėra pasiekiamos naršyklės.</string>
+    <string name="about_credit_menthaar">Mobilioji AR programa ir variklis (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Vaizdinio SLAM variklio pagrindas (GPLv3)</string>
+    <string name="about_credit_android_port">Pirminis ORB-SLAM2 pritaikymas „Android“</string>
+    <string name="about_credit_dbow">Vaizdinis vietų atpažinimas ORB-SLAM2</string>
+    <string name="about_credit_opencv">Etaloninės mcv realizacijos (Apache-2.0)</string>
+    <string name="about_credit_hbst">Vaizdų gretinimas pakartotinei lokalizacijai ir kilpos uždarymui (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Grafų optimizavimas ir netiesiniai mažiausieji kvadratai (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matricos ir tiesinė algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF ir GLB modelių analizė (MIT)</string>
+    <string name="about_credit_androidx">„Android“ suderinamumas, veiklos ir sąrašai (Apache-2.0)</string>
+    <string name="about_credit_kotlin">„Android“ priklausinių standartinė biblioteka (Apache-2.0)</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Tətbiq haqqında</string>
+    <string name="about_version">Quraşdırılmış versiya %1$s</string>
+    <string name="about_check_update">Yeniləmələri yoxla</string>
+    <string name="about_open_source">Açıq mənbəli layihələr</string>
+    <string name="about_checking">Yeniləmələr yoxlanılır…</string>
+    <string name="about_no_release">Hələ sabit buraxılış yoxdur.</string>
+    <string name="about_update_available">Yeniləmə mövcuddur · %1$s</string>
+    <string name="about_up_to_date">Tətbiq aktualdır.</string>
+    <string name="about_update_failed">Yeniləmələri yoxlamaq mümkün olmadı.</string>
+    <string name="about_view_update">Yeniləməyə GitHub-da bax</string>
+    <string name="about_no_browser">Brauzer mövcud deyil.</string>
+    <string name="about_credit_menthaar">Mobil AR tətbiqi və mühərriki (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Vizual SLAM mühərrikinin əsası (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2-nin ilkin Android portu</string>
+    <string name="about_credit_dbow">ORB-SLAM2-də vizual məkan tanıma</string>
+    <string name="about_credit_opencv">mcv üçün istinad realizasiyaları (Apache-2.0)</string>
+    <string name="about_credit_hbst">Yenidən lokallaşdırma və dövrənin bağlanması üçün şəkil uyğunlaşdırması (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Qraf optimallaşdırması və qeyri-xətti ən kiçik kvadratlar (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrislər və xətti cəbr (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF və GLB modellərinin təhlili (MIT)</string>
+    <string name="about_credit_androidx">Android uyğunluğu, fəaliyyətlər və siyahılar (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android asılılıqları üçün standart kitabxana (Apache-2.0)</string>
+</resources>

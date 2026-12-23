@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">အက်ပ်အကြောင်း</string>
+    <string name="about_version">ထည့်သွင်းထားသည့် ဗားရှင်း %1$s</string>
+    <string name="about_check_update">အပ်ဒိတ်များ စစ်ဆေးရန်</string>
+    <string name="about_open_source">ပွင့်လင်းရင်းမြစ် ပရောဂျက်များ</string>
+    <string name="about_checking">အပ်ဒိတ်များကို စစ်ဆေးနေသည်…</string>
+    <string name="about_no_release">တည်ငြိမ်သော ဗားရှင်း မရှိသေးပါ။</string>
+    <string name="about_update_available">အပ်ဒိတ် ရနိုင်သည် · %1$s</string>
+    <string name="about_up_to_date">အက်ပ်သည် နောက်ဆုံးဗားရှင်း ဖြစ်သည်။</string>
+    <string name="about_update_failed">အပ်ဒိတ်များကို မစစ်ဆေးနိုင်ပါ။</string>
+    <string name="about_view_update">GitHub တွင် အပ်ဒိတ်ကို ကြည့်ရန်</string>
+    <string name="about_no_browser">သုံးနိုင်သော ဘရောင်ဇာ မရှိပါ။</string>
+    <string name="about_credit_menthaar">မိုဘိုင်း AR အက်ပ်နှင့် အင်ဂျင် (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ရုပ်ပုံအခြေပြု SLAM အင်ဂျင်၏ အခြေခံ (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 ကို Android သို့ မူလပြောင်းရွှေ့ထားသော ပရောဂျက်</string>
+    <string name="about_credit_dbow">ORB-SLAM2 တွင် ရုပ်ပုံဖြင့် နေရာမှတ်မိခြင်း</string>
+    <string name="about_credit_opencv">mcv အတွက် ကိုးကား အကောင်အထည်ဖော်မှုများ (Apache-2.0)</string>
+    <string name="about_credit_hbst">တည်နေရာပြန်ရှာခြင်းနှင့် ကွင်းပိတ်ခြင်းအတွက် ပုံများတိုက်ဆိုင်စစ်ဆေးခြင်း (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ဂရပ် ပိုမိုကောင်းမွန်စေခြင်းနှင့် မျဉ်းဖြောင့်မဟုတ်သော အနည်းဆုံးနှစ်ထပ်ကိန်းနည်း (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">မက်ထရစ်များနှင့် မျဉ်းဖြောင့် အက္ခရာသင်္ချာ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF နှင့် GLB မော်ဒယ်များ ဖတ်ရှုခွဲခြမ်းခြင်း (MIT)</string>
+    <string name="about_credit_androidx">Android နှင့် တွဲဖက်အသုံးပြုမှု၊ လုပ်ဆောင်ချက်များနှင့် စာရင်းများ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android မှီခိုအစိတ်အပိုင်းများ သုံးသော စံစာကြည့်တိုက် (Apache-2.0)</string>
+</resources>

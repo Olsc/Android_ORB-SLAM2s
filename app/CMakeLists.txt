@@ -37,6 +37,11 @@ add_library(glb_renderer SHARED
     src/main/cpp/frame/frame_convert_jni.cpp
 )
 
+# 预览逐帧转换在调试构建中也启用优化。
+set_property(SOURCE src/main/cpp/frame/frame_convert_jni.cpp APPEND PROPERTY
+    COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>"
+)
+
 target_link_libraries(glb_renderer
     GLESv2
     EGL

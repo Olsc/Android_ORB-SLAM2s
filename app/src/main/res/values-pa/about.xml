@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ਐਪ ਬਾਰੇ</string>
+    <string name="about_version">ਸਥਾਪਤ ਵਰਜਨ %1$s</string>
+    <string name="about_check_update">ਅੱਪਡੇਟਾਂ ਦੀ ਜਾਂਚ ਕਰੋ</string>
+    <string name="about_open_source">ਖੁੱਲ੍ਹੇ ਸਰੋਤ ਵਾਲੇ ਪ੍ਰੋਜੈਕਟ</string>
+    <string name="about_checking">ਅੱਪਡੇਟਾਂ ਦੀ ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…</string>
+    <string name="about_no_release">ਹਾਲੇ ਕੋਈ ਸਥਿਰ ਵਰਜਨ ਨਹੀਂ ਹੈ।</string>
+    <string name="about_update_available">ਅੱਪਡੇਟ ਉਪਲਬਧ ਹੈ · %1$s</string>
+    <string name="about_up_to_date">ਐਪ ਅੱਪਡੇਟ ਹੈ।</string>
+    <string name="about_update_failed">ਅੱਪਡੇਟਾਂ ਦੀ ਜਾਂਚ ਨਹੀਂ ਹੋ ਸਕੀ।</string>
+    <string name="about_view_update">GitHub ’ਤੇ ਅੱਪਡੇਟ ਵੇਖੋ</string>
+    <string name="about_no_browser">ਕੋਈ ਬ੍ਰਾਊਜ਼ਰ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।</string>
+    <string name="about_credit_menthaar">ਮੋਬਾਈਲ AR ਐਪ ਅਤੇ ਇੰਜਣ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ਦ੍ਰਿਸ਼ਟੀ-ਆਧਾਰਿਤ SLAM ਇੰਜਣ ਦਾ ਆਧਾਰ (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 ਦਾ ਮੂਲ Android ਪੋਰਟ</string>
+    <string name="about_credit_dbow">ORB-SLAM2 ਵਿੱਚ ਤਸਵੀਰਾਂ ਤੋਂ ਥਾਂ ਦੀ ਪਛਾਣ</string>
+    <string name="about_credit_opencv">mcv ਲਈ ਹਵਾਲਾ ਅਮਲੀਕਰਨ (Apache-2.0)</string>
+    <string name="about_credit_hbst">ਮੁੜ ਟਿਕਾਣਾ ਲੱਭਣ ਤੇ ਲੂਪ ਬੰਦ ਕਰਨ ਲਈ ਤਸਵੀਰਾਂ ਦਾ ਮੇਲ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">ਗ੍ਰਾਫ਼ ਅਨੁਕੂਲਨ ਅਤੇ ਗੈਰ-ਰੇਖਿਕ ਘੱਟੋ-ਘੱਟ ਵਰਗ (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ਮੈਟ੍ਰਿਕਸ ਅਤੇ ਰੇਖਿਕ ਬੀਜਗਣਿਤ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF ਅਤੇ GLB ਮਾਡਲਾਂ ਦੀ ਪਾਰਸਿੰਗ (MIT)</string>
+    <string name="about_credit_androidx">Android ਅਨੁਕੂਲਤਾ, ਐਕਟੀਵਿਟੀਆਂ ਅਤੇ ਸੂਚੀਆਂ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android ਨਿਰਭਰਤਾਵਾਂ ਲਈ ਮਿਆਰੀ ਲਾਇਬ੍ਰੇਰੀ (Apache-2.0)</string>
+</resources>

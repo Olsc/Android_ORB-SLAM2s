@@ -380,7 +380,7 @@ public class CameraPreviewView extends AspectGLSurfaceView {
             if (info.lensFacing == CameraCharacteristics.LENS_FACING_BACK) return i;
             if (firstFront < 0 && info.isFrontFacing()) firstFront = i;
         }
-        return firstFront < 0 ? 0 : firstFront;
+        return Math.max(0, firstFront);
     }
 
     private void openCamera(int index, int previousIndex, CameraSwitchListener completion) {

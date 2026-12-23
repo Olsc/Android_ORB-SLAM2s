@@ -4,6 +4,7 @@
     android:installLocation="auto">
 
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature android:name="android.hardware.camera"
         android:required="false" />
@@ -99,6 +100,11 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             tools:ignore="LockedOrientationActivity,DiscouragedApi" />
+        <activity
+            android:name="com.orb.slam2s.ui.AboutActivity"
+            android:exported="false"
+            android:label="@string/about_title"
+            android:theme="@style/DarkNoActionBarTheme" />
     </application>
 
 </manifest>

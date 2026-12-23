@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Пра праграму</string>
+    <string name="about_version">Усталяваная версія %1$s</string>
+    <string name="about_check_update">Праверыць абнаўленні</string>
+    <string name="about_open_source">Праекты з адкрытым кодам</string>
+    <string name="about_checking">Праверка абнаўленняў…</string>
+    <string name="about_no_release">Стабільнага выпуску пакуль няма.</string>
+    <string name="about_update_available">Даступна абнаўленне · %1$s</string>
+    <string name="about_up_to_date">Усталявана актуальная версія.</string>
+    <string name="about_update_failed">Не ўдалося праверыць абнаўленні.</string>
+    <string name="about_view_update">Паглядзець абнаўленне на GitHub</string>
+    <string name="about_no_browser">Няма даступнага браўзера.</string>
+    <string name="about_credit_menthaar">Мабільная AR-праграма і рухавік (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Аснова рухавіка візуальнага SLAM (GPLv3)</string>
+    <string name="about_credit_android_port">Арыгінальны порт ORB-SLAM2 для Android</string>
+    <string name="about_credit_dbow">Візуальнае распазнаванне месцаў у ORB-SLAM2</string>
+    <string name="about_credit_opencv">Эталонныя рэалізацыі для mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Супастаўленне выяў для паўторнай лакалізацыі і замыкання петляў (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Аптымізацыя графаў і нелінейны метад найменшых квадратаў (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Матрыцы і лінейная алгебра (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Разбор мадэляў glTF і GLB (MIT)</string>
+    <string name="about_credit_androidx">Сумяшчальнасць з Android, актыўнасці і спісы (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Стандартная бібліятэка залежнасцей Android (Apache-2.0)</string>
+</resources>

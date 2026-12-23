@@ -13,13 +13,11 @@
 
 # 🌿 薄荷AR
 
-**兼容几乎所有安卓手机的视觉SLAM方案**
+**面向移动设备的通用增强现实方案**
 
 </div>
 
 ---
-
-> **一句话定位**：基于 ORB-SLAM2 的 Android 增强空间计算工具，为移动设备提供稳定的 6DoF 空间定位。
 
 <p align="center">
 <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white"/>
@@ -32,38 +30,35 @@
 
 ---
 
-## 🙏 致谢
-
-**【郑重感谢】原始 ORB-SLAM2 核心：**
-
-https://github.com/raulmur/ORB_SLAM2
-
-**【郑重感谢】原始 Android ORB-SLAM2 项目：**
-
-https://github.com/Martin20150405/SLAM_AR_Android.git
-
----
-
 ![Banner](img/note1.svg)
 
 ## 📋 项目概述
 
-**薄荷 AR（ORB-SLAM2s）** 是基于 ORB-SLAM2 的 Android 增强空间计算工具。它支持实时稀疏点云地图、地图保存/加载和重定位匹配。通过结合计算机视觉、设备运动传感器融合和增强现实（AR）技术，本项目为移动设备提供稳定的 **6DoF**（六自由度）空间定位。
+**薄荷 AR（ORB-SLAM2s）** 是面向手机等移动设备打造的通用增强现实（AR）方案。它以视觉检测与定位为核心，理论上可在任意搭载摄像头的 Android 设备上运行。主要能力包括空间扫描、平面检测和基于已保存地图的重定位。
+
+**环境适应：** 
+
+就像汽车换挡一样，针对于不同的情况，本项目也会自动切换处理措施。当相机画面受限时，薄荷 AR 可使用设备传感器作为定位备选。不同手机的传感器品牌和精度各异，缺少针对性适配时难以获得理想的 **6DoF**（六自由度）跟踪效果。点云跟踪丢失时，系统会自动切换到更稳定的 **3DoF**（三自由度）模式。
+
+**设计目标：** 
+
+薄荷 AR 优先提升增强现实的视觉表现、稳定性与响应速度，建图、回环检测等传统 SLAM 能力在本方案中的作用有所弱化。
+
+
+项目支持在 Windows、Linux 和 macOS 上运行，并兼容多种 CPU 指令集。核心算法参考 ORB-SLAM2，引擎沿用其 GPLv3 开源许可证。详见下方具体说明。
 
 ---
 
 ## ✨ 核心特性
 
-- **🗺️ 点云 SLAM 映射** —— 基于单目相机输入的实时稀疏映射
+- **🗺️ 空间扫描** —— 使用单目相机实时构建稀疏点云
 - **💾 地图持久化** —— 支持将地图保存到本地存储并重新加载以供将来会话使用
 - **🎯 重定位与匹配** —— 加载现有地图时的姿态估计和特征匹配
 - **📊 地图统计与管理** —— 实时关键帧 / 地图点数量统计，地图列表管理（含平面标记与 AR 信息元数据）
 - **📐 平面检测** —— 基于当前姿态和点云数据的智能地板/表面检测
 - **🎨 原生 AR 渲染** —— 使用 **cgltf** 和 OpenGL ES 渲染内置 GLB 模型，并将其放置在检测到的平面上
 - **🖱️ AR 对象管理** —— 支持 3D 物体的放置、双指缩放等交互操作，维护多地图锚点生命周期
-- **🧭 3DOF 姿态跟踪** —— 利用设备内置传感器实现三自由度方向跟踪，支持多级回退（游戏旋转矢量 / 旋转矢量 / 陀螺仪积分 / 加速度计 + 磁力计 / 仅重力矢量），在单目短暂丢失或快速转向时平滑补偿
 - **📑 多地图支持** —— 支持多个地图文件的同时加载和匹配
-- **🖥️ 跨平台支持** —— 提供 Windows、macOS、Linux（含龙芯 LoongArch64）以及 PlayStation Vita 等平台的独立桌面/嵌入式运行与离线评测能力
 
 ---
 
@@ -71,33 +66,22 @@ https://github.com/Martin20150405/SLAM_AR_Android.git
 
 下表测试数据可供参考：
 
-| SoC                     | 设备                  | 记录的 FPS |
+| SoC                     | 设备                    | 记录的 FPS         |
 | ----------------------- | --------------------- | --------------- |
-| 高通 骁龙 8 Elite       | 小米 15               | 30 FPS          |
-| 高通 骁龙 8 Gen 3       | 红米 K80              | 30 FPS          |
-| 高通 骁龙 8 Gen 2       | 小米 13 Pro           | 30 FPS          |
-| 高通 骁龙 8+ Gen 1      | 红米 K60              | 30 FPS          |
-| 高通 骁龙 870           | 小米 10S              | 30 FPS          |
-| 高通 骁龙 7s Gen 2      | Redmi Pad Pro         | 30 FPS          |
-| 高通 骁龙 6s Gen 2      | Redmi Pad 2 SE 4G     | 30 FPS          |
-| 高通 骁龙 765G 5G       | vivo iQOO Z1x         | 30 FPS          |
-| 高通 骁龙 835           | 小米 6                | 30 FPS          |
-| 高通 骁龙 AR1 Gen 1     | Rokid Glass3 企业版   | 30 FPS          |
-| 联发科 天玑 6300        | 联想小新平板11        | 30 FPS          |
-| 紫光展锐 W527           | 超戴 CD12MAX (手表)   | 10 FPS (锁帧)   |
+| 高通 骁龙 8 Elite           | 小米 15                 | 30 FPS          |
+| 高通 骁龙 8 Gen 3           | 红米 K80                | 30 FPS          |
+| 高通 骁龙 8 Gen 2           | 小米 13 Pro             | 30 FPS          |
+| 高通 骁龙 8+ Gen 1          | 红米 K60                | 30 FPS          |
+| 高通 骁龙 870               | 小米 10S                | 30 FPS          |
+| 高通 骁龙 7s Gen 2          | Redmi Pad Pro         | 30 FPS          |
+| 高通 骁龙 6s Gen 2          | Redmi Pad 2 SE 4G     | 30 FPS          |
+| 高通 骁龙 765G 5G           | vivo iQOO Z1x         | 30 FPS          |
+| 高通 骁龙 835               | 小米 6                  | 30 FPS          |
+| 高通 骁龙 AR1 Gen 1         | Rokid Glass3 企业版      | 30 FPS          |
+| 联发科 天玑 6300             | 联想小新平板11              | 30 FPS          |
+| 紫光展锐 W527               | 超戴 CD12MAX (手表)       | 10 FPS (锁帧)     |
 
 ---
-
-## ✅ 进度跟踪
-
-- [x] 稀疏点云 SLAM 映射
-- [x] 地图保存 / 加载功能
-- [x] 重定位匹配
-- [x] 原生 AR 渲染引擎
-- [x] 3D AR 对象管理与多地图点位生命周期维护
-- [x] 多个地图文件的同时加载和匹配
-- [x] 3DoF 融合传感器辅助跟踪
-- [x] 跨平台独立运行与评测（Windows / macOS / Linux / 龙芯 / PS Vita 等）
 
 ## 🗺️ 未来路线图
 
@@ -120,31 +104,8 @@ git clone --recursive https://github.com/Olsc/Android_ORB-SLAM2s.git
 
 ## 💝 致谢
 
-本项目基于以下优秀的开源库构建：
-
 - [ORB-SLAM2](https://github.com/raulmur/ORB_SLAM2)
-- [g2o](https://github.com/RainerKuemmerle/g2o)
-- [Eigen](http://eigen.tuxfamily.org/)
-
----
-
-# 📚 ORB-SLAM2
-
-**作者：** [Raul Mur-Artal](http://webdiis.unizar.es/~raulmur/)、[Juan D. Tardos](http://webdiis.unizar.es/~jdtardos/)、[J. M. M. Montiel](http://webdiis.unizar.es/~josemari/) 和 [Dorian Galvez-Lopez](http://doriangalvez.com/) ([DBoW2](https://github.com/dorian3d/DBoW2))
-
-ORB-SLAM2 是一个实时 SLAM 库，用于**单目**、**立体**和 **RGB-D** 相机，计算相机轨迹和稀疏 3D 重建（在立体和 RGB-D 情况下具有真实比例）。它能够实时检测回环并重新定位相机。我们提供了在 [KITTI 数据集](http://www.cvlibs.net/datasets/kitti/eval_odometry.php)上以立体或单目方式运行 SLAM 系统的示例，在 [TUM 数据集](http://vision.in.tum.de/data/datasets/rgbd-dataset)上以 RGB-D 或单目方式运行，以及在 [EuRoC 数据集](http://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets)上以立体或单目方式运行。
-
-<a href="https://www.youtube.com/embed/ufvPS5wJAx0" target="_blank"><img src="http://img.youtube.com/vi/ufvPS5wJAx0/0.jpg" alt="ORB-SLAM2" width="240" height="180" border="10" /></a>
-<a href="https://www.youtube.com/embed/T-9PYCKhDLM" target="_blank"><img src="http://img.youtube.com/vi/T-9PYCKhDLM/0.jpg" alt="ORB-SLAM2" width="240" height="180" border="10" /></a>
-<a href="https://www.youtube.com/embed/kPwy8yA4CKM" target="_blank"><img src="http://img.youtube.com/vi/kPwy8yA4CKM/0.jpg" alt="ORB-SLAM2" width="240" height="180" border="10" /></a>
-
-### 📖 相关出版物
-
-**[单目]** Raúl Mur-Artal, J. M. M. Montiel and Juan D. Tardós. **ORB-SLAM: A Versatile and Accurate Monocular SLAM System**. _IEEE Transactions on Robotics,_ vol. 31, no. 5, pp. 1147–1163, 2015. (**2015 IEEE Transactions on Robotics 最佳论文奖**). **[PDF](http://webdiis.unizar.es/~raulmur/MurMontielTardosTRO15.pdf)**
-
-**[立体和 RGB-D]** Raúl Mur-Artal and Juan D. Tardós. **ORB-SLAM2: an Open-Source SLAM System for Monocular, Stereo and RGB-D Cameras**. _IEEE Transactions on Robotics,_ vol. 33, no. 5, pp. 1255–1262, 2017. **[PDF](https://128.84.21.199/pdf/1610.06475.pdf)**
-
-**[DBoW2 地点识别器]** Dorian Gálvez-López and Juan D. Tardós. **Bags of Binary Words for Fast Place Recognition in Image Sequences**. _IEEE Transactions on Robotics,_ vol. 28, no. 5, pp. 1188–1197, 2012. **[PDF](http://doriangalvez.com/php/dl.php?dlp=GalvezTRO12.pdf)**
+- [原始 Android 移植项目](https://github.com/Martin20150405/SLAM_AR_Android.git)
 
 ---
 
@@ -158,20 +119,18 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 ## 本项目 (ORB-SLAM2s)
 
-本项目基于 Android IPC 进程隔离采用分层/多模块开源许可架构：
-
-- **`app/` 模块**：采用 **[Apache License 2.0](https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/app/LICENSE)** (Apache-2.0) 授权。仅包含 UI 交互、相机预览与 GLB 模型渲染；其源码不含任何 GPL-only 代码：服务版（`app-lite`）完全不依赖引擎，完整版则将引擎作为独立模块链入。
+- **`app/` 模块**：采用 **[Apache License 2.0](https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/app/LICENSE)** (Apache-2.0). 负责界面交互、相机预览和 GLB 渲染。
 - **IPC 接口**（`app/src/main/java/com/orb/slam2s/ipc/` 与 `ISlamService.aidl`）：采用 **Apache-2.0 或 GPLv3 双许可**（任选其一，见 [LICENSE-DUAL.txt](../app/src/main/java/com/orb/slam2s/ipc/LICENSE-DUAL.txt)）。仅包含 AIDL 协议与共享内存客户端。
 - **`MenthaAR/` 引擎模块**：基于 ORB-SLAM2 衍生，采用 **[GNU General Public License v3.0](https://github.com/Olsc/Android_ORB-SLAM2s/blob/main/MenthaAR/LICENSE)** (GPLv3) 授权。包含 C++ SLAM 核心算法、姿态传感器与位姿融合。
 - **进程隔离**：`app` 与 `MenthaAR` 引擎运行在独立进程中（服务版则位于不同 APK），仅通过 Binder IPC 与共享内存（Ashmem/memfd）传递数据。
 
 ### 三种安装包
 
-| 包 | 模块 | applicationId | 许可证 | 说明 |
-|---|---|---|---|---|
-| **app**（完整版） | `:app` | `com.orb.slam2s` | 含引擎，按 GPLv3 条款分发 | 包含全部内容，无需安装其他 APK 即可使用 |
-| **MenthaAR-Service**（服务包） | `:MenthaAR-Service` | `com.mentha.ar` | GPLv3 | 仅服务、无桌面启动入口（图标只出现在系统设置的应用列表中）；绑定受签名级权限保护 |
-| **app 服务版**（app-lite） | `:app-lite` | `com.orb.slam2s` | Apache-2.0 | 仅含 app、不含引擎代码，需手机内已安装 MenthaAR 服务包；app 部分彻底隔离，可适配不同开源协议。须与服务包使用同一签名 |
+| 包                         | 模块                  | applicationId    | 许可证              | 说明                          |
+| ------------------------- | ------------------- | ---------------- | ---------------- | --------------------------- |
+| **app**（完整版）              | `:app`              | `com.orb.slam2s` | 含引擎，按 GPLv3 条款分发 | 包含全部内容，无需安装其他 APK 即可使用      |
+| **MenthaAR-Service**（服务包） | `:MenthaAR-Service` | `com.mentha.ar`  | GPLv3            | 独立服务，无桌面启动入口。绑定需要签名级权限。     |
+| **app 服务版**（app-lite）     | `:app-lite`         | `com.orb.slam2s` | Apache-2.0       | 搭配 MenthaAR-Service 使用的客户端。 |
 
 完整版与服务版 `applicationId` 相同，不能同时安装。构建命令：`./gradlew :app:assembleRelease :MenthaAR-Service:assembleRelease :app-lite:assembleLiteRelease`。
 
@@ -182,7 +141,7 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 ### 分发 App
 
-本仓库构建的完整版 `app` APK 包含作为运行时依赖的 GPLv3 引擎（`MenthaAR`）。分发该 APK 时，需对引擎履行 GPLv3 义务：提供 `MenthaAR` 的对应源代码（或提供源码的书面要约），附上 GPLv3 许可证全文，并标注你所做的修改。`app/` 中的 Apache-2.0 文件须保留其版权与 NOTICE 要求。`app/` 的 Apache-2.0 许可不得对 GPLv3 引擎附加任何额外限制。 服务版方面：`app-lite`（Apache-2.0）不含引擎代码；`MenthaAR` 服务包仅按 GPLv3 授权，分发它同样需要履行 GPLv3 义务（提供 `MenthaAR` 源码、附上许可证全文、标注修改）。
+分发 `app` 或 `MenthaAR-Service` 时，须按 GPLv3 提供 `MenthaAR` 引擎的对应源码（或提供源码的书面要约），附上 GPLv3 许可证全文，并标注修改。保留 `app/` 中 Apache-2.0 文件的版权和 NOTICE 信息，且不得对引擎附加限制。
 
 > 本节为摘要，不构成法律意见。商业分发前请咨询律师。
 
@@ -192,17 +151,26 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 
 ## 第三方依赖库及开源许可声明
 
-本项目的发展离不开众多优秀的开源项目。我们在本项目中集成并使用了以下第三方库，并严格遵守其开源协议：
-
 - **[OpenCV](https://github.com/opencv/opencv)** —— **Apache 2.0 许可证**。引擎已不再链接 OpenCV；`mcv/` 中的部分算法（Jacobi SVD、双线性缩放、FAST 结构、PnP RANSAC 流程）参照其 Apache-2.0 实现。
 - **[srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst)** —— **BSD 3-Clause 许可证**。用于快速、可扩展的图像匹配。
 - **[g2o](https://github.com/RainerKuemmerle/g2o)** —— **BSD 许可证**（其核心部分）。用于图优化及非线性误差最小化。
 - **[Eigen3](http://eigen.tuxfamily.org/)** —— **MPL2 (Mozilla Public License v2.0) 许可证**。用于矩阵及线性代数运算。
 - **[cgltf](https://github.com/jkuhlmann/cgltf)** —— **MIT 许可证**。单头文件 C 语言 glTF 2.0 / GLB 解析器，用于 app 模块中原生高效加载 3D 模型。
 
-各第三方库的具体使用条款请参考其各自的官方仓库。
+### mcv
+
+矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。
 
 ### 📝 学术引用
+
+**[单目]** Raúl Mur-Artal, J. M. M. Montiel and Juan D. Tardós. **ORB-SLAM: A Versatile and Accurate Monocular SLAM System**. _IEEE Transactions on Robotics,_ vol. 31, no. 5, pp. 1147–1163, 2015. (**2015 IEEE Transactions on Robotics 最佳论文奖**). **[PDF](http://webdiis.unizar.es/~raulmur/MurMontielTardosTRO15.pdf)**
+
+**[立体和 RGB-D]** Raúl Mur-Artal and Juan D. Tardós. **ORB-SLAM2: an Open-Source SLAM System for Monocular, Stereo and RGB-D Cameras**. _IEEE Transactions on Robotics,_ vol. 33, no. 5, pp. 1255–1262, 2017. **[PDF](https://128.84.21.199/pdf/1610.06475.pdf)**
+
+**[DBoW2 地点识别器]** Dorian Gálvez-López and Juan D. Tardós. **Bags of Binary Words for Fast Place Recognition in Image Sequences**. _IEEE Transactions on Robotics,_ vol. 28, no. 5, pp. 1188–1197, 2012. **[PDF](http://doriangalvez.com/php/dl.php?dlp=GalvezTRO12.pdf)**
+
+<details>
+<summary>BibTeX 引用</summary>
 
 如果您在学术工作中使用 ORB-SLAM2（单目），请引用：
 
@@ -235,27 +203,9 @@ ORB-SLAM2 核心库以 [GPLv3 许可证](https://github.com/raulmur/ORB_SLAM2/bl
 }
 ```
 
+</details>
+
 如果您在学术工作中使用此 Android 适配版（ORB-SLAM2s），请适当引用本开源地址 URL。
-
----
-
-# ⚙️ SLAM 引擎依赖
-
-## mcv
-
-SLAM 引擎不再依赖 OpenCV。矩阵、特征点、图像缩放/扩边/灰度转换、FAST-9、SVD/特征值分解、EPnP + RANSAC、Rodrigues 等全部由 `MenthaAR/src/main/cpp/mcv/` 实现（纯 C++11，无平台指令集依赖），Android、Linux、Windows、macOS 与 PS Vita 共用同一份源码。
-
-## HBST（Hierarchical Bag of Scalable Trees）
-
-项目使用 [srrg_hbst](https://gitlab.com/srrg-software/srrg_hbst) 进行闭环检测和重定位中的图像匹配。
-
-## Eigen3
-
-g2o 所需（见下文）。下载和安装说明可在以下网址找到：http://eigen.tuxfamily.org
-
-## g2o（包含在 Thirdparty 文件夹中）
-
-我们使用修改版的 [g2o](https://github.com/RainerKuemmerle/g2o) 库进行非线性优化。这个修改版库（BSD 许可）包含在 _Thirdparty_ 文件夹中。
 
 ---
 

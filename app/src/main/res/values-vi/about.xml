@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Giới thiệu</string>
+    <string name="about_version">Phiên bản đã cài %1$s</string>
+    <string name="about_check_update">Kiểm tra bản cập nhật</string>
+    <string name="about_open_source">Dự án mã nguồn mở</string>
+    <string name="about_checking">Đang kiểm tra bản cập nhật…</string>
+    <string name="about_no_release">Chưa có bản phát hành ổn định.</string>
+    <string name="about_update_available">Có bản cập nhật · %1$s</string>
+    <string name="about_up_to_date">Ứng dụng đã ở phiên bản mới nhất.</string>
+    <string name="about_update_failed">Không thể kiểm tra bản cập nhật.</string>
+    <string name="about_view_update">Xem bản cập nhật trên GitHub</string>
+    <string name="about_no_browser">Không có trình duyệt khả dụng.</string>
+    <string name="about_credit_menthaar">Ứng dụng và bộ máy AR cho thiết bị di động (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Nền tảng của bộ máy SLAM thị giác (GPLv3)</string>
+    <string name="about_credit_android_port">Bản chuyển ORB-SLAM2 sang Android ban đầu</string>
+    <string name="about_credit_dbow">Nhận dạng địa điểm bằng hình ảnh trong ORB-SLAM2</string>
+    <string name="about_credit_opencv">Mã triển khai tham chiếu cho mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Đối sánh ảnh để định vị lại và khép vòng lặp (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Tối ưu hóa đồ thị và bình phương tối thiểu phi tuyến (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Ma trận và đại số tuyến tính (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Phân tích mô hình glTF và GLB (MIT)</string>
+    <string name="about_credit_androidx">Tương thích Android, Activity và danh sách (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Thư viện chuẩn dùng trong các phụ thuộc Android (Apache-2.0)</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">აპის შესახებ</string>
+    <string name="about_version">დაინსტალირებული ვერსია %1$s</string>
+    <string name="about_check_update">განახლებების შემოწმება</string>
+    <string name="about_open_source">ღია კოდის პროექტები</string>
+    <string name="about_checking">მიმდინარეობს განახლებების შემოწმება…</string>
+    <string name="about_no_release">სტაბილური ვერსია ჯერ არ არის.</string>
+    <string name="about_update_available">განახლება ხელმისაწვდომია · %1$s</string>
+    <string name="about_up_to_date">აპი განახლებულია.</string>
+    <string name="about_update_failed">განახლებების შემოწმება ვერ მოხერხდა.</string>
+    <string name="about_view_update">განახლების ნახვა GitHub-ზე</string>
+    <string name="about_no_browser">ბრაუზერი ხელმისაწვდომი არ არის.</string>
+    <string name="about_credit_menthaar">მობილური AR აპი და ძრავა (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">ვიზუალური SLAM ძრავის საფუძველი (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2-ის საწყისი პორტი Android-ზე</string>
+    <string name="about_credit_dbow">ადგილების ვიზუალური ამოცნობა ORB-SLAM2-ში</string>
+    <string name="about_credit_opencv">mcv-ის სანიმუშო იმპლემენტაციები (Apache-2.0)</string>
+    <string name="about_credit_hbst">გამოსახულებების შეჯერება ხელახალი ლოკალიზაციისა და მარყუჟის დახურვისთვის (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">გრაფების ოპტიმიზაცია და არაწრფივი უმცირესი კვადრატები (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">მატრიცები და წრფივი ალგებრა (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF და GLB მოდელების გარჩევა (MIT)</string>
+    <string name="about_credit_androidx">Android-თან თავსებადობა, აქტივობები და სიები (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android-ის დამოკიდებულებების სტანდარტული ბიბლიოთეკა (Apache-2.0)</string>
+</resources>

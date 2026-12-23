@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Հավելվածի մասին</string>
+    <string name="about_version">Տեղադրված տարբերակ՝ %1$s</string>
+    <string name="about_check_update">Ստուգել թարմացումները</string>
+    <string name="about_open_source">Բաց կոդով նախագծեր</string>
+    <string name="about_checking">Թարմացումների ստուգում…</string>
+    <string name="about_no_release">Կայուն թողարկում դեռ չկա։</string>
+    <string name="about_update_available">Հասանելի է թարմացում · %1$s</string>
+    <string name="about_up_to_date">Հավելվածը թարմացված է։</string>
+    <string name="about_update_failed">Չհաջողվեց ստուգել թարմացումները։</string>
+    <string name="about_view_update">Դիտել թարմացումը GitHub-ում</string>
+    <string name="about_no_browser">Դիտարկիչ հասանելի չէ։</string>
+    <string name="about_credit_menthaar">Բջջային AR հավելված և շարժիչ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Տեսողական SLAM շարժիչի հիմք (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2-ի սկզբնական Android փոխադրում</string>
+    <string name="about_credit_dbow">Տեղանքների տեսողական ճանաչում ORB-SLAM2-ում</string>
+    <string name="about_credit_opencv">mcv-ի հղումային իրականացումներ (Apache-2.0)</string>
+    <string name="about_credit_hbst">Պատկերների համադրում՝ կրկնակի տեղորոշման և օղակի փակման համար (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Գրաֆների օպտիմալացում և ոչ գծային փոքրագույն քառակուսիներ (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Մատրիցներ և գծային հանրահաշիվ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF և GLB մոդելների վերլուծում (MIT)</string>
+    <string name="about_credit_androidx">Android-ի համատեղելիություն, ակտիվություններ և ցուցակներ (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android կախվածությունների ստանդարտ գրադարան (Apache-2.0)</string>
+</resources>

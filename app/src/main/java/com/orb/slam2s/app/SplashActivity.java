@@ -39,25 +39,31 @@ import androidx.core.view.WindowCompat;
 
 import com.orb.slam2s.BuildConfig;
 import com.orb.slam2s.R;
+import com.orb.slam2s.ui.AboutActivity;
 import com.orb.slam2s.ui.IconSelectActivity;
 import com.orb.slam2s.ui.MainActivity;
 import com.orb.slam2s.ui.MapManageActivity;
 import com.orb.slam2s.util.IconManager;
 
-// SplashActivity：启动权限检查与主界面分发，入口为 AndroidManifest 中的 activity-alias
-// 承担权限检查与分发逻辑，不采用 Android 12+ SplashScreen API
+// 启动页负责权限检查和界面分发，由清单中的启动别名进入。
 @SuppressLint("CustomSplashScreen")
 @SuppressWarnings("unused")
 public class SplashActivity extends Activity {
+    private static final String ACTION_ABOUT = "com.orb.slam2s.action.ABOUT";
     private static final String TAG = "SplashActivity";
     private static final int REQUEST_PERMISSION = 233;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (ACTION_ABOUT.equals(getIntent().getAction())) {
+            startActivity(new Intent(this, AboutActivity.class));
+            finish();
+            return;
+        }
         enableStrictModeForDebug();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        // 启动时自检桌面图标组件状态，桌面图标缺少时自动补齐
+        // 启动时检查桌面图标组件并恢复缺失的图标。
         IconManager.ensureLauncherIcon(this);
         setupDynamicShortcuts();
         if (checkPermission()) {

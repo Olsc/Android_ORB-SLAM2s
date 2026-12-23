@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Par lietotni</string>
+    <string name="about_version">Instalētā versija %1$s</string>
+    <string name="about_check_update">Pārbaudīt atjauninājumus</string>
+    <string name="about_open_source">Atvērtā pirmkoda projekti</string>
+    <string name="about_checking">Meklē atjauninājumus…</string>
+    <string name="about_no_release">Stabils laidiens vēl nav pieejams.</string>
+    <string name="about_update_available">Pieejams atjauninājums · %1$s</string>
+    <string name="about_up_to_date">Lietotne ir atjaunināta.</string>
+    <string name="about_update_failed">Neizdevās pārbaudīt atjauninājumus.</string>
+    <string name="about_view_update">Skatīt atjauninājumu GitHub</string>
+    <string name="about_no_browser">Nav pieejama pārlūkprogramma.</string>
+    <string name="about_credit_menthaar">Mobilā AR lietotne un dzinis (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Vizuālā SLAM dziņa pamats (GPLv3)</string>
+    <string name="about_credit_android_port">Sākotnējais ORB-SLAM2 ports uz Android</string>
+    <string name="about_credit_dbow">Vizuāla vietu atpazīšana ORB-SLAM2</string>
+    <string name="about_credit_opencv">mcv atsauces realizācijas (Apache-2.0)</string>
+    <string name="about_credit_hbst">Attēlu salīdzināšana atkārtotai lokalizācijai un cilpu slēgšanai (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Grafu optimizācija un nelineārā mazāko kvadrātu metode (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matricas un lineārā algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF un GLB modeļu parsēšana (MIT)</string>
+    <string name="about_credit_androidx">Android saderība, aktivitātes un saraksti (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android atkarību standarta bibliotēka (Apache-2.0)</string>
+</resources>

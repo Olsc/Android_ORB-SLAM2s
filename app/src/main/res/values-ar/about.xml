@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">حول التطبيق</string>
+    <string name="about_version">الإصدار المثبّت %1$s</string>
+    <string name="about_check_update">التحقّق من التحديثات</string>
+    <string name="about_open_source">مشاريع مفتوحة المصدر</string>
+    <string name="about_checking">جارٍ التحقّق من التحديثات…</string>
+    <string name="about_no_release">لا يوجد إصدار مستقر بعد.</string>
+    <string name="about_update_available">يتوفّر تحديث · %1$s</string>
+    <string name="about_up_to_date">التطبيق محدّث.</string>
+    <string name="about_update_failed">تعذّر التحقّق من التحديثات.</string>
+    <string name="about_view_update">عرض التحديث على GitHub</string>
+    <string name="about_no_browser">لا يوجد متصفّح متاح.</string>
+    <string name="about_credit_menthaar">تطبيق ومحرّك للواقع المعزّز على الأجهزة المحمولة (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">أساس محرّك SLAM المرئي (GPLv3)</string>
+    <string name="about_credit_android_port">النقل الأصلي لـ ORB-SLAM2 إلى Android</string>
+    <string name="about_credit_dbow">التعرّف المرئي على الأماكن في ORB-SLAM2</string>
+    <string name="about_credit_opencv">تنفيذات مرجعية لخوارزميات mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">مطابقة الصور لإعادة تحديد الموقع وإغلاق الحلقة (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">تحسين الرسوم البيانية والمربعات الصغرى غير الخطية (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">المصفوفات والجبر الخطي (MPL-2.0)</string>
+    <string name="about_credit_cgltf">تحليل نماذج glTF وGLB (MIT)</string>
+    <string name="about_credit_androidx">التوافق مع Android والأنشطة والقوائم (Apache-2.0)</string>
+    <string name="about_credit_kotlin">المكتبة القياسية التي تستخدمها تبعيات Android (Apache-2.0)</string>
+</resources>

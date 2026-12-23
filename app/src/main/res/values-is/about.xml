@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Um forritið</string>
+    <string name="about_version">Uppsett útgáfa %1$s</string>
+    <string name="about_check_update">Leita að uppfærslum</string>
+    <string name="about_open_source">Verkefni með opinn hugbúnað</string>
+    <string name="about_checking">Leita að uppfærslum…</string>
+    <string name="about_no_release">Engin stöðug útgáfa enn.</string>
+    <string name="about_update_available">Uppfærsla í boði · %1$s</string>
+    <string name="about_up_to_date">Forritið er uppfært.</string>
+    <string name="about_update_failed">Ekki tókst að leita að uppfærslum.</string>
+    <string name="about_view_update">Skoða uppfærslu á GitHub</string>
+    <string name="about_no_browser">Enginn vafri tiltækur.</string>
+    <string name="about_credit_menthaar">AR-forrit og vél fyrir farsíma (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Grunnur sjónrænnar SLAM-vélar (GPLv3)</string>
+    <string name="about_credit_android_port">Upprunaleg Android-aðlögun ORB-SLAM2</string>
+    <string name="about_credit_dbow">Sjónræn staðþekking í ORB-SLAM2</string>
+    <string name="about_credit_opencv">Viðmiðunarútfærslur fyrir mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Myndapörun til endurstaðsetningar og lokunar lykkju (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Bestun grafa og ólínuleg aðferð minnstu kvaðrata (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Fylki og línuleg algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Túlkun glTF- og GLB-líkana (MIT)</string>
+    <string name="about_credit_androidx">Android-samhæfi, virknieiningar og listar (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Staðlað safn fyrir Android-háð söfn (Apache-2.0)</string>
+</resources>

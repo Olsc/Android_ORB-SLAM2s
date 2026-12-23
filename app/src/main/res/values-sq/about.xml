@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Rreth aplikacionit</string>
+    <string name="about_version">Versioni i instaluar %1$s</string>
+    <string name="about_check_update">Kontrollo për përditësime</string>
+    <string name="about_open_source">Projekte me burim të hapur</string>
+    <string name="about_checking">Po kontrollohen përditësimet…</string>
+    <string name="about_no_release">Nuk ka ende version të qëndrueshëm.</string>
+    <string name="about_update_available">Përditësim i disponueshëm · %1$s</string>
+    <string name="about_up_to_date">Aplikacioni është i përditësuar.</string>
+    <string name="about_update_failed">Nuk u kontrolluan dot përditësimet.</string>
+    <string name="about_view_update">Shiko përditësimin në GitHub</string>
+    <string name="about_no_browser">Nuk ka shfletues të disponueshëm.</string>
+    <string name="about_credit_menthaar">Aplikacion dhe motor AR për celular (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Baza e motorit vizual SLAM (GPLv3)</string>
+    <string name="about_credit_android_port">Përshtatja fillestare e ORB-SLAM2 për Android</string>
+    <string name="about_credit_dbow">Njohja vizuale e vendeve në ORB-SLAM2</string>
+    <string name="about_credit_opencv">Implementime referimi për mcv (Apache-2.0)</string>
+    <string name="about_credit_hbst">Përputhje imazhesh për rilokalizim dhe mbyllje cikli (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Optimizimi i grafeve dhe katrorët më të vegjël jolinearë (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrica dhe algjebër lineare (MPL-2.0)</string>
+    <string name="about_credit_cgltf">Analizimi i modeleve glTF dhe GLB (MIT)</string>
+    <string name="about_credit_androidx">Përputhshmëria me Android, aktivitetet dhe listat (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Biblioteka standarde e varësive të Android (Apache-2.0)</string>
+</resources>

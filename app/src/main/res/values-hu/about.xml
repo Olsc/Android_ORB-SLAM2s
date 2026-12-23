@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Névjegy</string>
+    <string name="about_version">Telepített verzió %1$s</string>
+    <string name="about_check_update">Frissítések keresése</string>
+    <string name="about_open_source">Nyílt forráskódú projektek</string>
+    <string name="about_checking">Frissítések keresése…</string>
+    <string name="about_no_release">Még nincs stabil kiadás.</string>
+    <string name="about_update_available">Frissítés érhető el · %1$s</string>
+    <string name="about_up_to_date">Az alkalmazás naprakész.</string>
+    <string name="about_update_failed">A frissítések keresése sikertelen.</string>
+    <string name="about_view_update">Frissítés megtekintése a GitHubon</string>
+    <string name="about_no_browser">Nincs elérhető böngésző.</string>
+    <string name="about_credit_menthaar">Mobil AR-alkalmazás és motor (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">A vizuális SLAM-motor alapja (GPLv3)</string>
+    <string name="about_credit_android_port">Az ORB-SLAM2 eredeti Android-portja</string>
+    <string name="about_credit_dbow">Vizuális helyfelismerés az ORB-SLAM2-ben</string>
+    <string name="about_credit_opencv">Referencia-megvalósítások az mcv-hez (Apache-2.0)</string>
+    <string name="about_credit_hbst">Képillesztés újralokalizáláshoz és hurokzáráshoz (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Gráfoptimalizálás és nemlineáris legkisebb négyzetek (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Mátrixok és lineáris algebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF- és GLB-modellek feldolgozása (MIT)</string>
+    <string name="about_credit_androidx">Android-kompatibilitás, tevékenységek és listák (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android-függőségek szabványos könyvtára (Apache-2.0)</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">ስለ መተግበሪያው</string>
+    <string name="about_version">የተጫነው ስሪት %1$s</string>
+    <string name="about_check_update">ማዘመኛዎችን ፈልግ</string>
+    <string name="about_open_source">ክፍት ምንጭ ፕሮጀክቶች</string>
+    <string name="about_checking">ማዘመኛዎችን በመፈለግ ላይ…</string>
+    <string name="about_no_release">ገና የተረጋጋ ስሪት የለም።</string>
+    <string name="about_update_available">ማዘመኛ አለ · %1$s</string>
+    <string name="about_up_to_date">መተግበሪያው የዘመነ ነው።</string>
+    <string name="about_update_failed">ማዘመኛዎችን መፈተሽ አልተቻለም።</string>
+    <string name="about_view_update">ማዘመኛውን በGitHub ላይ አሳይ</string>
+    <string name="about_no_browser">የሚገኝ አሳሽ የለም።</string>
+    <string name="about_credit_menthaar">የሞባይል AR መተግበሪያ እና ሞተር (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">በምስል ላይ የተመሠረተ የSLAM ሞተር መሠረት (GPLv3)</string>
+    <string name="about_credit_android_port">የORB-SLAM2 የመጀመሪያው የAndroid ወደብ</string>
+    <string name="about_credit_dbow">በORB-SLAM2 ውስጥ ቦታዎችን በምስል መለየት</string>
+    <string name="about_credit_opencv">የmcv ማጣቀሻ አተገባበሮች (Apache-2.0)</string>
+    <string name="about_credit_hbst">ዳግም ቦታ ለመለየትና ዑደት ለመዝጋት ምስሎችን ማዛመድ (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">የግራፍ ማመቻቸት እና መስመራዊ ያልሆኑ አነስተኛ ካሬዎች (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">ማትሪክሶች እና መስመራዊ አልጀብራ (MPL-2.0)</string>
+    <string name="about_credit_cgltf">የglTF እና GLB ሞዴሎች ትንተና (MIT)</string>
+    <string name="about_credit_androidx">የAndroid ተኳኋኝነት፣ እንቅስቃሴዎች እና ዝርዝሮች (Apache-2.0)</string>
+    <string name="about_credit_kotlin">የAndroid ጥገኛ ክፍሎች መደበኛ ቤተ-መጻሕፍት (Apache-2.0)</string>
+</resources>

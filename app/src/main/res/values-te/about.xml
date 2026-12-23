@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">యాప్ గురించి</string>
+    <string name="about_version">ఇన్‌స్టాల్ చేసిన వెర్షన్ %1$s</string>
+    <string name="about_check_update">అప్‌డేట్‌ల కోసం తనిఖీ చేయండి</string>
+    <string name="about_open_source">ఓపెన్ సోర్స్ ప్రాజెక్ట్‌లు</string>
+    <string name="about_checking">అప్‌డేట్‌ల కోసం తనిఖీ చేస్తోంది…</string>
+    <string name="about_no_release">ఇంకా స్థిరమైన విడుదల లేదు.</string>
+    <string name="about_update_available">అప్‌డేట్ అందుబాటులో ఉంది · %1$s</string>
+    <string name="about_up_to_date">యాప్ తాజా వెర్షన్‌లో ఉంది.</string>
+    <string name="about_update_failed">అప్‌డేట్‌ల కోసం తనిఖీ చేయలేకపోయింది.</string>
+    <string name="about_view_update">GitHubలో అప్‌డేట్‌ను చూడండి</string>
+    <string name="about_no_browser">బ్రౌజర్ అందుబాటులో లేదు.</string>
+    <string name="about_credit_menthaar">మొబైల్ AR యాప్ మరియు ఇంజిన్ (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">దృశ్య SLAM ఇంజిన్‌కు పునాది (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 అసలు Android పోర్ట్</string>
+    <string name="about_credit_dbow">ORB-SLAM2లో దృశ్య ఆధారిత స్థల గుర్తింపు</string>
+    <string name="about_credit_opencv">mcv కోసం సూచన అమలులు (Apache-2.0)</string>
+    <string name="about_credit_hbst">పునఃస్థాన నిర్ధారణ, లూప్ మూసివేత కోసం చిత్రాల సరిపోలిక (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">గ్రాఫ్ ఆప్టిమైజేషన్ మరియు నాన్‌లీనియర్ కనిష్ఠ వర్గాలు (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">మాత్రికలు మరియు రేఖీయ బీజగణితం (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF, GLB మోడళ్ల పార్సింగ్ (MIT)</string>
+    <string name="about_credit_androidx">Android అనుకూలత, యాక్టివిటీలు, జాబితాలు (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android డిపెండెన్సీలు వాడే ప్రామాణిక లైబ్రరీ (Apache-2.0)</string>
+</resources>

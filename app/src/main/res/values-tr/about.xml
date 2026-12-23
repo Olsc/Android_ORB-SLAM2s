@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Hakkında</string>
+    <string name="about_version">Yüklü sürüm %1$s</string>
+    <string name="about_check_update">Güncellemeleri denetle</string>
+    <string name="about_open_source">Açık kaynak projeleri</string>
+    <string name="about_checking">Güncellemeler denetleniyor…</string>
+    <string name="about_no_release">Henüz kararlı sürüm yok.</string>
+    <string name="about_update_available">Güncelleme var · %1$s</string>
+    <string name="about_up_to_date">Uygulama güncel.</string>
+    <string name="about_update_failed">Güncellemeler denetlenemedi.</string>
+    <string name="about_view_update">Güncellemeyi GitHub’da görüntüle</string>
+    <string name="about_no_browser">Kullanılabilir tarayıcı yok.</string>
+    <string name="about_credit_menthaar">Mobil AR uygulaması ve motoru (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Görsel SLAM motorunun temeli (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2’nin özgün Android uyarlaması</string>
+    <string name="about_credit_dbow">ORB-SLAM2’de görsel yer tanıma</string>
+    <string name="about_credit_opencv">mcv için referans uygulamalar (Apache-2.0)</string>
+    <string name="about_credit_hbst">Yeniden konumlama ve döngü kapatma için görüntü eşleştirme (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Graf optimizasyonu ve doğrusal olmayan en küçük kareler (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matrisler ve doğrusal cebir (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF ve GLB modellerini ayrıştırma (MIT)</string>
+    <string name="about_credit_androidx">Android uyumluluğu, etkinlikler ve listeler (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android bağımlılıklarının kullandığı standart kitaplık (Apache-2.0)</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">關於</string>
+    <string name="about_version">目前版本 %1$s</string>
+    <string name="about_check_update">檢查更新</string>
+    <string name="about_open_source">開放原始碼專案</string>
+    <string name="about_checking">正在檢查更新…</string>
+    <string name="about_no_release">目前尚無正式版本。</string>
+    <string name="about_update_available">發現新版本 · %1$s</string>
+    <string name="about_up_to_date">應用程式已是最新版本。</string>
+    <string name="about_update_failed">無法檢查更新。</string>
+    <string name="about_view_update">在 GitHub 查看更新</string>
+    <string name="about_no_browser">找不到可用的瀏覽器。</string>
+    <string name="about_credit_menthaar">行動擴增實境應用程式及引擎 (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">視覺 SLAM 引擎的基礎 (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2 的原始 Android 移植專案</string>
+    <string name="about_credit_dbow">上游 ORB-SLAM2 的視覺地點辨識</string>
+    <string name="about_credit_opencv">mcv 部分演算法的參考實作 (Apache-2.0)</string>
+    <string name="about_credit_hbst">用於重定位和迴環閉合的影像比對 (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">圖最佳化與非線性最小平方法 (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">矩陣運算與線性代數 (MPL-2.0)</string>
+    <string name="about_credit_cgltf">解析 glTF 和 GLB 模型 (MIT)</string>
+    <string name="about_credit_androidx">Android 相容性、活動和清單元件 (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android 依賴項使用的標準函式庫 (Apache-2.0)</string>
+</resources>

@@ -43,6 +43,7 @@ public class MapManager {
     private static final int MAP_VERSION = 1;
     private static final int MAP_HEADER_BYTES = 16;
     private static final int MAP_POINT_HEADER_BYTES = 20;
+    private static final int MAP_DESCRIPTOR_LENGTH_OFFSET = 16;
     private static final int MAP_POINT_GEOMETRY_BYTES = 20;
     private static final int MAP_DESCRIPTOR_BYTES = 32;
     private static final int AR_INFO_MAGIC = 0x4152494E;
@@ -94,7 +95,7 @@ public class MapManager {
             byte[] payload = new byte[MAP_DESCRIPTOR_BYTES + MAP_POINT_GEOMETRY_BYTES];
             for (int i = 0; i < points; i++) {
                 in.readFully(pointHeader.array());
-                int descriptorBytes = pointHeader.getInt(MAP_POINT_HEADER_BYTES - Integer.BYTES);
+                int descriptorBytes = pointHeader.getInt(MAP_DESCRIPTOR_LENGTH_OFFSET);
                 if (descriptorBytes != 0 && descriptorBytes != MAP_DESCRIPTOR_BYTES) {
                     throw new IOException("Invalid descriptor length at map point " + i + ": " + file);
                 }

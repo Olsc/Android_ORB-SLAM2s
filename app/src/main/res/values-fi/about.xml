@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Tietoja sovelluksesta</string>
+    <string name="about_version">Asennettu versio %1$s</string>
+    <string name="about_check_update">Tarkista päivitykset</string>
+    <string name="about_open_source">Avoimen lähdekoodin projektit</string>
+    <string name="about_checking">Tarkistetaan päivityksiä…</string>
+    <string name="about_no_release">Vakaata versiota ei ole vielä julkaistu.</string>
+    <string name="about_update_available">Päivitys saatavilla · %1$s</string>
+    <string name="about_up_to_date">Sovellus on ajan tasalla.</string>
+    <string name="about_update_failed">Päivityksiä ei voitu tarkistaa.</string>
+    <string name="about_view_update">Näytä päivitys GitHubissa</string>
+    <string name="about_no_browser">Selainta ei ole käytettävissä.</string>
+    <string name="about_credit_menthaar">Mobiili-AR-sovellus ja -moottori (app/ · Apache-2.0 / MenthaAR/ · GPLv3)</string>
+    <string name="about_credit_orbslam">Visuaalisen SLAM-moottorin perusta (GPLv3)</string>
+    <string name="about_credit_android_port">ORB-SLAM2:n alkuperäinen Android-sovitus</string>
+    <string name="about_credit_dbow">Visuaalinen paikkojen tunnistus ORB-SLAM2:ssa</string>
+    <string name="about_credit_opencv">mcv:n viitetoteutukset (Apache-2.0)</string>
+    <string name="about_credit_hbst">Kuvien täsmäytys uudelleenpaikannukseen ja silmukan sulkemiseen (BSD 3-Clause)</string>
+    <string name="about_credit_g2o">Graafien optimointi ja epälineaariset pienimmät neliöt (g2o/core · BSD)</string>
+    <string name="about_credit_eigen">Matriisit ja lineaarialgebra (MPL-2.0)</string>
+    <string name="about_credit_cgltf">glTF- ja GLB-mallien jäsentäminen (MIT)</string>
+    <string name="about_credit_androidx">Android-yhteensopivuus, aktiviteetit ja luettelot (Apache-2.0)</string>
+    <string name="about_credit_kotlin">Android-riippuvuuksien käyttämä standardikirjasto (Apache-2.0)</string>
+</resources>
