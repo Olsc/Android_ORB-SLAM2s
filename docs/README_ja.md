@@ -61,6 +61,16 @@ Windows、Linux、macOS で動作し、複数の CPU 命令セットに対応し
 
 ---
 
+## 🎬 コミュニティの活用事例
+
+**スマートフォン向け AR ペット（VRM モデル）** · [小紅書で動画を見る](https://xhslink.com/o/3alHeebbdmw)
+
+<a href="https://xhslink.com/o/3alHeebbdmw">
+  <img src="https://sns-na-i1.xhscdn.com/1040g2sg327sd82bo766g5o0gr8fg8utejmsoclg?imageView2/2/w/1080/format/jpg" alt="スマートフォン向け AR ペットの動画サムネイル" width="280">
+</a>
+
+---
+
 ## 📱 テスト済みの Android 端末
 
 以下のテスト結果は参考値です。

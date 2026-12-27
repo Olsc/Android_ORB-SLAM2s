@@ -61,6 +61,16 @@ Windows, Linux, macOS에서 실행되며 여러 CPU 명령어 집합을 지원�
 
 ---
 
+## 🎬 커뮤니티 우수 사례
+
+**스마트폰용 AR 가상 펫 (VRM 모델)** · [샤오홍슈에서 영상 보기](https://xhslink.com/o/3alHeebbdmw)
+
+<a href="https://xhslink.com/o/3alHeebbdmw">
+  <img src="https://sns-na-i1.xhscdn.com/1040g2sg327sd82bo766g5o0gr8fg8utejmsoclg?imageView2/2/w/1080/format/jpg" alt="스마트폰용 AR 가상 펫 영상 썸네일" width="280">
+</a>
+
+---
+
 ## 📱 테스트한 Android 기기
 
 아래 테스트 결과는 참고용입니다.
