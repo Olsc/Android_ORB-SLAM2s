@@ -61,6 +61,16 @@ The project supports Windows, Linux, and macOS across multiple CPU instruction s
 
 ---
 
+## 🎬 Community Showcase
+
+**AR Phone Desktop Pet (VRM Model)** · [Watch on Xiaohongshu](https://xhslink.com/o/3alHeebbdmw)
+
+<a href="https://xhslink.com/o/3alHeebbdmw">
+  <img src="https://sns-na-i1.xhscdn.com/1040g2sg327sd82bo766g5o0gr8fg8utejmsoclg?imageView2/2/w/1080/format/jpg" alt="Video cover for AR Phone Desktop Pet" width="280">
+</a>
+
+---
+
 ## 📱 Tested Android devices
 
 The test results below are provided for reference.

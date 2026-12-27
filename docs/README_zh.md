@@ -62,6 +62,16 @@
 
 ---
 
+## 🎬 优秀社区案例
+
+**AR 手机桌宠（VRM 模型）** · [在小红书观看视频](https://xhslink.com/o/3alHeebbdmw)
+
+<a href="https://xhslink.com/o/3alHeebbdmw">
+  <img src="https://sns-na-i1.xhscdn.com/1040g2sg327sd82bo766g5o0gr8fg8utejmsoclg?imageView2/2/w/1080/format/jpg" alt="AR 手机桌宠视频封面" width="280">
+</a>
+
+---
+
 ## 📱 已测试的 Android 设备
 
 下表测试数据可供参考：

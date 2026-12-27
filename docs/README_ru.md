@@ -61,6 +61,16 @@
 
 ---
 
+## 🎬 Проекты сообщества
+
+**Виртуальный AR-питомец на смартфоне (модель VRM)** · [Смотреть видео на Xiaohongshu](https://xhslink.com/o/3alHeebbdmw)
+
+<a href="https://xhslink.com/o/3alHeebbdmw">
+  <img src="https://sns-na-i1.xhscdn.com/1040g2sg327sd82bo766g5o0gr8fg8utejmsoclg?imageView2/2/w/1080/format/jpg" alt="Обложка видео о виртуальном AR-питомце" width="280">
+</a>
+
+---
+
 ## 📱 Протестированные устройства Android
 
 Результаты тестов в таблице приведены для справки.
