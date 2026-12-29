@@ -363,6 +363,7 @@ void LocalMapping::CreateNewMapPoints()
 
         {
             const float medianDepthKF2 = pKF2->ComputeSceneMedianDepth(TRIANGULATION_DEPTH_PERCENTILE);
+            if (!(medianDepthKF2 > 0) || !std::isfinite(baseline)) continue;
             const float ratioBaselineDepth = baseline/medianDepthKF2;
 
             if(ratioBaselineDepth<LOCAL_MAPPING_TRIANGULATION_BASELINE_RATIO)

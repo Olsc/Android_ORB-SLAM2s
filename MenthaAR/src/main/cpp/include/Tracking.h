@@ -95,7 +95,7 @@ public:
     bool HasMapAlignment() const { return mbHaveMapAlign.load(std::memory_order_relaxed); }
     void ClearMapAlignment();
     void ClearRelocCache();
-    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam);
+    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localModel = nullptr);
     bool HasLoadedMapData() const;
     // 读取对齐置信度（供UI显示）
     float GetAlignConfidence() const {
@@ -106,7 +106,6 @@ public:
     float GetRelocMatchScore() const { return mRelocMatchScore.load(); }
 
     // 平滑对齐更新：减少单帧抖动
-    void UpdateAlignmentSmooth(const mcv::Mat &T_new, float scale, int inliers, float confidence, double ts);
 
     // 为加载的地图点构建/重建缓存的参考描述符
     void BuildLoadedRefCache();
@@ -173,6 +172,7 @@ public:
     void ClearRelocCacheForMapSwitch();
 
 protected:
+    void SmoothAlignmentLocked(const mcv::Mat& transform, float scale, int inliers, float confidence);
 
     // 主跟踪函数。它与输入传感器无关。
     void Track();
@@ -275,6 +275,7 @@ protected:
     int mLastN = 0;
     double mLastTimestamp = 0.0;
     mcv::Mat mLastTcwSlam; // 当前SLAM位姿快照
+    mcv::Mat mLastCalibration;
     std::vector<float> mLastSlamDepth; // 每个关键点对应的 SLAM 地图点在相机系下的深度（无则为 0），用于估计与加载地图的尺度比
     // 快照版本号（生产-消费）
     std::atomic<unsigned long long> mSnapSeqProduced{0ULL};
@@ -294,7 +295,6 @@ protected:
     // 平滑对齐更新机制：使用EMA（指数移动平均）
     mcv::Mat mSmoothedT_slam_from_map; // 平滑后的对齐变换
     int mAlignUpdateCount = 0; // 对齐更新计数
-    int mAlignSkipCounter = 0; // 跳帧计数器，用于降低更新频率
 
     // 为加载的地图点缓存的参考描述符（用于后台匹配）
     mcv::Mat mRefDesc; // 描述符行
@@ -328,7 +328,7 @@ protected:
         int nCols=0, nRows=0, nSlices=0;
         std::vector<std::vector<int>> cells;
 
-        void Clear() { cells.clear(); }
+        void Clear() { cells.clear(); nCols = nRows = nSlices = 0; }
         // 构建网格
         void Build(const std::vector<RefMPSnapshot>& snaps, float size = LOADED_MAP_GRID_CELL_SIZE);
         // 获取包围盒内的候选点，不做球形过滤，返回整个矩形区域

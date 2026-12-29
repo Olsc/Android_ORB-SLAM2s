@@ -549,9 +549,9 @@ void System::MigrateLoadedMapPoints(Map* pTarget)
     if(mpTracker) mpTracker->InvalidateRefCache();
 }
 
-mcv::Mat System::GetMapAlignedPose(const mcv::Mat &TcwSlam)
+mcv::Mat System::GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localModel)
 {
-    return mpTracker ? mpTracker->GetMapAlignedPose(TcwSlam) : TcwSlam.clone();
+    return mpTracker ? mpTracker->GetMapAlignedPose(TcwSlam, localModel) : TcwSlam.clone();
 }
 
 int System::GetNumKeyFrames()
@@ -663,8 +663,9 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
         if(!pMP->HasDescriptor()) pMP->ComputeDistinctiveDescriptors();
         uint32_t id = static_cast<uint32_t>(pMP->mnId);
         ofs.write(reinterpret_cast<const char*>(&id), sizeof(id));
-        mcv::Point3f Pw;
-        pMP->GetWorldPos(Pw);
+        mcv::Point3f Pw, normal;
+        float rawMax, mind, maxd;
+        pMP->GetTrackingSnapshot(Pw, normal, rawMax, mind, maxd);
         float xyz[3] = {Pw.x, Pw.y, Pw.z};
         ofs.write(reinterpret_cast<const char*>(xyz), sizeof(xyz));
 
@@ -676,12 +677,8 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
             ofs.write(reinterpret_cast<const char*>(desc.ptr<uint8_t>(0)), dlen);
         }
         // 法向量和深度范围
-        mcv::Mat nrm = pMP->GetNormal();
-        float n3[3] = {0,0,1};
-        if(!nrm.empty()){ n3[0]=nrm.at<float>(0); n3[1]=nrm.at<float>(1); n3[2]=nrm.at<float>(2);}
+        float n3[3] = {normal.x, normal.y, normal.z};
         ofs.write(reinterpret_cast<const char*>(n3), sizeof(n3));
-        float mind = pMP->GetMinDistanceInvariance();
-        float maxd = pMP->GetMaxDistanceInvariance();
         ofs.write(reinterpret_cast<const char*>(&mind), sizeof(mind));
         ofs.write(reinterpret_cast<const char*>(&maxd), sizeof(maxd));
     }
@@ -779,6 +776,11 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
             LOGE("加载地图: 地图点 %u 的数据不完整", i);
             return false;
         }
+        float geometry[5];
+        std::memcpy(geometry, point.payload + point.descriptorLength, sizeof(geometry));
+        for (float x : point.xyz) if (!std::isfinite(x)) return false;
+        for (float x : geometry) if (!std::isfinite(x)) return false;
+        if (geometry[3] < 0 || geometry[4] < geometry[3]) return false;
         pointsWithDescriptor += (point.descriptorLength != 0);
     }
     ifs.close();
@@ -814,7 +816,7 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         float geometry[5];
         std::memcpy(geometry, point.payload + point.descriptorLength, sizeof(geometry));
         const mcv::Mat nrm(3, 1, MCV_32F, geometry);
-        pMP->SetNormalAndDepth(nrm, geometry[3], geometry[4]);
+        pMP->RestoreDistanceWindow(nrm, geometry[3], geometry[4]);
 
         // 新载入地图点的初始发现比例设为 1。
         const int initialObservations = point.descriptorLength != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;

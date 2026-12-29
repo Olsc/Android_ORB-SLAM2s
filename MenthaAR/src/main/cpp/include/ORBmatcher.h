@@ -83,7 +83,7 @@ public:
     int SearchByProjection(KeyFrame* pKF, mcv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, int th);
 
     // 地图初始化的匹配(仅用于单目情况)
-    int SearchForInitialization(Frame &F1, Frame &F2, std::vector<mcv::Point2f> &vbPrevMatched, std::vector<int> &vnMatches12, int windowSize=ORB_MATCHER_INIT_WINDOW);
+    int SearchForInitialization(Frame &F1, Frame &F2, std::vector<mcv::Point2f> &vbPrevMatched, std::vector<int> &vnMatches12, int windowSize=ORB_MATCHER_INIT_WINDOW, int minimum=0);
 
     // 匹配以三角化新的地图点，检查对极约束
     int SearchForTriangulation(KeyFrame *pKF1, KeyFrame* pKF2, mcv::Mat F12,

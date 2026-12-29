@@ -308,6 +308,14 @@ namespace
 // 位姿优化的边：鲁棒核由复用池持有，摘除时不释放
 struct PoseOptEdge : public g2o::EdgeSE3ProjectXYZOnlyPose
 {
+    bool positiveDepth = false;
+    void computeError() override {
+        const auto* camera = static_cast<const g2o::VertexSE3Expmap*>(_vertices[0]);
+        const Eigen::Vector3d point = camera->estimate().map(Xw);
+        positiveDepth = point.z() > 0. && std::isfinite(point.z());
+        if (positiveDepth) _error = _measurement - cam_project(point);
+        else _error.setConstant(std::numeric_limits<double>::infinity());
+    }
     void AttachRobustKernel(g2o::RobustKernel* k) { _robustKernel = k; }
     void DetachRobustKernel() { _robustKernel = nullptr; }
 };
@@ -416,10 +424,10 @@ struct PoseOptCache
         Eigen::VectorXd::MapType xvec(x, 6);
         Eigen::VectorXd::ConstMapType bvec(b, 6);
         ldlt.compute(H);
-        if (ldlt.isPositive())
+        if (ldlt.info() == Eigen::Success && ldlt.isPositive() && ldlt.vectorD().minCoeff() > 0.)
         {
             xvec = ldlt.solve(bvec);
-            return true;
+            return xvec.allFinite();
         }
         return false;
     }
@@ -438,6 +446,7 @@ struct PoseOptCache
     {
         ComputeActiveErrors();
         double currentChi = ActiveRobustChi2();
+        if (!std::isfinite(currentChi)) return false;
         double tempChi = currentChi;
         double prevChi = currentChi;
         const double iniChi = currentChi;
@@ -463,18 +472,17 @@ struct PoseOptCache
             Eigen::Matrix<double, 6, 1> diagBackup = v->A().diagonal();
             v->A().diagonal().array() += lambda;
             const bool ok2 = Solve();
-            v->oplus(x);
             v->A().diagonal() = diagBackup;
-
-            ComputeActiveErrors();
-            tempChi = ActiveRobustChi2();
-            if (!ok2)
-                tempChi = std::numeric_limits<double>::max();
-
-            rho = (currentChi - tempChi);
-            double scale = ComputeScale();
-            scale += 1e-3;
-            rho /= scale;
+            const double predicted = ok2 ? ComputeScale() : 0.;
+            rho = -1.;
+            if (predicted > 0. && std::isfinite(predicted)) {
+                v->oplus(x);
+                ComputeActiveErrors();
+                tempChi = ActiveRobustChi2();
+                if (std::isfinite(tempChi)) rho = (currentChi - tempChi)/(predicted + 1e-3);
+            } else if (ok2 && predicted == 0.) {
+                rho = 0.;
+            }
 
             if (rho > 0 && std::isfinite(tempChi))
             {
@@ -503,8 +511,11 @@ struct PoseOptCache
             qmax++;
         } while (rho < 0 && qmax < maxTrials);
 
-        if (qmax == maxTrials || rho == 0)
+        if (qmax == maxTrials || !(rho > 0.)) {
+            // pop() restores vertices only. Classify edges at the accepted pose.
+            ComputeActiveErrors();
             return false;
+        }
 
         if ((iniChi - currentChi) * 1e3 < iniChi)
             nBad++;
@@ -520,7 +531,7 @@ struct PoseOptCache
 
 } // namespace
 
-int Optimizer::PoseOptimization(Frame *pFrame)
+int Optimizer::PoseOptimization(Frame *pFrame, bool loadedCoordinates)
 {
     thread_local PoseOptCache cache;
 
@@ -538,7 +549,7 @@ int Optimizer::PoseOptimization(Frame *pFrame)
         if(pMP)
         {
             // 加载的地图点处于 Map-world 历史坐标系，绝不能混入当前本地 SLAM 帧的位姿优化中
-            if(pMP->mbFromLoadedMap)
+            if (pMP->mbFromLoadedMap && !loadedCoordinates)
                 continue;
 
             nInitialCorrespondences++;
@@ -621,7 +632,7 @@ int Optimizer::PoseOptimization(Frame *pFrame)
 
             const float chi2 = e->chi2();
 
-            if(chi2>chi2Mono[it])
+            if (!e->positiveDepth || !(chi2 <= chi2Mono[it]))
             {
                 pFrame->mvbOutlier[idx]=true;
                 e->setLevel(1);

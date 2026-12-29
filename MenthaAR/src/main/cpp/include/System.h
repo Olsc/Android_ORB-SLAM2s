@@ -139,7 +139,7 @@ public:
     bool HasMapAlignment();
 
     // 获取对齐后的相机位姿，将SLAM坐标系位姿转换到加载地图坐标系
-    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam);
+    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localModel = nullptr);
 
     // 检查是否已加载地图
     bool HasLoadedMap();

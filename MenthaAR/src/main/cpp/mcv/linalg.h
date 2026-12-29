@@ -734,11 +734,12 @@ void SolveSVD(const T* A, int m, int n, const T* b, int nb, T* x)
 template <typename T>
 double InvertSVD(const T* A, int m, int n, T* dst)
 {
+    if (m <= 0 || n <= 0) return 0.;
     std::vector<T> w, u, vt;
     Svd<T>(A, m, n, 0, w, u, vt);
     const int nm = std::min(m, n);
     SvdBackSubst<T>(m, n, w.data(), 1, u.data(), nm, false, vt.data(), n, true, (const T*)0, 0, 0, dst, m, (T)(DBL_EPSILON * 2));
-    return w[0] >= std::numeric_limits<T>::epsilon() ? (double)w[n - 1] / (double)w[0] : 0;
+    return w[0] > 0 ? (double)w[nm - 1] / (double)w[0] : 0;
 }
 
 // dst = A^T * A（A 为 rows x cols，dst 为 cols x cols，double 累加）

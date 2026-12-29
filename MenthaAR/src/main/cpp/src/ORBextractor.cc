@@ -1003,7 +1003,10 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
         const int wCell = ceil(width/nCols);
         const int hCell = ceil(height/nRows);
 
-        // 分箱函数：x_rel/y_rel（相对 minBorder）到格列/格行
+        // Q16 reciprocal partition kept bit-for-bit: replacing it with exact
+        // division moved boundary keypoints between cells, which changed the
+        // sampled feature order and delayed initialization by 111 frames on
+        // test.mp4. The reciprocal mapping is self-consistent with its bounds.
         const uint32_t inv_wCell_q16 = (uint32_t)std::round(65536.0f * (1.0f / (float)wCell));
         const uint32_t inv_hCell_q16 = (uint32_t)std::round(65536.0f * (1.0f / (float)hCell));
         auto colOf = [&](int x_rel) {
@@ -1079,13 +1082,32 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
             }
         }
 
-        // 各格在 x_rel/y_rel 上覆盖的像素范围（由分箱函数逐像素求得，弱角点回退时按此取 ROI）
-        static thread_local std::vector<int> colMin, colMax, rowMin, rowMax;
-        colMin.assign(nCols, INT_MAX); colMax.assign(nCols, -1);
-        rowMin.assign(nRows, INT_MAX); rowMax.assign(nRows, -1);
-        const int widthI = maxBorderX - minBorderX, heightI = maxBorderY - minBorderY;
-        for (int x = 0; x < widthI; ++x) { const int c = colOf(x); colMin[c] = std::min(colMin[c], x); colMax[c] = std::max(colMax[c], x); }
-        for (int y = 0; y < heightI; ++y) { const int r = rowOf(y); rowMin[r] = std::min(rowMin[r], y); rowMax[r] = std::max(rowMax[r], y); }
+        // Cache the exact covered range of every cell once per
+        // (length, cells, step). Bounds are still derived by scanning the same
+        // Q16 mapping, so the first frame and later frames are bit-identical.
+        struct AxisBounds { int length=0, cells=0, step=0; uint32_t inv=0; vector<int> lo, hi; };
+        static thread_local vector<AxisBounds> colBoundsCache, rowBoundsCache;
+        auto boundsFor = [](vector<AxisBounds>& cache, int length, int cells, int step) -> const AxisBounds* {
+            for (const auto& e : cache)
+                if (e.length==length && e.cells==cells && e.step==step) return &e;
+            cache.emplace_back();
+            AxisBounds& e = cache.back();
+            e.length=length; e.cells=cells; e.step=step;
+            e.inv=(uint32_t)std::round(65536.0f * (1.0f / (float)step));
+            e.lo.assign(cells, INT_MAX);
+            e.hi.assign(cells, -1);
+            for (int x = 0; x < length; ++x) {
+                int c = (int)(((uint32_t)x * e.inv) >> 16);
+                if (c >= cells) c = cells - 1;
+                e.lo[c] = std::min(e.lo[c], x);
+                e.hi[c] = std::max(e.hi[c], x);
+            }
+            return &e;
+        };
+        const AxisBounds* cb = boundsFor(colBoundsCache, maxBorderX-minBorderX, nCols, wCell);
+        const AxisBounds* rb = boundsFor(rowBoundsCache, maxBorderY-minBorderY, nRows, hCell);
+        const vector<int>& colMin = cb->lo; const vector<int>& colMax = cb->hi;
+        const vector<int>& rowMin = rb->lo; const vector<int>& rowMax = rb->hi;
 
         // 保留强角点，对同一行连续无强角点的格子合并 ROI，以 minThFAST 重检。
         // ROI 四周补 4 像素，覆盖 FAST 圆周与非极大值抑制邻域。

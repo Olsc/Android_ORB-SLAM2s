@@ -142,14 +142,23 @@ public:
     static int PredictScaleFromMaxDist(const float maxDistance, const float currentDist,
                                        const std::vector<float>& vScaleFactors, const int nLevels);
     // 一次加锁取出位置、法向与最大距离（isInFrustum 用）
-    void GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance);
+    void GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance, float& minWindow, float& maxWindow);
     inline void SetNormalAndDepth(const mcv::Mat &normal, float minD, float maxD){
-        std::lock_guard<std::mutex> lock(mMutexFeatures);
+        std::lock_guard<std::mutex> lock(mMutexPos);
         mNormalVector = normal.clone();
         mfMinDistance = minD;
         mfMaxDistance = maxD;
         mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*minD, std::memory_order_relaxed);
         mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*maxD, std::memory_order_relaxed);
+    }
+    // MAP1 stores the expanded visibility interval, not the raw scale limits.
+    void RestoreDistanceWindow(const mcv::Mat& normal, float low, float high) {
+        std::lock_guard<std::mutex> lock(mMutexPos);
+        mNormalVector = normal.clone();
+        mfMinDistance = low / MAPPOINT_MIN_DIST_INVARIANCE_FACTOR;
+        mfMaxDistance = high / MAPPOINT_MAX_DIST_INVARIANCE_FACTOR;
+        mfMinDistInvariance.store(low, std::memory_order_relaxed);
+        mfMaxDistInvariance.store(high, std::memory_order_relaxed);
     }
 
 public:

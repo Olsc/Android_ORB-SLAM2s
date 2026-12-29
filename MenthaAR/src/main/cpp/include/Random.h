@@ -22,11 +22,24 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <cmath>
+#include <algorithm>
 #include <vector>
 #include <utility>
 
 namespace ORB_SLAM2 {
 
+// Nominal trials for independent draws of distinct indices within each sample.
+inline int RansacBudget(int n, int good, int sample, double confidence, int cap,
+                        double safety = 1.) {
+    if (sample <= 0 || good < sample || n < good || cap <= 1) return cap;
+    if (good == n || confidence <= 0.) return 1;
+    if (!(confidence < 1.)) return cap;
+    double q = 1.;
+    for (int j=0; j<sample; ++j) q *= double(good-j)/(n-j);
+    const double k = safety*std::log1p(-confidence)/std::log1p(-q);
+    return k < cap ? std::max(1, int(std::ceil(k))) : cap;
+}
 // 独立的随机数生成器（LCG）
 class LCG {
 public:

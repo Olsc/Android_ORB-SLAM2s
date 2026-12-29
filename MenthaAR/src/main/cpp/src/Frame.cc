@@ -223,14 +223,14 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
 
     // 位置、法向、最大距离一次加锁取出（常规点三者都要用；加载点只用位置）
     mcv::Point3f p3f, normal;
-    float maxDistance;
-    pMP->GetTrackingSnapshot(p3f, normal, maxDistance);
+    float maxDistance, minDistanceInv, maxDistanceInv;
+    pMP->GetTrackingSnapshot(p3f, normal, maxDistance, minDistanceInv, maxDistanceInv);
 
     // 优先计算相机坐标系中的深度 PcZ
     const float PcZ = mRcw_arr[6]*p3f.x + mRcw_arr[7]*p3f.y + mRcw_arr[8]*p3f.z + mtcw_arr[2];
 
     // 检查正深度
-    if(PcZ <= 0.0f)
+    if (!(PcZ > 0.f) || !std::isfinite(PcZ))
         return false;
 
     // 仅在正深度时计算 PcX 与 PcY，并裁剪到视锥边界
@@ -253,10 +253,7 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
         const float POy = p3f.y - mOw_arr[1];
         const float POz = p3f.z - mOw_arr[2];
         const float distSq = POx*POx + POy*POy + POz*POz;
-        const float maxDistanceInv = pMP->GetMaxDistanceInvariance();
-        const float minDistanceInv = pMP->GetMinDistanceInvariance();
-        // 先用距离平方判定
-        if(distSq < minDistanceInv*minDistanceInv || distSq > maxDistanceInv*maxDistanceInv)
+        if (!(distSq > 0.f && distSq >= minDistanceInv*minDistanceInv && distSq <= maxDistanceInv*maxDistanceInv))
             return false;
 
         // 视角检查用平方乘积判定

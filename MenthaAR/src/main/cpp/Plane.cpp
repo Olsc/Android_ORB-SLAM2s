@@ -120,6 +120,17 @@ Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const mcv::Mat& Tcw,
 }
 
 // 从法向量和原点直接构造平面，无需重新计算
+mcv::Mat Plane::AlignUp(float nx, float ny, float nz)
+{
+    const float sa = std::sqrt(nx*nx + nz*nz);
+    if (sa > 1e-6f) {
+        const float k = std::atan2(sa, ny)/sa;
+        return ExpSO3(nz*k, 0.f, -nx*k);
+    }
+    mcv::Mat R = mcv::Mat::eye(3,3,MCV_32F);
+    if (ny < 0.f) R.at<float>(1,1) = R.at<float>(2,2) = -1.f;
+    return R;
+}
 Plane::Plane(const float& nx, const float& ny, const float& nz,
              const float& ox, const float& oy, const float& oz,
              const float& rang_)
@@ -130,28 +141,8 @@ Plane::Plane(const float& nx, const float& ny, const float& nz,
     rang = rang_;
     mYawInitialized = true;
 
-    // 计算从世界坐标系到平面坐标系的变换矩阵，使平面 Y 轴与 up=[0,1,0]^T 对齐
-    // v = up.cross(n) = [nz, 0, -nx]^T
-    const float vx = nz, vy = 0.0f, vz = -nx;
-    const float sa = std::sqrt(vx * vx + vz * vz); // sin(angle)
-    const float ca = ny; // cos(angle) = up.dot(n)
-    const float ang = std::atan2(sa, ca); // 旋转角度
-
     Tpw = mcv::Mat::eye(4, 4, MCV_32F);
-
-    if (sa > 1e-6f)
-    {
-        // 法向量不平行于up向量
-        // 组合两个旋转：先旋转到up方向，再绕法向量旋转rang角度
-        const float factor = ang / sa;
-        mcv::Mat R1 = ExpSO3(vx * factor, vy * factor, vz * factor);
-        mcv::Mat R2 = ExpSO3(0.0f, rang, 0.0f);
-        Mat33Mul(R1, R2).copyTo(Tpw.rowRange(0, 3).colRange(0, 3)); // 对子矩阵头赋值只会替换临时头，必须 copyTo 才写进 Tpw
-    }
-    else
-    {  // 法向量平行于up向量，绕up旋转rang角度
-        ExpSO3(0.0f, rang, 0.0f).copyTo(Tpw.rowRange(0, 3).colRange(0, 3));
-    }
+    Mat33Mul(AlignUp(nx,ny,nz), ExpSO3(0.f,rang,0.f)).copyTo(Tpw.rowRange(0,3).colRange(0,3));
 
     o.copyTo(Tpw.col(3).rowRange(0, 3)); // 设置平移部分
 
@@ -271,32 +262,8 @@ void Plane::Recompute()
 
     n = (mcv::Mat_<float>(3, 1) << nx, ny, nz);
 
-    // 计算从世界坐标系到平面坐标系的变换矩阵，使平面 Y 轴与 up=[0,1,0]^T 对齐
-    // v = up.cross(n) = [nz, 0, -nx]^T
-    const float vx = nz, vy = 0.0f, vz = -nx;
-    const float sa = std::sqrt(vx * vx + vz * vz); // sin(angle)
-    const float ca = ny; // cos(angle) = up.dot(n)
-    const float ang = std::atan2(sa, ca); // 旋转角度
-
     Tpw = mcv::Mat::eye(4, 4, MCV_32F);
-
-    // 组合旋转：先把局部 Y 轴转到法向量 n(物体"上"方向垂直于平面)，再绕法向量旋转 rang
-    mcv::Mat R1;
-    if (sa > 1e-6f)
-    {  // 法向量不平行于up向量
-        const float factor = ang / sa;
-        R1 = ExpSO3(vx * factor, vy * factor, vz * factor);
-    }
-    else if (ny >= 0.0f)
-    {  // 法向量与 up 同向，无需旋转
-        R1 = mcv::Mat::eye(3, 3, MCV_32F);
-    }
-    else
-    {  // 法向量与 up 反向：绕 X 轴转 180 度，Y 轴翻到 -Y，使物体保持正立
-        R1 = mcv::Mat::eye(3, 3, MCV_32F);
-        R1.at<float>(1, 1) = -1.0f;
-        R1.at<float>(2, 2) = -1.0f;
-    }
+    mcv::Mat R1 = AlignUp(nx,ny,nz);
 
     // 首次计算时让物体正面(局部 +Z)朝向相机：把相机方向投影到平面内，换算到 R1 局部系后取方位角。
     if (!mYawInitialized && !mTcw.empty())

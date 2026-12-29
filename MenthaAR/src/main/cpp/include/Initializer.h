@@ -80,7 +80,7 @@ private:
 
     void Triangulate(const mcv::KeyPoint &kp1, const mcv::KeyPoint &kp2, const mcv::Mat &P1, const mcv::Mat &P2, mcv::Mat &x3D);
 
-    void Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T);
+    bool Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T);
 
     int CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv::KeyPoint> &vKeys1, const vector<mcv::KeyPoint> &vKeys2,
                        const vector<Match> &vMatches12, vector<bool> &vbInliers,

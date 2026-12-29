@@ -65,11 +65,13 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
 
     mvMatches12.clear();
     mvMatches12.reserve(mvKeys2.size());
+    if (vMatches12.size() != mvKeys1.size() || mMaxIterations < 1) return false;
     mvbMatched1.resize(mvKeys1.size());
     for(size_t i=0, iend=vMatches12.size();i<iend; i++)
     {
         if(vMatches12[i]>=0)
         {
+            if (size_t(vMatches12[i]) >= mvKeys2.size()) return false;
             mvMatches12.push_back(make_pair(i,vMatches12[i]));
             mvbMatched1[i]=true;
         }
@@ -78,6 +80,7 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
     }
 
     const int N = mvMatches12.size();
+    if (N < INITIALIZER_RANSAC_MIN_SET) return false;
 
     // 最小集选择的索引
     vector<size_t> vAllIndices;
@@ -97,8 +100,7 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
         SampleWithoutReplacement(lcg, vAllIndices, INITIALIZER_RANSAC_MIN_SET, mvSets[it].data());
 
     // 预计算两帧归一化坐标，供单应与基础矩阵并行求解读取
-    Normalize(mvKeys1, mvPn1, mT1);
-    Normalize(mvKeys2, mvPn2, mT2);
+    if (!Normalize(mvKeys1, mvPn1, mT1) || !Normalize(mvKeys2, mvPn2, mT2)) return false;
 
     // 依次计算单应性矩阵和基础矩阵（两者只读共享的采样集，互不依赖）
     vector<bool> vbMatchesInliersH, vbMatchesInliersF;
@@ -109,15 +111,21 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
     FindFundamental(vbMatchesInliersF, SF, F);
 
     // 计算得分比率
-    float RH = SH/(SH+SF);
+    const float total = SH + SF;
+    if (!(total > 0.f) || !std::isfinite(total)) return false;
+    float RH = SH/total;
 
-    // 按单应得分占比选择重建模型（H 或 F）
-    if(RH>INITIALIZER_H_SCORE_RATIO)
-        return ReconstructH(vbMatchesInliersH,H,mK,R21,t21,vP3D,vbTriangulated,INITIALIZER_MIN_PARALLAX,INITIALIZER_MIN_TRIANGULATED);
-    else //if(pF_HF>0.6)
-        return ReconstructF(vbMatchesInliersF,F,mK,R21,t21,vP3D,vbTriangulated,INITIALIZER_MIN_PARALLAX,INITIALIZER_MIN_TRIANGULATED);
-
-    return false;
+    // Both models are already scored. Require each reconstruction to pass its
+    // own ambiguity, support, reprojection and parallax tests.
+    const auto tryH = [&]() {
+        return SH > 0 && !H.empty() && ReconstructH(vbMatchesInliersH,H,mK,R21,t21,
+            vP3D,vbTriangulated,INITIALIZER_MIN_PARALLAX,INITIALIZER_MIN_TRIANGULATED);
+    };
+    const auto tryF = [&]() {
+        return SF > 0 && !F.empty() && ReconstructF(vbMatchesInliersF,F,mK,R21,t21,
+            vP3D,vbTriangulated,INITIALIZER_MIN_PARALLAX,INITIALIZER_MIN_TRIANGULATED);
+    };
+    return RH > INITIALIZER_H_SCORE_RATIO ? (tryH() || tryF()) : (tryF() || tryH());
 }
 
 void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, mcv::Mat &H21)
@@ -141,10 +149,10 @@ void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, m
     vector<bool> vbCurrentInliers(N,false);
     float currentScore;
 
-    // 自适应提前终止：按 N=log(1-p)/log(1-w^s) 估算所需迭代数，高内点率时减少迭代，置信概率 INITIALIZER_RANSAC_PROB 不变
+    // Update the sampling budget only when the selected model changes.
     const double ransacProb = INITIALIZER_RANSAC_PROB;
     const int minSetSize = INITIALIZER_RANSAC_MIN_SET;
-    int nInlierBest = 0;
+    int budget = mMaxIterations;
 
     // 执行所有 RANSAC 迭代并保存得分最高的解
     for(int it=0; it<mMaxIterations; it++)
@@ -170,22 +178,10 @@ void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, m
             H21 = H21i.clone();
             vbMatchesInliers.swap(vbCurrentInliers);
             score = currentScore;
-            nInlierBest = nCurrentInliers;
+            budget = RansacBudget(N, nCurrentInliers, minSetSize, ransacProb,
+                                  mMaxIterations, INITIALIZER_ADAPTIVE_SAFETY_FACTOR);
         }
-
-        // 自适应提前终止：内点率足够高时按标准公式估算剩余需求
-        if(it >= INITIALIZER_ADAPTIVE_START_ITER && nInlierBest > 0)
-        {
-            const double w = (double)nInlierBest / (double)N;
-            double wPow = 1.0;
-            for(int k=0; k<minSetSize; ++k) wPow *= w;
-            if(wPow > 1e-9)
-            {
-                const double nNeeded = std::log(1.0-ransacProb) / std::log(1.0-wPow);
-                if(std::isfinite(nNeeded) && (double)it >= nNeeded * INITIALIZER_ADAPTIVE_SAFETY_FACTOR)
-                    break;
-            }
-        }
+        if (it >= INITIALIZER_ADAPTIVE_START_ITER && it+1 >= budget) break;
     }
 }
 
@@ -214,7 +210,7 @@ void Initializer::FindFundamental(vector<bool> &vbMatchesInliers, float &score, 
     // 自适应提前终止（同 FindHomography，置信度不变）
     const double ransacProb = INITIALIZER_RANSAC_PROB;
     const int minSetSize = INITIALIZER_RANSAC_MIN_SET;
-    int nInlierBest = 0;
+    int budget = mMaxIterations;
 
     // 执行所有 RANSAC 迭代并保存得分最高的解
     for(int it=0; it<mMaxIterations; it++)
@@ -240,21 +236,10 @@ void Initializer::FindFundamental(vector<bool> &vbMatchesInliers, float &score, 
             F21 = F21i.clone();
             vbMatchesInliers.swap(vbCurrentInliers);
             score = currentScore;
-            nInlierBest = nCurrentInliers;
+            budget = RansacBudget(N, nCurrentInliers, minSetSize, ransacProb,
+                                  mMaxIterations, INITIALIZER_ADAPTIVE_SAFETY_FACTOR);
         }
-
-        if(it >= INITIALIZER_ADAPTIVE_START_ITER && nInlierBest > 0)
-        {
-            const double w = (double)nInlierBest / (double)N;
-            double wPow = 1.0;
-            for(int k=0; k<minSetSize; ++k) wPow *= w;
-            if(wPow > 1e-9)
-            {
-                const double nNeeded = std::log(1.0-ransacProb) / std::log(1.0-wPow);
-                if(std::isfinite(nNeeded) && (double)it >= nNeeded * INITIALIZER_ADAPTIVE_SAFETY_FACTOR)
-                    break;
-            }
-        }
+        if (it >= INITIALIZER_ADAPTIVE_START_ITER && it+1 >= budget) break;
     }
 }
 
@@ -652,7 +637,8 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
     float d2 = w.at<float>(1);
     float d3 = w.at<float>(2);
 
-    if(d1/d2<INITIALIZER_SINGULAR_RATIO || d2/d3<INITIALIZER_SINGULAR_RATIO)
+    if (!(d3 > 0.f) || !std::isfinite(d1) || !(d1/d2 >= INITIALIZER_SINGULAR_RATIO)
+        || !(d2/d3 >= INITIALIZER_SINGULAR_RATIO))
     {
         return false;
     }
@@ -662,6 +648,7 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
     const float d2sq = d2*d2;
     const float d3sq = d3*d3;
     const float d1sq_m_d3sq = d1sq - d3sq; // d1²-d3² 在多处使用
+    if (!(d1sq_m_d3sq > 0.f) || !std::isfinite(d1sq)) return false;
 
     vector<mcv::Mat> vR, vt, vn;
     vR.reserve(8);
@@ -698,7 +685,9 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
         tp*=d1-d3;
 
         mcv::Mat t = U*tp;
-        vt.push_back(t/mcv::norm(t));
+        const double length = mcv::norm(t);
+        if (!(length > 0.) || !std::isfinite(length)) return false;
+        vt.push_back(t/length);
 
         mcv::Mat np(3,1,MCV_32F);
         np.at<float>(0)=x1[i];
@@ -736,7 +725,9 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
         tp*=d1+d3;
 
         mcv::Mat t = U*tp;
-        vt.push_back(t/mcv::norm(t));
+        const double length = mcv::norm(t);
+        if (!(length > 0.) || !std::isfinite(length)) return false;
+        vt.push_back(t/length);
 
         mcv::Mat np(3,1,MCV_32F);
         np.at<float>(0)=x1[i];
@@ -803,7 +794,7 @@ void Initializer::Triangulate(const mcv::KeyPoint &kp1, const mcv::KeyPoint &kp2
     }
 }
 
-void Initializer::Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T)
+bool Initializer::Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T)
 {
     float meanX = 0;
     float meanY = 0;
@@ -839,6 +830,7 @@ void Initializer::Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Poin
     meanDevX *= invN;
     meanDevY *= invN;
 
+    if (!(meanDevX > 0 && meanDevY > 0) || !std::isfinite(meanDevX + meanDevY)) return false;
     float sX = 1.0f/meanDevX;
     float sY = 1.0f/meanDevY;
 
@@ -853,6 +845,7 @@ void Initializer::Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Poin
     T.at<float>(1,1) = sY;
     T.at<float>(0,2) = -meanX*sX;
     T.at<float>(1,2) = -meanY*sY;
+    return std::isfinite(sX) && std::isfinite(sY);
 }
 
 int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv::KeyPoint> &vKeys1, const vector<mcv::KeyPoint> &vKeys2,
@@ -923,7 +916,9 @@ int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv:
         const double dist2Sq = n2x*n2x + n2y*n2y + n2z*n2z;
         const double dotProd = X*n2x + Y*n2y + Z*n2z;
 
-        const float cosParallax = (float)(dotProd / std::sqrt(dist1Sq * dist2Sq));
+        const double product = dist1Sq * dist2Sq;
+        if (!(product > 0.) || !std::isfinite(product) || Z == 0.) continue;
+        const float cosParallax = std::max(-1.f, std::min(1.f, float(dotProd/std::sqrt(product))));
 
         // 检查第一个相机前方的深度（仅当有足够的视差时，因为"无限远"点容易变为负深度）
         if(Z<=0 && cosParallax<INITIALIZER_PARALLAX_COS_TH)
@@ -934,7 +929,7 @@ int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv:
         const double Y2 = r10*X + r11*Y + r12*Z + t1;
         const double Z2 = r20*X + r21*Y + r22*Z + t2;
 
-        if(Z2<=0 && cosParallax<INITIALIZER_PARALLAX_COS_TH)
+        if (Z2 == 0 || (Z2<=0 && cosParallax<INITIALIZER_PARALLAX_COS_TH))
             continue;
 
         // 检查第一幅图像中的重投影误差
@@ -944,7 +939,7 @@ int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv:
 
         const double squareError1 = (im1x-kp1.pt.x)*(im1x-kp1.pt.x)+(im1y-kp1.pt.y)*(im1y-kp1.pt.y);
 
-        if(squareError1>th2)
+        if (!(squareError1 <= th2))
             continue;
 
         // 检查第二幅图像中的重投影误差
@@ -954,7 +949,7 @@ int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv:
 
         const double squareError2 = (im2x-kp2.pt.x)*(im2x-kp2.pt.x)+(im2y-kp2.pt.y)*(im2y-kp2.pt.y);
 
-        if(squareError2>th2)
+        if (!(squareError2 <= th2))
             continue;
 
         vCosParallax.push_back(cosParallax);

@@ -27,7 +27,7 @@
 #ifndef G2O_SE3QUAT_H_
 #define G2O_SE3QUAT_H_
 
-#include "se3_ops.h"
+#include "lie_coefficients.h"
 
 #include "../../../../Thirdparty/Eigen/Core"
 #include "../../../../Thirdparty/Eigen/Geometry"
@@ -176,41 +176,16 @@ namespace g2o {
 
 
       Vector6d log() const {
-        Vector6d res;
-        Matrix3d _R = _r.toRotationMatrix();
-        double d =  0.5*(_R(0,0)+_R(1,1)+_R(2,2)-1);
-        Vector3d omega;
-        Vector3d upsilon;
-
-
-        Vector3d dR = deltaR(_R);
-        Matrix3d V_inv;
-
-        if (d>0.99999)
-        {
-
-          omega=0.5*dR;
-          Matrix3d Omega = skew(omega);
-          V_inv = Matrix3d::Identity()- 0.5*Omega + (1./12.)*(Omega*Omega);
-        }
-        else
-        {
-          double theta = acos(d);
-          omega = theta/(2*sqrt(1-d*d))*dR;
-          Matrix3d Omega = skew(omega);
-          V_inv = ( Matrix3d::Identity() - 0.5*Omega
-              + ( 1-theta/(2*tan(theta/2)))/(theta*theta)*(Omega*Omega) );
-        }
-
-        upsilon = V_inv*_t;
-        for (int i=0; i<3;i++){
-          res[i]=omega[i];
-        }
-        for (int i=0; i<3;i++){
-          res[i+3]=upsilon[i];
-        }
-
-        return res;
+      Vector6d res;
+      const Vector3d w = lie::rotationLog(_r);
+      const double t2 = w.squaredNorm(), theta = std::sqrt(t2);
+      const double c = t2 < 1.e-4
+          ? 1./12. + t2*(1./720. + t2/30240.)
+          : (1. - .5*theta/std::tan(.5*theta))/t2;
+      const Vector3d cross = w.cross(_t);
+      res.head<3>() = w;
+      res.tail<3>() = _t - .5*cross + c*w.cross(cross);
+      return res;
 
       }
 
@@ -222,38 +197,19 @@ namespace g2o {
 
       static SE3Quat exp(const Vector6d & update)
       {
-        Vector3d omega;
-        for (int i=0; i<3; i++)
-          omega[i]=update[i];
-        Vector3d upsilon;
-        for (int i=0; i<3; i++)
-          upsilon[i]=update[i+3];
-
-        double theta = omega.norm();
-        Matrix3d Omega = skew(omega);
-
-        Matrix3d R;
-        Matrix3d V;
-        if (theta<0.00001)
-        {
-          //TODO: CHECK WHETHER THIS IS CORRECT!!!
-          R = (Matrix3d::Identity() + Omega + Omega*Omega);
-
-          V = R;
-        }
-        else
-        {
-          Matrix3d Omega2 = Omega*Omega;
-
-          R = (Matrix3d::Identity()
-              + sin(theta)/theta *Omega
-              + (1-cos(theta))/(theta*theta)*Omega2);
-
-          V = (Matrix3d::Identity()
-              + (1-cos(theta))/(theta*theta)*Omega
-              + (theta-sin(theta))/(pow(theta,3))*Omega2);
-        }
-        return SE3Quat(Quaterniond(R),V*upsilon);
+      const Vector3d w = update.head<3>(), v = update.tail<3>();
+      const double t2 = w.squaredNorm(), theta = std::sqrt(t2);
+      const Quaterniond q = lie::rotationExp(w, theta);
+      double a, b;
+      if (t2 < 1.e-4) {
+        a = .5 + t2*(-1./24. + t2/720.);
+        b = 1./6. + t2*(-1./120. + t2/5040.);
+      } else {
+        a = 2.*q.vec().squaredNorm()/t2;
+        b = (1. - std::sin(theta)/theta)/t2;
+      }
+      const Vector3d cross = w.cross(v);
+      return SE3Quat(q, v + a*cross + b*w.cross(cross));
       }
 
       Matrix<double, 6, 6> adj() const

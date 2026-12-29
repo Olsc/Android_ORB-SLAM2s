@@ -108,7 +108,7 @@ class PnPsolver {
   void find_betas_approx_1(const DMat * L_6x10, const DMat * Rho, double * betas);
   void find_betas_approx_2(const DMat * L_6x10, const DMat * Rho, double * betas);
   void find_betas_approx_3(const DMat * L_6x10, const DMat * Rho, double * betas);
-  void qr_solve(DMat * A, DMat * b, DMat * X);
+  bool qr_solve(DMat * A, DMat * b, DMat * X);
 
   double dot(const double * v1, const double * v2);
   double dist2(const double * p1, const double * p2);
@@ -116,7 +116,7 @@ class PnPsolver {
   void compute_rho(double * rho);
   void compute_L_6x10(const double * ut, double * l_6x10);
 
-  void gauss_newton(const DMat * L_6x10, const DMat * Rho, double current_betas[4]);
+  bool gauss_newton(const DMat * L_6x10, const DMat * Rho, double current_betas[4]);
   void compute_A_and_b_gauss_newton(const double * l_6x10, const double * rho,
                     double cb[4], DMat * A, DMat * b);
 

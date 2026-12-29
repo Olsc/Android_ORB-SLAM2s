@@ -46,6 +46,7 @@ public:
           const float &rang = 0.0f);
 
     // SO(3) 李代数指数映射：旋转向量转旋转矩阵（Rodrigues 公式）
+    mcv::Mat AlignUp(float nx, float ny, float nz);
     mcv::Mat ExpSO3(const float &x, const float &y, const float &z);
 
     // SO(3)李代数指数映射的向量版本

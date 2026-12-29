@@ -27,7 +27,7 @@
 #ifndef G2O_SIM_3
 #define G2O_SIM_3
 
-#include "se3_ops.h"
+#include "lie_coefficients.h"
 #include "../../../../Thirdparty/Eigen/Geometry"
 
 namespace g2o
@@ -70,75 +70,11 @@ public:
     Sim3(const Vector7d & update)
     {
 
-      Vector3d omega;
-      for (int i=0; i<3; i++)
-        omega[i]=update[i];
-
-      Vector3d upsilon;
-      for (int i=0; i<3; i++)
-        upsilon[i]=update[i+3];
-
-      double sigma = update[6];
-      double theta = omega.norm();
-      Matrix3d Omega = skew(omega);
+      const Vector3d w = update.head<3>();
+      const double theta = w.norm(), sigma = update[6];
       s = std::exp(sigma);
-      Matrix3d Omega2 = Omega*Omega;
-      Matrix3d I;
-      I.setIdentity();
-      Matrix3d R;
-
-      double eps = 0.00001;
-      double A,B,C;
-      if (fabs(sigma)<eps)
-      {
-        C = 1;
-        if (theta<eps)
-        {
-          A = 1./2.;
-          B = 1./6.;
-          R = (I + Omega + Omega*Omega);
-        }
-        else
-        {
-          double theta2= theta*theta;
-          A = (1-cos(theta))/(theta2);
-          B = (theta-sin(theta))/(theta2*theta);
-          R = I + sin(theta)/theta *Omega + (1-cos(theta))/(theta*theta)*Omega2;
-        }
-      }
-      else
-      {
-        C=(s-1)/sigma;
-        if (theta<eps)
-        {
-          double sigma2= sigma*sigma;
-          A = ((sigma-1)*s+1)/sigma2;
-          B= ((0.5*sigma2-sigma+1)*s)/(sigma2*sigma);
-          R = (I + Omega + Omega2);
-        }
-        else
-        {
-          R = I + sin(theta)/theta *Omega + (1-cos(theta))/(theta*theta)*Omega2;
-
-
-
-          double a=s*sin(theta);
-          double b=s*cos(theta);
-          double theta2= theta*theta;
-          double sigma2= sigma*sigma;
-
-          double c=theta2+sigma2;
-          A = (a*sigma+ (1-b)*theta)/(theta*c);
-          B = (C-((b-1)*sigma+a*theta)/(c))*1./(theta2);
-
-        }
-      }
-      r = Quaterniond(R);
-
-
-
-      Matrix3d W = A*Omega + B*Omega2 + C*I;
-      t = W*upsilon;
+      r = lie::rotationExp(w, theta);
+      t = lie::translationJacobian(w, theta, sigma) * update.segment<3>(3);
     }
 
      Vector3d map (const Vector3d& xyz) const {
@@ -148,88 +84,12 @@ public:
     Vector7d log() const
     {
       Vector7d res;
-      double sigma = std::log(s);
-
-      
-
-   
-      Vector3d omega;
-      Vector3d upsilon;
-
-
-      Matrix3d R = r.toRotationMatrix();
-      double d =  0.5*(R(0,0)+R(1,1)+R(2,2)-1);
-
-      Matrix3d Omega;
-
-      double eps = 0.00001;
-      Matrix3d I = Matrix3d::Identity();
-
-      // deltaR(R) = (R32-R23, R13-R31, R21-R12) = 2 sinθ · axis，所以 |deltaR|/2 = sinθ，d = cosθ。
-      // θ = atan2(sinθ, cosθ) 在整个 [0, π) 上都良态
-      const Vector3d dR = deltaR(R);
-      const double sinTheta = 0.5*dR.norm();
-      const double theta = atan2(sinTheta, d);
-      const double theta2 = theta*theta;
-      const bool smallTheta = theta < 1e-2;
-
-      // ω = θ/(2 sinθ) · deltaR；小角度用级数 θ/sinθ = 1 + θ²/6 + 7θ⁴/360
-      if (smallTheta)
-        omega = (0.5*(1.0 + theta2/6.0 + 7.0*theta2*theta2/360.0))*dR;
-      else
-        omega = (theta/(2.0*sinTheta))*dR;
-      Omega = skew(omega);
-
-      double A,B,C;
-      if (fabs(sigma)<eps)
-      {
-        // (e^σ - 1)/σ = 1 + σ/2 + σ²/6 + …
-        C = 1.0 + 0.5*sigma + sigma*sigma/6.0;
-        if (smallTheta)
-        {
-          A = 0.5 - theta2/24.0 + theta2*theta2/720.0;
-          B = 1.0/6.0 - theta2/120.0 + theta2*theta2/5040.0;
-        }
-        else
-        {
-          // 1 - cosθ = 2 sin²(θ/2)
-          const double sh = sin(0.5*theta);
-          A = 2.0*sh*sh/theta2;
-          B = (theta-sin(theta))/(theta2*theta);
-        }
-      }
-      else
-      {
-        C = expm1(sigma)/sigma;
-        if (smallTheta)
-        {
-          double sigma2 = sigma*sigma;
-          A = ((sigma-1)*s+1)/(sigma2);
-          B = ((0.5*sigma2-sigma+1)*s)/(sigma2*sigma);
-        }
-        else
-        {
-          double a=s*sin(theta);
-          double b=s*cos(theta);
-          double c=theta2 + sigma*sigma;
-          A = (a*sigma+ (1-b)*theta)/(theta*c);
-          B = (C-((b-1)*sigma+a*theta)/(c))*1./(theta2);
-        }
-      }
-
-      Matrix3d W = A*Omega + B*Omega*Omega + C*I;
-
-      upsilon = W.lu().solve(t);
-
-
-      for (int i=0; i<3; i++)
-        res[i] = omega[i];
-
-       for (int i=0; i<3; i++)
-        res[i+3] = upsilon[i];
-
+      const Vector3d w = lie::rotationLog(r);
+      const double sigma = std::log(s);
+      const Matrix3d W = lie::translationJacobian(w, w.norm(), sigma);
+      res.head<3>() = w;
+      res.segment<3>(3) = W.partialPivLu().solve(t);
       res[6] = sigma;
-
       return res;
       
     }

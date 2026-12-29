@@ -64,7 +64,7 @@ public:
 protected:
 
     // Horn 闭式解，输入为 3 个对应点（每列一个点）
-    void ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const double P2[3][SIM3_RANSAC_MIN_SET]);
+    bool ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const double P2[3][SIM3_RANSAC_MIN_SET]);
 
     void CheckInliers();
 

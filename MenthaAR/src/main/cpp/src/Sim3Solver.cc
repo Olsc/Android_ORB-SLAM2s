@@ -143,10 +143,8 @@ void Sim3Solver::SetRansacParameters(double probability, int minInliers, int max
     if(N <= mRansacMinInliers) {
         mRansacMaxIts = 1;
     } else {
-        const double epsilon = static_cast<double>(mRansacMinInliers) / N;
-        const double nIterations = std::ceil(std::log1p(-mRansacProb) / std::log1p(-std::pow(epsilon, SIM3_RANSAC_MIN_SET)));
-        if(std::isfinite(nIterations) && nIterations < mRansacMaxIts)
-            mRansacMaxIts = static_cast<int>(max(1.0, nIterations));
+        mRansacMaxIts = RansacBudget(N, mRansacMinInliers, SIM3_RANSAC_MIN_SET,
+                                    mRansacProb, mRansacMaxIts);
     }
     mnIterations = 0;
 }
@@ -183,7 +181,7 @@ mcv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInl
             P2[0][i] = b.x; P2[1][i] = b.y; P2[2][i] = b.z;
         }
 
-        ComputeSim3(P1,P2);
+        if (!ComputeSim3(P1,P2)) continue;
 
         CheckInliers();
 
@@ -196,7 +194,7 @@ mcv::Mat Sim3Solver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInl
             mBestTranslation = mt12i.clone();
             mBestScale = ms12i;
 
-            if(mnInliersi>mRansacMinInliers)
+            if(mnInliersi >= mRansacMinInliers)
             {
                 nInliers = mnInliersi;
                 for(int i=0; i<N; i++)
@@ -219,10 +217,25 @@ mcv::Mat Sim3Solver::find(vector<bool> &vbInliers12, int &nInliers)
     return iterate(mRansacMaxIts,bFlag,vbInliers12,nInliers);
 }
 
-void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const double P2[3][SIM3_RANSAC_MIN_SET])
+bool Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const double P2[3][SIM3_RANSAC_MIN_SET])
 {
     // Horn 1987：单位四元数的绝对定向闭式解。全部在 double 中进行（原实现为 float 求和与 float 特征分解），
     // 结果以 float 写入 mR12i/mt12i/mT12i/mT21i 供外部使用，同时保留 double 版本给投影检验
+    // Squared sine between the two sides is independent of map scale.
+    auto validTriangle = [](const double p[3][SIM3_RANSAC_MIN_SET]) {
+        double a[3], b[3], aa=0, bb=0, area=0;
+        for (int i=0;i<3;++i) {
+            a[i]=p[i][1]-p[i][0]; b[i]=p[i][2]-p[i][0];
+            aa+=a[i]*a[i]; bb+=b[i]*b[i];
+        }
+        for (int i=0;i<3;++i) {
+            const int j=(i+1)%3;
+            const double v=a[i]*b[j]-a[j]*b[i];
+            area+=v*v;
+        }
+        return std::isfinite(area) && area > std::numeric_limits<double>::epsilon()*aa*bb;
+    };
+    if (!validTriangle(P1) || !validTriangle(P2)) return false;
     const int n = SIM3_RANSAC_MIN_SET;
     const double invN = 1.0 / n;
 
@@ -281,7 +294,9 @@ void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
     {
         double nom = 0, den = 0;
         for(int i=0;i<n;i++) for(int r=0;r<3;r++) { nom += Pr1[r][i]*P3[r][i]; den += P3[r][i]*P3[r][i]; }
+        if (!(den > 0. && nom > 0.)) return false;
         ms12d = nom/den;
+        if (!(float(ms12d) > 0.f) || !std::isfinite(float(ms12d))) return false;
     }
 
     // 步骤7：平移 t = O1 - s*R12*O2
@@ -310,6 +325,7 @@ void Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
         mT12i.at<float>(r,3) = (float)mt12d[r];
         mT21i.at<float>(r,3) = (float)mt21d[r];
     }
+    return true;
 }
 
 void Sim3Solver::CheckInliers()
@@ -376,7 +392,7 @@ void Sim3Solver::Project(const vector<mcv::Point3f> &vP3Dc, vector<mcv::Point2f>
         const double Zc = s*(R[2][0]*X + R[2][1]*Y + R[2][2]*Z) + t[2];
 
         // 相机后方的点与前方镜像点投影到同一像素，原实现不判断深度符号
-        if(Zc <= 0.0)
+        if (!(Zc > 0.) || !std::isfinite(Zc))
         {
             vP2D[i] = mcv::Point2f(nanf, nanf);
             continue;
@@ -399,6 +415,11 @@ void Sim3Solver::FromCameraToImage(const vector<mcv::Point3f> &vP3Dc, vector<mcv
 
     for(size_t i=0, iend=vP3Dc.size(); i<iend; i++)
     {
+        if (!(vP3Dc[i].z > 0.f) || !std::isfinite(vP3Dc[i].z)) {
+            const float nan = std::numeric_limits<float>::quiet_NaN();
+            vP2D.emplace_back(nan,nan);
+            continue;
+        }
         const float invz = 1.0f/vP3Dc[i].z;
         const float x = vP3Dc[i].x*invz;
         const float y = vP3Dc[i].y*invz;

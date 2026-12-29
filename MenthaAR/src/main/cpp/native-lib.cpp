@@ -32,6 +32,7 @@
 #include "MenthaProfiler.h"
 #include "mcv/mcv.h"
 #include "mcv/imgproc.h"
+#include "include/LumaConditioner.h"
 #include <jni.h>
 #include <algorithm>
 #include <string>
@@ -216,11 +217,15 @@ static bool AR_RenderFrame(const mcv::Mat& localTcw, bool trackingOk) {
 
     // 2) View：与 Model 严格同帧
     float view[16];
+    mcv::Mat localModel;
+    if (rawAligned && trackingOk && gAnchor.valid && gAnchor.plane &&
+        gAnchor.frame != AR::AnchorFrame::kMap)
+        localModel = gAnchor.plane->Tpw;
     if (usingHold) {
         memcpy(view, gAlignHold.lastView, sizeof(view)); // 冻结最后对齐视图
     } else {
         mcv::Mat TcwForAR = (gAlignHold.effAligned && rawAligned)
-                               ? slamSys->GetMapAlignedPose(localTcw)
+                               ? slamSys->GetMapAlignedPose(localTcw, localModel.empty() ? nullptr : &localModel)
                                : localTcw;
         float tmp[16];
         getColMajorMatrixFromMat(tmp, TcwForAR);
@@ -243,9 +248,8 @@ static bool AR_RenderFrame(const mcv::Mat& localTcw, bool trackingOk) {
             }
         } else { // kSlam 本地锚点：两种帧都可画(view/model 同帧 -> 数学上不变量成立)
             if (gAlignHold.effAligned && rawAligned) {
-                mcv::Mat alignedTpw = slamSys->GetMapAlignedPose(gAnchor.plane->Tpw);
                 float tmp[16];
-                getColMajorMatrixFromMat(tmp, alignedTpw);
+                getColMajorMatrixFromMat(tmp, localModel);
                 getRUBModelMatrixFromRDF(tmp, model);
             } else {
                 getRUBModelMatrixFromRDF(gAnchor.plane->glTpw, model);
@@ -442,7 +446,8 @@ int processImage(mcv::Mat& image, mcv::Mat& outputImage, int statusBuf[])
     const int scaledH = static_cast<int>(std::lround(static_cast<double>(image.rows) / DOWNSCALE));
     static thread_local mcv::Resizer resizer;
     imgSmall.create(scaledH, scaledW, MCV_8UC1);
-    resizer.Linear8u(image.data, image.step, image.cols, image.rows, imgSmall.data, imgSmall.step, scaledW, scaledH);
+    static thread_local ORB_SLAM2::LumaConditioner conditioner;
+    conditioner.resize(resizer, image, imgSmall);
 
     // 确保内参与实际 SLAM 分辨率匹配
     static int sLastSlamW = 0, sLastSlamH = 0;

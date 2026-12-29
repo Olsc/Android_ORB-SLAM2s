@@ -593,6 +593,7 @@ const float ORB_MATCHER_NNRATIO_MOTION = 0.9f; // 运动模型/初始化/重定�
 const float ORB_MATCHER_NNRATIO_REFKF = 0.7f; // TrackReferenceKeyFrame
 const float ORB_MATCHER_NNRATIO_LOCAL = 0.8f; // SearchLocalPoints
 const float ORB_MATCHER_NNRATIO_RELOC = 0.75f; // 重定位候选匹配
+const int ORB_MATCHER_TRIANGULATION_MAX_DISTANCE = 30;
 const float ORB_MATCHER_NNRATIO_TRIANGULATION = 0.6f; // 三角化搜索
 const float ORB_MATCHER_NNRATIO_FUSE = 0.8f; // SearchAndFuse
 const float ORB_MATCHER_NNRATIO_LOOP = 0.75f; // 闭环 SearchBySim3

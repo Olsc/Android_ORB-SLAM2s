@@ -101,19 +101,18 @@ static bool EstimateAlignScale(const mcv::Mat &Rcw, const mcv::Mat &tcw,
                                float &scale)
 {
     const double r20 = Rcw.at<double>(2,0), r21 = Rcw.at<double>(2,1), r22 = Rcw.at<double>(2,2), t2 = tcw.at<double>(2);
-    std::vector<float> ratios, mapDepths;
-    ratios.reserve(inliers.size()); mapDepths.reserve(inliers.size());
+    std::vector<float> ratios; ratios.reserve(inliers.size());
     for(int idx : inliers)
     {
         if(idx < 0 || idx >= (int)pts3d.size() || idx >= (int)qIdx.size()) continue;
         const float zm = (float)(r20 * pts3d[idx].x + r21 * pts3d[idx].y + r22 * pts3d[idx].z + t2);
-        if(zm <= 1e-6f) continue;
-        mapDepths.push_back(zm);
+        if (!(zm > 1e-6f) || !std::isfinite(zm)) continue;
         const int q = qIdx[idx];
         if(q < 0 || q >= (int)slamDepth.size()) continue;
         const float zs = slamDepth[q];
-        if(zs <= 1e-6f) continue;
-        ratios.push_back(zm / zs);
+        if (!(zs > 1e-6f) || !std::isfinite(zs)) continue;
+        const float ratio = zm/zs;
+        if (ratio > 0 && std::isfinite(ratio)) ratios.push_back(ratio);
     }
     auto median = [](std::vector<float> &v) {
         std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
@@ -131,19 +130,7 @@ static bool EstimateAlignScale(const mcv::Mat &Rcw, const mcv::Mat &tcw,
             return true;
         }
     }
-    std::vector<float> slamAll;
-    slamAll.reserve(slamDepth.size());
-    for(float z : slamDepth)
-        if(z > 1e-6f) slamAll.push_back(z);
-    if((int)mapDepths.size() >= ORB_SLAM2::ALIGN_SCALE_FALLBACK_MIN_POINTS && (int)slamAll.size() >= ORB_SLAM2::ALIGN_SCALE_FALLBACK_MIN_POINTS)
-    {
-        const float m = median(mapDepths) / median(slamAll);
-        if(m > 0.f && std::isfinite(m))
-        {
-            scale = m;
-            return true;
-        }
-    }
+    // Unpaired depth medians describe different scene content.
     return false;
 }
 
@@ -224,6 +211,9 @@ static bool SolvePnPSafe(const std::vector<mcv::Point3f>& pts3d,
 // 使用参考快照在主线程快速绑定已加载地图点
 void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
 {
+    if (mCurrentFrame.N <= 0 || mCurrentFrame.mTcw.empty() ||
+        mnMatchesInliers > MAIN_THREAD_BIND_INLIER_THRESHOLD) return;
+    mcv::Mat TcwEffective;
     std::shared_ptr<const std::vector<RefMPSnapshot>> refSnaps;
     std::shared_ptr<const std::vector<MapPoint*>> refMPs;
     mcv::Mat refDesc;
@@ -247,8 +237,8 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
         alignScale = mAlignScale;
 
         // 在锁内一并完成网格候选点提取
-        if(mRefGrid.nCols > 0 && !mCurrentFrame.mTcw.empty()) {
-            mcv::Mat TcwEffective = (!T_slam_map.empty()) ? ComposeAligned(mCurrentFrame.mTcw, T_slam_map, alignScale) : mCurrentFrame.mTcw;
+        TcwEffective = !T_slam_map.empty() ? ComposeAligned(mCurrentFrame.mTcw, T_slam_map, alignScale) : mCurrentFrame.mTcw;
+        if(mRefGrid.nCols > 0) {
             mcv::Mat RwcM = TcwEffective.rowRange(0,3).colRange(0,3).t();
             mcv::Mat twcM = -RwcM * TcwEffective.rowRange(0,3).col(3);
             mcv::Point3f Ow(twcM.at<float>(0), twcM.at<float>(1), twcM.at<float>(2));
@@ -259,12 +249,6 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     if (refDesc.empty())
         return;
 
-    // 若当前帧无位姿/关键点，跳过
-    if (mCurrentFrame.N <= 0 || mCurrentFrame.mTcw.empty())
-        return;
-
-    // 如果当前跟踪已很稳定（内点多），跳过绑定
-    if(mnMatchesInliers > MAIN_THREAD_BIND_INLIER_THRESHOLD) return;
 
     if(!refSnaps || !refMPs || refSnaps->empty() || refMPs->empty()) return;
     if(refSnaps->size() != refMPs->size() || refDesc.rows != (int)refMPs->size()) return;
@@ -275,8 +259,6 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     const float &cx = mCurrentFrame.cx;
     const float &cy = mCurrentFrame.cy;
 
-    // 计算地图坐标系下的有效相机位姿与旋转平移标量
-    mcv::Mat TcwEffective = (!T_slam_map.empty()) ? ComposeAligned(mCurrentFrame.mTcw, T_slam_map, alignScale) : mCurrentFrame.mTcw;
     mcv::Mat RcwM = TcwEffective.rowRange(0,3).colRange(0,3);
     mcv::Mat tcwM = TcwEffective.rowRange(0,3).col(3);
     float Rcw[9] = {
@@ -350,19 +332,10 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
         }
     }
 
-    // 按投影误差取前 nMaxBind 个最佳候选，再对幸存子集排序以固定绑定顺序（去重冲突时仍优先误差小者）
-    if(candidates.size() > (size_t)nMaxBind)
-    {
-        std::nth_element(candidates.begin(), candidates.begin() + nMaxBind, candidates.end(),
-                         [](const BindCandidate &a, const BindCandidate &b){
-                             return a.projErr < b.projErr;
-                         });
-        candidates.resize(nMaxBind);
-    }
-    std::sort(candidates.begin(), candidates.end(),
-              [](const BindCandidate &a, const BindCandidate &b){
-                  return a.projErr < b.projErr;
-              });
+    // Deduplicate before spending the binding budget.
+    std::sort(candidates.begin(), candidates.end(), [](const BindCandidate& a, const BindCandidate& b) {
+        return a.projErr != b.projErr ? a.projErr < b.projErr : a.refIdx < b.refIdx;
+    });
 
     // 绑定候选（已按误差保证前 nMaxBind 为最优；去重确保一个特征点只绑定一次）
     std::vector<bool> frameUsed(mCurrentFrame.N, false);
@@ -539,7 +512,7 @@ bool ORB_SLAM2::Tracking::TryConsumeRelocAlignment(RelocAlignResult &out)
 }
 
 // 平滑对齐更新：使用EMA（指数移动平均）减少单帧抖动
-void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, float scale, int inliers, float confidence, double ts)
+void ORB_SLAM2::Tracking::SmoothAlignmentLocked(const mcv::Mat &T_new, float scale, int inliers, float confidence)
 {
     // 质量检查：只接受高质量的对齐结果
     const int minInliersForUpdate = TRACKING_ALIGN_MIN_INLIERS_UPDATE;
@@ -548,24 +521,6 @@ void ORB_SLAM2::Tracking::UpdateAlignmentSmooth(const mcv::Mat &T_new, float sca
     if(inliers < minInliersForUpdate || confidence < minConfidenceForUpdate) {
         return; // 质量不足，不更新
     }
-
-    // 降低更新频率
-    if(++mAlignSkipCounter % TRACKING_ALIGN_SMOOTH_SKIP_FRAMES != 0) {
-        return;
-    }
-
-    std::unique_lock<std::mutex> lk(mMutexReloc);
-
-    // 首次初始化
-    if(mSmoothedT_slam_from_map.empty()) {
-        mSmoothedT_slam_from_map = T_new.clone();
-        mT_slam_from_map = T_new.clone();
-        mAlignScale = scale;
-        mAlignUpdateCount++;
-        return;
-    }
-
-    // 指数移动平均（EMA）
     // alpha 根据质量动态调整：质量越高，新值权重越大
     float qualityScore = std::min(ALIGN_QUALITY_SCORE_CAP, static_cast<float>(inliers));
     float alpha = std::min(ALIGN_EMA_MAX_ALPHA, confidence * qualityScore / ALIGN_QUALITY_SCORE_CAP);
@@ -718,7 +673,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
         std::vector<mcv::KeyPoint> keys;
         int N = 0;
         double ts = 0.0;
-        mcv::Mat TcwSlam;
+        mcv::Mat TcwSlam, K;
         std::vector<float> slamDepth;
 
         mcv::Mat refDesc;
@@ -763,6 +718,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
             ts = mLastTimestamp;
             if(!mLastTcwSlam.empty()) TcwSlam = mLastTcwSlam.clone();
             slamDepth = mLastSlamDepth;
+            K = mLastCalibration;
 
             // 若缓存被主线程标记失效（跟踪丢失/加载地图/重置），或尚未构建，在后台线程构建。
             if(mRefCacheDirty.exchange(false) || mRefDesc.empty() ||
@@ -876,7 +832,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
             if(f3d.size()<PNP_MIN_SAMPLES_P3P){
                 continue;
             }
-            mcv::Mat K = mK;
+            if (K.empty()) continue;
             mcv::Mat R, tvec; std::vector<int> inliers; bool ok=false;
             if(f3d.size()>=PNP_MIN_SAMPLES_RANSAC){
                 ok = SolvePnPSafe(f3d, f2d, K, R, tvec, inliers);
@@ -966,10 +922,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
 
                     // 仅在最佳地图得票显著领先且内点数满足阈值时发布对齐结果
                     if (bestMapId != -1 && maxVote >= RELOC_MIN_INLIERS_FOR_ALIGN && (maxVote > secondMaxVote * RELOC_MAP_VOTE_MARGIN)) {
-                        // 使用平滑更新机制，减少单帧抖动
-                        UpdateAlignmentSmooth(T_slam_from_map, alignScaleNow, inliersCnt, conf, ts);
-
-                        // 仍然发布对齐结果供主线程使用
+                        // The tracking thread applies smoothing only after selecting this map.
                         PublishRelocAlignment(T_slam_from_map, alignScaleNow, inliersCnt, conf, ts, bestMapId);
                         alignedNow = true;
                     } else {
@@ -1034,17 +987,23 @@ void Tracking::ClearMapAlignment()
     mSmoothedT_slam_from_map.release();
     mAlignScale = 1.0f;
     mAlignUpdateCount = 0;
-    mAlignSkipCounter = 0;
+
     mPendingMapId = -1;
     mPendingMapCount = 0;
     mNoCurMapLoadedInliersFrames = 0;
     mLastAcceptedAlignInliers = 0;
 }
 
-mcv::Mat Tracking::GetMapAlignedPose(const mcv::Mat &TcwSlam)
+mcv::Mat Tracking::GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localModel)
 {
     std::unique_lock<std::mutex> lk(mMutexReloc);
     if(!mbHaveMapAlign || mT_slam_from_map.empty()) return TcwSlam.clone();
+    if (localModel) {
+        // V_s S and S^-1 M_s must use the same alignment snapshot.
+        mcv::Mat scaled = localModel->clone();
+        for (int i=0; i<3; ++i) scaled.at<float>(i,3) *= mAlignScale;
+        *localModel = mT_slam_from_map.inv() * scaled;
+    }
     return ComposeAligned(TcwSlam, mT_slam_from_map, mAlignScale);
 }
 
@@ -1086,17 +1045,14 @@ mcv::Mat Tracking::GrabImageMonocular(const mcv::Mat &im, const double &timestam
         mImGray.create(im.rows, im.cols, MCV_8UC1);
         mcv::ToGray8u(im.data, im.step, im.cols, im.rows, im.channels(), !mbRGB, mImGray.data, mImGray.step);
     }
-    else
-    {
-        im.copyTo(mImGray);
-    }
+    const mcv::Mat& gray = im.channels() == 1 ? im : mImGray;
 
     {
         VT_PROFILE_SCOPE("Tracking::FrameConstruction");
         if(mState==NOT_INITIALIZED || mState==NO_IMAGES_YET)
-            mCurrentFrame = Frame(mImGray,timestamp,mpIniORBextractor,mK,mDistCoef,mbf);
+            mCurrentFrame = Frame(gray,timestamp,mpIniORBextractor,mK,mDistCoef,mbf);
         else
-            mCurrentFrame = Frame(mImGray,timestamp,mpORBextractorLeft,mK,mDistCoef,mbf);
+            mCurrentFrame = Frame(gray,timestamp,mpORBextractorLeft,mK,mDistCoef,mbf);
     }
 
     Track();
@@ -1384,6 +1340,7 @@ void Tracking::Track()
             mLastSlamDepth.swap(tempDepth);
             mcv::swap(mLastDesc, tempDesc);
             mLastKeysUn.swap(tempKeysUn);
+            mLastCalibration = mCurrentFrame.mK.clone();
             mLastN = mCurrentFrame.N;
             mLastTimestamp = mCurrentFrame.mTimeStamp;
             // 生产新快照并唤醒后台线程
@@ -1498,7 +1455,7 @@ void Tracking::MonocularInitialization()
 
         // 查找对应点
         ORBmatcher matcher(ORB_MATCHER_NNRATIO_MOTION,true);
-        int nmatches = matcher.SearchForInitialization(mInitialFrame,mCurrentFrame,mvbPrevMatched,mvIniMatches,INITIALIZER_SEARCH_WINDOW);
+        int nmatches = matcher.SearchForInitialization(mInitialFrame,mCurrentFrame,mvbPrevMatched,mvIniMatches,INITIALIZER_SEARCH_WINDOW,TRACKING_INIT_MIN_MATCHES);
 
         // 检查是否有足够的对应点
         if(nmatches<TRACKING_INIT_MIN_MATCHES)
@@ -1623,15 +1580,13 @@ void Tracking::CreateInitialMapMonocular()
 
     // 设置中位深度为1
     float medianDepth = pKFini->ComputeSceneMedianDepth(TRIANGULATION_DEPTH_PERCENTILE);
-    float invMedianDepth = 1.0f/medianDepth;
-
-    if(medianDepth<0 || pKFcur->TrackedMapPoints(1)<INITIALIZER_MIN_TRIANGULATED)
+    if (!(medianDepth >= std::numeric_limits<float>::min()) || pKFcur->TrackedMapPoints(1)<INITIALIZER_MIN_TRIANGULATED)
     {
         Reset();
         return;
     }
 
-    // 缩放初始基线
+    const float invMedianDepth = 1.f/medianDepth;
     mcv::Mat Tc2w = pKFcur->GetPose();
     // 视图赋值仅重绑临时对象头，不会写回原矩阵，平移列需用 copyTo 写入
     mcv::Mat tScaled = Tc2w.col(3).rowRange(0,3)*invMedianDepth;
@@ -1933,11 +1888,13 @@ bool Tracking::TrackLocalMap()
 
                 auto applyAlign = [&](const RelocAlignResult &a){
                     std::unique_lock<std::mutex> lk(mMutexReloc);
-                    // 首次对齐时初始化平滑器；后续对齐更新由 UpdateAlignmentSmooth (EMA) 接管
-                    if(mSmoothedT_slam_from_map.empty()) {
+                    if (!mbHaveMapAlign || curMapId != a.mapId || mSmoothedT_slam_from_map.empty()) {
                         mSmoothedT_slam_from_map = a.T_slam_from_map.clone();
                         mT_slam_from_map = mSmoothedT_slam_from_map;
                         mAlignScale = a.scale;
+                        ++mAlignUpdateCount;
+                    } else {
+                        SmoothAlignmentLocked(a.T_slam_from_map,a.scale,a.inliers,a.confidence);
                     }
                     mbHaveMapAlign = true;
                     mAlignConfidence = a.confidence;
@@ -2880,7 +2837,9 @@ bool Tracking::Relocalization()
                             // 显式重置mvbOutlier为false，以便PoseOptimization可以优化所有匹配
                             mCurrentFrame.mvbOutlier = std::vector<bool>(mCurrentFrame.N, false);
 
-                            int nGood = Optimizer::PoseOptimization(&mCurrentFrame);
+                            // PnP 已把解算定位在这批加载点所在坐标系，
+                            // 因此允许这些 mbFromLoadedMap 点进入位姿优化。
+                            int nGood = Optimizer::PoseOptimization(&mCurrentFrame, true);
 
                             if(nGood >= TRACKING_POSE_OPT_MIN_INLIERS) {
                                 for(int io=0; io<mCurrentFrame.N; io++) {
@@ -2983,7 +2942,7 @@ void Tracking::Reset()
         mSmoothedT_slam_from_map.release();
         mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
-        mAlignSkipCounter = 0;
+
         mPendingMapId = -1;
         mPendingMapCount = 0;
         mNoCurMapLoadedInliersFrames = 0;
@@ -3124,7 +3083,7 @@ void Tracking::ClearTrackingState()
         mSmoothedT_slam_from_map.release();
         mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
-        mAlignSkipCounter = 0;
+
         mPendingMapId = -1;
         mPendingMapCount = 0;
         mNoCurMapLoadedInliersFrames = 0;
@@ -3258,7 +3217,7 @@ void Tracking::ClearRelocCacheForMapSwitch()
         mSmoothedT_slam_from_map.release();
         mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
-        mAlignSkipCounter = 0;
+
         mPendingMapId = -1;
         mPendingMapCount = 0;
         mNoCurMapLoadedInliersFrames = 0;
@@ -3296,7 +3255,7 @@ void Tracking::ClearRelocCache()
         mSmoothedT_slam_from_map.release();
         mAlignScale = 1.0f;
         mAlignUpdateCount = 0;
-        mAlignSkipCounter = 0;
+
         mPendingMapId = -1;
         mPendingMapCount = 0;
         mNoCurMapLoadedInliersFrames = 0;
@@ -3361,7 +3320,7 @@ void Tracking::InformOnlyTracking(const bool &flag)
 
 void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, float size)
 {
-    Clear();
+    if (snaps.empty() || !(size > 0.f) || !std::isfinite(size)) return;
     if(snaps.empty()) return;
 
     cellSize = size;
@@ -3372,6 +3331,7 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     minZ = maxZ = snaps[0].Pw.z;
 
     for(const auto& s : snaps) {
+        if (!std::isfinite(s.Pw.x) || !std::isfinite(s.Pw.y) || !std::isfinite(s.Pw.z)) return;
         if(s.Pw.x < minX) minX = s.Pw.x;
         if(s.Pw.x > maxX) maxX = s.Pw.x;
         if(s.Pw.y < minY) minY = s.Pw.y;
@@ -3385,19 +3345,21 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     minY -= cellSize; maxY += cellSize;
     minZ -= cellSize; maxZ += cellSize;
 
-    nCols = (int)((maxX - minX) / cellSize) + 1;
-    nRows = (int)((maxY - minY) / cellSize) + 1;
-    nSlices = (int)((maxZ - minZ) / cellSize) + 1;
-
-    // 网格总量上限：超出时增大 cellSize 重新划分
-    if((long long)nCols * nRows * nSlices > GRID_CELLS_HARD_CAP) {
-        // 如果空间太大，增加 cellSize
-        float maxSide = std::max({maxX-minX, maxY-minY, maxZ-minZ});
-        cellSize = maxSide / GRID_MAX_DIM_CELLS; // 限制每个维度的网格数上限
-        nCols = (int)((maxX - minX) / cellSize) + 1;
-        nRows = (int)((maxY - minY) / cellSize) + 1;
-        nSlices = (int)((maxZ - minZ) / cellSize) + 1;
-    }
+    // On an oversized extent, keep the existing full-search fallback (nCols=0).
+    // Check each axis against the remaining budget before any int conversion.
+    long long budget = GRID_CELLS_HARD_CAP;
+    auto dimension = [&](float extent) {
+        const float cells = extent / cellSize;
+        if (!(cells >= 0.f && cells < budget)) return 0;
+        const int dim = int(cells)+1;
+        budget /= dim;
+        return dim;
+    };
+    const int cols=dimension(maxX-minX);
+    const int rows=dimension(maxY-minY);
+    const int slices=dimension(maxZ-minZ);
+    if (!cols || !rows || !slices) return;
+    nCols=cols; nRows=rows; nSlices=slices;
 
     cells.resize(nCols * nRows * nSlices);
 
@@ -3417,19 +3379,18 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
 
 void Tracking::LoadedMapGrid::GetCandidatesInBBox(const mcv::Point3f& center, float radius, std::vector<int>& outIndices) const
 {
-    if(cells.empty()) return;
-
-    int cMin = (int)((center.x - radius - minX) / cellSize);
-    int cMax = (int)((center.x + radius - minX) / cellSize);
-    int rMin = (int)((center.y - radius - minY) / cellSize);
-    int rMax = (int)((center.y + radius - minY) / cellSize);
-    int sMin = (int)((center.z - radius - minZ) / cellSize);
-    int sMax = (int)((center.z + radius - minZ) / cellSize);
-
-    // 边界裁剪
-    cMin = std::max(0, cMin); cMax = std::min(nCols-1, cMax);
-    rMin = std::max(0, rMin); rMax = std::min(nRows-1, rMax);
-    sMin = std::max(0, sMin); sMax = std::min(nSlices-1, sMax);
+    if (cells.empty() || !(radius >= 0) || !std::isfinite(radius) ||
+        !std::isfinite(center.x) || !std::isfinite(center.y) || !std::isfinite(center.z)) return;
+    auto cell = [&](float coord, float low, int count) {
+        return int(std::max(-1.f, std::min(float(count), (coord-low)/cellSize)));
+    };
+    const int cMin = std::max(0,cell(center.x-radius,minX,nCols));
+    const int cMax = std::min(nCols-1,cell(center.x+radius,minX,nCols));
+    const int rMin = std::max(0,cell(center.y-radius,minY,nRows));
+    const int rMax = std::min(nRows-1,cell(center.y+radius,minY,nRows));
+    const int sMin = std::max(0,cell(center.z-radius,minZ,nSlices));
+    const int sMax = std::min(nSlices-1,cell(center.z+radius,minZ,nSlices));
+    if (cMin>cMax || rMin>rMax || sMin>sMax) return;
 
     for(int sl = sMin; sl <= sMax; ++sl) {
         for(int r = rMin; r <= rMax; ++r) {
@@ -3446,26 +3407,22 @@ void Tracking::LoadedMapGrid::GetCandidatesInSphere(const mcv::Point3f& center, 
                                                     const std::vector<RefMPSnapshot>& snaps,
                                                     std::vector<int>& outIndices) const
 {
-    if(cells.empty()) return;
-
-    int cMin = (int)((center.x - radius - minX) / cellSize);
-    int cMax = (int)((center.x + radius - minX) / cellSize);
-    int rMin = (int)((center.y - radius - minY) / cellSize);
-    int rMax = (int)((center.y + radius - minY) / cellSize);
-    int sMin = (int)((center.z - radius - minZ) / cellSize);
-    int sMax = (int)((center.z + radius - minZ) / cellSize);
-
-    // 边界裁剪
-    cMin = std::max(0, cMin); cMax = std::min(nCols-1, cMax);
-    rMin = std::max(0, rMin); rMax = std::min(nRows-1, rMax);
-    sMin = std::max(0, sMin); sMax = std::min(nSlices-1, sMax);
+    if (cells.empty() || !(radius >= 0) || !std::isfinite(radius) ||
+        !std::isfinite(center.x) || !std::isfinite(center.y) || !std::isfinite(center.z)) return;
+    auto cell = [&](float coord, float low, int count) {
+        return int(std::max(-1.f, std::min(float(count), (coord-low)/cellSize)));
+    };
+    const int cMin = std::max(0,cell(center.x-radius,minX,nCols));
+    const int cMax = std::min(nCols-1,cell(center.x+radius,minX,nCols));
+    const int rMin = std::max(0,cell(center.y-radius,minY,nRows));
+    const int rMax = std::min(nRows-1,cell(center.y+radius,minY,nRows));
+    const int sMin = std::max(0,cell(center.z-radius,minZ,nSlices));
+    const int sMax = std::min(nSlices-1,cell(center.z+radius,minZ,nSlices));
+    if (cMin>cMax || rMin>rMax || sMin>sMax) return;
 
     // 精确球形过滤：剔除包围盒内的冗余候选，预计算平方半径
     const float radiusSq = radius * radius;
 
-    // 按网格规模预估容量
-    int estimatedCount = (cMax - cMin + 1) * (rMax - rMin + 1) * (sMax - sMin + 1) * 10;
-    outIndices.reserve(outIndices.size() + estimatedCount);
 
     for(int sl = sMin; sl <= sMax; ++sl) {
         for(int r = rMin; r <= rMax; ++r) {

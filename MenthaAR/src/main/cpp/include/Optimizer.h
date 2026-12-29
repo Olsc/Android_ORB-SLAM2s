@@ -60,7 +60,7 @@ public:
                                        const unsigned long nLoopKF=0, const bool bRobust = true);
     void static LocalBundleAdjustment(KeyFrame* pKF, bool *pbStopFlag, Map *pMap);
     void static LocalBundleAdjustment(KeyFrame* pKF, const std::atomic<bool> *pbStopFlag, Map *pMap);
-    int static PoseOptimization(Frame* pFrame);
+    int static PoseOptimization(Frame* pFrame, bool loadedCoordinates = false);
 
     // 本质图优化：修正回环两侧位姿并更新地图
     void static OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* pCurKF,

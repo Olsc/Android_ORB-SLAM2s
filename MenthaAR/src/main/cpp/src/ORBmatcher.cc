@@ -266,7 +266,7 @@ int ORBmatcher::SearchByHBST(KeyFrame* pKF,Frame &F, vector<MapPoint*> &vpMapPoi
                         float rot = pKF->mvKeysUn[iKF].angle - F.mvKeys[bestIdxF].angle;
                         if (rot < 0.0) rot += 360.0f;
                         int bin = round(rot * factor);
-                        if (bin == HISTO_LENGTH) bin = 0;
+                        if (bin == 360 / HISTO_LENGTH) bin = 0;
                         assert(bin >= 0 && bin < HISTO_LENGTH);
                         rotHist[bin].push_back(bestIdxF);
                         nmatches++;
@@ -277,7 +277,7 @@ int ORBmatcher::SearchByHBST(KeyFrame* pKF,Frame &F, vector<MapPoint*> &vpMapPoi
                         float rot = pKF->mvKeysUn[iKF].angle - F.mvKeys[bestIdxF].angle;
                         if (rot < 0.0) rot += 360.0f;
                         int bin = round(rot * factor);
-                        if (bin == HISTO_LENGTH) bin = 0;
+                        if (bin == 360 / HISTO_LENGTH) bin = 0;
                         assert(bin >= 0 && bin < HISTO_LENGTH);
                         rotHist[bin].push_back(bestIdxF);
                         nmatches++;
@@ -450,7 +450,7 @@ int ORBmatcher::SearchByProjection(KeyFrame* pKF, mcv::Mat Scw, const vector<Map
     return nmatches;
 }
 
-int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<mcv::Point2f> &vbPrevMatched, vector<int> &vnMatches12, int windowSize)
+int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<mcv::Point2f> &vbPrevMatched, vector<int> &vnMatches12, int windowSize, int minimum)
 {
     int nmatches=0;
     vnMatches12 = vector<int>(F1.mvKeysUn.size(),-1);
@@ -467,14 +467,20 @@ int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<mcv::Point2
 
     vector<int> vMatchedDistance(F2.mvKeysUn.size(),INT_MAX);
     vector<int> vnMatches21(F2.mvKeysUn.size(),-1);
-
+    int remaining = 0;
+    if (minimum > 0)
+        for (const auto& kp : F1.mvKeysUn) remaining += kp.octave <= 0;
     for(size_t i1=0, iend1=F1.mvKeysUn.size(); i1<iend1; i1++)
     {
         mcv::KeyPoint kp1 = F1.mvKeysUn[i1];
         int level1 = kp1.octave;
         if(level1>0)
             continue;
-
+        if (minimum > 0) {
+            // At most one new match per remaining feature, before orientation rejection.
+            if (remaining + nmatches < minimum) return -1;
+            --remaining;
+        }
         // 半径搜索（本函数内单点串行，无嵌套）
         static thread_local std::vector<size_t> s_vIndices2;
         s_vIndices2.clear();
@@ -533,7 +539,7 @@ int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<mcv::Point2
                     if(rot<0.0)
                         rot+=360.0f;
                     int bin = round(rot*factor);
-                    if(bin==HISTO_LENGTH)
+                    if(bin==360 / HISTO_LENGTH)
                         bin=0;
                     assert(bin>=0 && bin<HISTO_LENGTH);
                     rotHist[bin].push_back(i1);
@@ -680,7 +686,7 @@ int ORBmatcher::SearchByHBST(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> 
                         float rot = vKeysUn1[idx1].angle - vKeysUn2[bestIdx2].angle;
                         if (rot < 0.0) rot += 360.0f;
                         int bin = round(rot * factor);
-                        if (bin == HISTO_LENGTH) bin = 0;
+                        if (bin == 360 / HISTO_LENGTH) bin = 0;
                         assert(bin >= 0 && bin < HISTO_LENGTH);
                         rotHist[bin].push_back(idx1);
                         nmatches++;
@@ -692,7 +698,7 @@ int ORBmatcher::SearchByHBST(KeyFrame *pKF1, KeyFrame *pKF2, vector<MapPoint *> 
                         float rot = vKeysUn1[idx1].angle - vKeysUn2[bestIdx2].angle;
                         if (rot < 0.0) rot += 360.0f;
                         int bin = round(rot * factor);
-                        if (bin == HISTO_LENGTH) bin = 0;
+                        if (bin == 360 / HISTO_LENGTH) bin = 0;
                         assert(bin >= 0 && bin < HISTO_LENGTH);
                         rotHist[bin].push_back(idx1);
                         nmatches++;
@@ -765,7 +771,8 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
     const float C2x = R2w[0]*Cw.x + R2w[1]*Cw.y + R2w[2]*Cw.z + t2w[0];
     const float C2y = R2w[3]*Cw.x + R2w[4]*Cw.y + R2w[5]*Cw.z + t2w[1];
     const float C2z = R2w[6]*Cw.x + R2w[7]*Cw.y + R2w[8]*Cw.z + t2w[2];
-    const float invz = 1.0f/C2z;
+    const bool finiteEpipole = C2z != 0.f && std::isfinite(C2z);
+    const float invz = finiteEpipole ? 1.f/C2z : 0.f;
     const float ex = pKF2->fx*C2x*invz+pKF2->cx;
     const float ey = pKF2->fy*C2y*invz+pKF2->cy;
 
@@ -851,7 +858,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
         const float P2z = C2z + zMax * dc2z;
 
         float uMin, uMax, vMin, vMax;
-        if (P1z > 0.05f && P2z > 0.05f) {
+        if (zMin <= zMax && P1z > 0.05f && P2z > 0.05f) {
             const float u1 = pKF2->fx * (C2x + zMin * dc2x) / P1z + pKF2->cx;
             const float v1 = pKF2->fy * (C2y + zMin * dc2y) / P1z + pKF2->cy;
             const float u2 = pKF2->fx * (C2x + zMax * dc2x) / P2z + pKF2->cx;
@@ -882,7 +889,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
         const double absB = std::fabs((double)b);
         const bool bUseBand = absB > 1e-12 * std::sqrt((double)den);
 
-        int bestDist = TH_LOW;
+        int bestDist = INT_MAX;
         int bestDist2 = INT_MAX;
         int bestIdx2 = -1;
 
@@ -917,7 +924,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
 
                     const mcv::KeyPoint &kp2 = pKF2->mvKeysUn[idx2];
 
-                    if (!bStereo1 && !bStereo2) {
+                if (finiteEpipole && !bStereo1 && !bStereo2) {
                         const float distex = ex - kp2.pt.x;
                         const float distey = ey - kp2.pt.y;
                         if (distex * distex + distey * distey < epiDistTab[kp2.octave])
@@ -942,7 +949,9 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
             }
         }
 
-        if (bestIdx2 >= 0 && bestDist <= TH_LOW) {
+        // Keep the historical absolute triangulation gate separate from
+        // the genuine second-nearest distance (including singleton matches).
+        if (bestIdx2 >= 0 && bestDist <= ORB_MATCHER_TRIANGULATION_MAX_DISTANCE) {
             // 最优/次优比检验（NNRatio）过滤歧义匹配
             if (bestDist2 == INT_MAX || (float)bestDist <= (float)bestDist2 * ORB_MATCHER_NNRATIO_TRIANGULATION) {
                 vMatches12[idx1] = bestIdx2;
@@ -952,7 +961,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
                     float rot = kp1.angle - pKF2->mvKeysUn[bestIdx2].angle;
                     if (rot < 0.0f) rot += 360.0f;
                     int bin = round(rot * factor);
-                    if (bin == HISTO_LENGTH) bin = 0;
+                    if (bin == 360 / HISTO_LENGTH) bin = 0;
                     assert(bin >= 0 && bin < HISTO_LENGTH);
                     rotHist[bin].push_back(idx1);
                 }
@@ -1033,13 +1042,10 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
             continue;
         FuseItem it;
         it.pMP = pMP;
-        pMP->GetWorldPos(it.P);
-        pMP->GetNormal(it.N);
-        const float minDistance = pMP->GetMinDistanceInvariance();
-        const float maxDistance = pMP->GetMaxDistanceInvariance();
+        float minDistance, maxDistance;
+        pMP->GetTrackingSnapshot(it.P, it.N, it.maxDistance, minDistance, maxDistance);
         it.minInv = minDistance * minDistance;
         it.maxInv = maxDistance * maxDistance;
-        it.maxDistance = maxDistance;
         if(!pMP->GetDescriptor(it.desc))
             continue; // 无描述子的点无法参与融合
         s_items.push_back(it);
@@ -1063,7 +1069,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
         const float p3DcZ = R20*it.P.x + R21*it.P.y + R22*it.P.z + tz;
 
         // 深度必须为正
-        if(p3DcZ<0.0f)
+        if (!(p3DcZ > 0.f) || !std::isfinite(p3DcZ))
             continue;
 
         const float invz = 1.0f/p3DcZ;
@@ -1086,7 +1092,7 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
         const float dist3DSq = POx*POx + POy*POy + POz*POz;
 
         // 深度必须在图像的尺度金字塔内
-        if(dist3DSq < it.minInv || dist3DSq > it.maxInv)
+        if (!(dist3DSq > 0.f && dist3DSq >= it.minInv && dist3DSq <= it.maxInv))
             continue;
 
         const float dist3D = sqrt(dist3DSq);
@@ -1097,16 +1103,9 @@ int ORBmatcher::Fuse(KeyFrame *pKF, const vector<MapPoint *> &vpMapPoints, const
             continue;
 
         // PredictScale 内联（用快照的 maxDistance）
-        int nPredictedLevel = 0;
-        {
-            const std::vector<float>& scf = pKF->mvScaleFactors;
-            const int nLevels = (int)scf.size();
-            for(; nPredictedLevel < nLevels; ++nPredictedLevel)
-                if(it.maxDistance <= dist3D * scf[nPredictedLevel])
-                    break;
-            if(nPredictedLevel >= nLevels)
-                nPredictedLevel = nLevels - 1;
-        }
+        if (pKF->mvScaleFactors.empty()) continue;
+        const int nPredictedLevel = MapPoint::PredictScaleFromMaxDist(it.maxDistance, dist3D,
+                                      pKF->mvScaleFactors, int(pKF->mvScaleFactors.size()));
 
         // 在半径内搜索
         const float radius = th*pKF->mvScaleFactors[nPredictedLevel];
@@ -1731,7 +1730,7 @@ int ORBmatcher::SearchByProjection(Frame &CurrentFrame, const Frame &LastFrame, 
                         if(rot<0.0)
                             rot+=360.0f;
                         int bin = round(rot*factor);
-                        if(bin==HISTO_LENGTH)
+                        if(bin==360 / HISTO_LENGTH)
                             bin=0;
                         assert(bin>=0 && bin<HISTO_LENGTH);
                         rotHist[bin].push_back(bestIdx2);
@@ -1883,7 +1882,7 @@ int ORBmatcher::SearchByProjection(Frame &CurrentFrame, KeyFrame *pKF, const Map
                         if(rot<0.0)
                             rot+=360.0f;
                         int bin = round(rot*factor);
-                        if(bin==HISTO_LENGTH)
+                        if(bin==360 / HISTO_LENGTH)
                             bin=0;
                         assert(bin>=0 && bin<HISTO_LENGTH);
                         rotHist[bin].push_back(bestIdx2);

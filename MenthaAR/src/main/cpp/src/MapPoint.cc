@@ -482,13 +482,15 @@ void MapPoint::UpdateNormalAndDepth()
         return;
 
     mcv::Mat normal = mcv::Mat::zeros(3,1,MCV_32F);
+    size_t valid = 0;
     for(size_t i = 0; i < nSampledObservations; ++i)
     {
         const float nx = pos.x - cameraCenters[i].x;
         const float ny = pos.y - cameraCenters[i].y;
         const float nz = pos.z - cameraCenters[i].z;
         const float normSq = nx*nx + ny*ny + nz*nz;
-        if(normSq > 1e-12f) {
+        if(normSq > 1e-12f && std::isfinite(normSq)) {
+            ++valid;
             const float invNorm = 1.0f / sqrt(normSq);
             normal.at<float>(0) += nx * invNorm;
             normal.at<float>(1) += ny * invNorm;
@@ -496,6 +498,7 @@ void MapPoint::UpdateNormalAndDepth()
         }
     }
 
+    if (!valid) return;
     mcv::Point3f pRefOwi;
     pRefKF->GetCameraCenter(pRefOwi);
 
@@ -505,6 +508,8 @@ void MapPoint::UpdateNormalAndDepth()
     const float dist = sqrt(pcx*pcx + pcy*pcy + pcz*pcz);
 
     const int level = (refIdx < pRefKF->mvKeysUn.size()) ? pRefKF->mvKeysUn[refIdx].octave : 0;
+    if (!(dist > 0.f) || !std::isfinite(dist) || level < 0 || pRefKF->mnScaleLevels <= level ||
+        size_t(pRefKF->mnScaleLevels) > pRefKF->mvScaleFactors.size()) return;
     const float levelScaleFactor = pRefKF->mvScaleFactors[level];
     const int nLevels = pRefKF->mnScaleLevels;
 
@@ -512,7 +517,7 @@ void MapPoint::UpdateNormalAndDepth()
         unique_lock<mutex> lock3(mMutexPos);
         mfMaxDistance = dist*levelScaleFactor;
         mfMinDistance = mfMaxDistance/pRefKF->mvScaleFactors[nLevels-1];
-        mNormalVector = normal / static_cast<float>(nSampledObservations);
+        mNormalVector = normal / static_cast<float>(valid);
         mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*mfMinDistance, std::memory_order_relaxed);
         mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*mfMaxDistance, std::memory_order_relaxed);
     }
@@ -563,7 +568,7 @@ int MapPoint::PredictScale(const float &currentDist, Frame* pF)
     return PredictScaleFromMaxDist(maxDistance, currentDist, pF->mvScaleFactors, pF->mnScaleLevels);
 }
 
-void MapPoint::GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance)
+void MapPoint::GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance, float& minWindow, float& maxWindow)
 {
     // isInFrustum 需要位置、法向和 mfMaxDistance：一次加锁取出
     std::unique_lock<std::mutex> lock(mMutexPos);
@@ -574,6 +579,8 @@ void MapPoint::GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, floa
     normal.y = mNormalVector.at<float>(1);
     normal.z = mNormalVector.at<float>(2);
     maxDistance = mfMaxDistance;
+    minWindow = GetMinDistanceInvariance();
+    maxWindow = GetMaxDistanceInvariance();
 }
 
 void MapPoint::SetMapId(int id)
