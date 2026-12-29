@@ -60,6 +60,7 @@ public:
                                        const unsigned long nLoopKF=0, const bool bRobust = true);
     void static LocalBundleAdjustment(KeyFrame* pKF, bool *pbStopFlag, Map *pMap);
     void static LocalBundleAdjustment(KeyFrame* pKF, const std::atomic<bool> *pbStopFlag, Map *pMap);
+    // 位姿优化；loadedCoordinates 为真时纳入加载地图点。
     int static PoseOptimization(Frame* pFrame, bool loadedCoordinates = false);
 
     // 本质图优化：修正回环两侧位姿并更新地图

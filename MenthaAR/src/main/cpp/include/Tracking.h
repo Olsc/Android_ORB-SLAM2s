@@ -105,8 +105,6 @@ public:
     // 背景匹配分数（0-1），即使未完成PnP也能反映进入目标区域的可能性
     float GetRelocMatchScore() const { return mRelocMatchScore.load(); }
 
-    // 平滑对齐更新：减少单帧抖动
-
     // 为加载的地图点构建/重建缓存的参考描述符
     void BuildLoadedRefCache();
 
@@ -172,6 +170,7 @@ public:
     void ClearRelocCacheForMapSwitch();
 
 protected:
+    // 仅由跟踪线程在选定地图后更新平滑对齐变换。
     void SmoothAlignmentLocked(const mcv::Mat& transform, float scale, int inliers, float confidence);
 
     // 主跟踪函数。它与输入传感器无关。

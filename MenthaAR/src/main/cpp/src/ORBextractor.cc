@@ -1003,10 +1003,6 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
         const int wCell = ceil(width/nCols);
         const int hCell = ceil(height/nRows);
 
-        // Q16 reciprocal partition kept bit-for-bit: replacing it with exact
-        // division moved boundary keypoints between cells, which changed the
-        // sampled feature order and delayed initialization by 111 frames on
-        // test.mp4. The reciprocal mapping is self-consistent with its bounds.
         const uint32_t inv_wCell_q16 = (uint32_t)std::round(65536.0f * (1.0f / (float)wCell));
         const uint32_t inv_hCell_q16 = (uint32_t)std::round(65536.0f * (1.0f / (float)hCell));
         auto colOf = [&](int x_rel) {
@@ -1082,9 +1078,7 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
             }
         }
 
-        // Cache the exact covered range of every cell once per
-        // (length, cells, step). Bounds are still derived by scanning the same
-        // Q16 mapping, so the first frame and later frames are bit-identical.
+        // 按 (长度, 格数, 步长) 缓存各格覆盖范围，首次遇到该尺寸时扫描生成。
         struct AxisBounds { int length=0, cells=0, step=0; uint32_t inv=0; vector<int> lo, hi; };
         static thread_local vector<AxisBounds> colBoundsCache, rowBoundsCache;
         auto boundsFor = [](vector<AxisBounds>& cache, int length, int cells, int step) -> const AxisBounds* {

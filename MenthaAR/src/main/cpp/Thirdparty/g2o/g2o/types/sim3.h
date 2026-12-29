@@ -36,7 +36,6 @@ namespace g2o
 
   typedef  Matrix <double, 7, 1> Vector7d;
   typedef  Matrix <double, 7, 7> Matrix7d;
-  
 
   struct Sim3
   {
@@ -46,7 +45,6 @@ namespace g2o
     Quaterniond r;
     Vector3d t;
     double s;
-
 
 public:
     Sim3()
@@ -65,7 +63,6 @@ public:
       : r(Quaterniond(R)),t(t),s(s)
     {
     }
-
 
     Sim3(const Vector7d & update)
     {
@@ -94,12 +91,10 @@ public:
       
     }
 
-
     Sim3 inverse() const
     {
       return Sim3(r.conjugate(), r.conjugate()*((-1./s)*t), 1./s);
     }
-    
 
     double operator[](int i) const
     {
@@ -167,6 +162,5 @@ public:
   }
 
 } // end namespace
-
 
 #endif

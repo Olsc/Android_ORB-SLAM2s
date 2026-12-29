@@ -29,7 +29,7 @@
 
 namespace ORB_SLAM2 {
 
-// Nominal trials for independent draws of distinct indices within each sample.
+// 计算无放回独立抽样达到给定置信度所需的名义迭代次数。
 inline int RansacBudget(int n, int good, int sample, double confidence, int cap,
                         double safety = 1.) {
     if (sample <= 0 || good < sample || n < good || cap <= 1) return cap;

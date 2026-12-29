@@ -63,7 +63,7 @@ public:
 
 protected:
 
-    // Horn 闭式解，输入为 3 个对应点（每列一个点）
+    // Horn 闭式解，三点共线或尺度非正时返回 false。
     bool ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const double P2[3][SIM3_RANSAC_MIN_SET]);
 
     void CheckInliers();

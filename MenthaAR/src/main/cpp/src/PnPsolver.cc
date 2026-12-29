@@ -733,7 +733,7 @@ void PnPsolver::estimate_R_and_t(double R[3][3], double t[3])
     R[0][2] * R[1][1] * R[2][0] - R[0][1] * R[1][0] * R[2][2] - R[0][0] * R[1][2] * R[2][1];
 
   if (det < 0) {
-    // Flip the singular direction with the smallest singular value.
+    // 反射时翻转最小奇异值对应的奇异方向。
     for (int i=0;i<3;++i)
       for (int j=0;j<3;++j)
         R[i][j] -= 2.*abt_u[3*i+2]*abt_v[3*j+2];

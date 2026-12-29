@@ -94,7 +94,7 @@ static mcv::Mat ComposeAligned(const mcv::Mat &X, const mcv::Mat &S, float s)
     return Xs * S;
 }
 
-// 估计加载地图相对 SLAM 的尺度：同一关键点在两个世界下的相机系深度之比取中位数；配对不足时退化为两侧深度中位数之比
+// 用同一内点集的配对深度比值中位数估计加载地图与 SLAM 的尺度。
 static bool EstimateAlignScale(const mcv::Mat &Rcw, const mcv::Mat &tcw,
                                const std::vector<mcv::Point3f> &pts3d, const std::vector<int> &qIdx,
                                const std::vector<int> &inliers, const std::vector<float> &slamDepth,
@@ -130,7 +130,7 @@ static bool EstimateAlignScale(const mcv::Mat &Rcw, const mcv::Mat &tcw,
             return true;
         }
     }
-    // Unpaired depth medians describe different scene content.
+    // 仅使用同一内点集的配对深度比值估计尺度。
     return false;
 }
 
@@ -249,7 +249,6 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
     if (refDesc.empty())
         return;
 
-
     if(!refSnaps || !refMPs || refSnaps->empty() || refMPs->empty()) return;
     if(refSnaps->size() != refMPs->size() || refDesc.rows != (int)refMPs->size()) return;
 
@@ -332,7 +331,7 @@ void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
         }
     }
 
-    // Deduplicate before spending the binding budget.
+    // 先按投影误差排序去重，再消耗绑定预算。
     std::sort(candidates.begin(), candidates.end(), [](const BindCandidate& a, const BindCandidate& b) {
         return a.projErr != b.projErr ? a.projErr < b.projErr : a.refIdx < b.refIdx;
     });
@@ -922,7 +921,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
 
                     // 仅在最佳地图得票显著领先且内点数满足阈值时发布对齐结果
                     if (bestMapId != -1 && maxVote >= RELOC_MIN_INLIERS_FOR_ALIGN && (maxVote > secondMaxVote * RELOC_MAP_VOTE_MARGIN)) {
-                        // The tracking thread applies smoothing only after selecting this map.
+                        // 后台只发布候选，跟踪线程选定地图后再平滑更新。
                         PublishRelocAlignment(T_slam_from_map, alignScaleNow, inliersCnt, conf, ts, bestMapId);
                         alignedNow = true;
                     } else {
@@ -999,7 +998,7 @@ mcv::Mat Tracking::GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localMod
     std::unique_lock<std::mutex> lk(mMutexReloc);
     if(!mbHaveMapAlign || mT_slam_from_map.empty()) return TcwSlam.clone();
     if (localModel) {
-        // V_s S and S^-1 M_s must use the same alignment snapshot.
+        // 本地锚点模型与相机位姿共用对齐快照，模型按 S^-1 M_s 变换。
         mcv::Mat scaled = localModel->clone();
         for (int i=0; i<3; ++i) scaled.at<float>(i,3) *= mAlignScale;
         *localModel = mT_slam_from_map.inv() * scaled;
@@ -2837,8 +2836,7 @@ bool Tracking::Relocalization()
                             // 显式重置mvbOutlier为false，以便PoseOptimization可以优化所有匹配
                             mCurrentFrame.mvbOutlier = std::vector<bool>(mCurrentFrame.N, false);
 
-                            // PnP 已把解算定位在这批加载点所在坐标系，
-                            // 因此允许这些 mbFromLoadedMap 点进入位姿优化。
+                            // PnP 解算位于加载点坐标系，允许加载点参与位姿优化。
                             int nGood = Optimizer::PoseOptimization(&mCurrentFrame, true);
 
                             if(nGood >= TRACKING_POSE_OPT_MIN_INLIERS) {
@@ -3345,8 +3343,8 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     minY -= cellSize; maxY += cellSize;
     minZ -= cellSize; maxZ += cellSize;
 
-    // On an oversized extent, keep the existing full-search fallback (nCols=0).
-    // Check each axis against the remaining budget before any int conversion.
+    // 网格超出容量时保持 nCols=0 的全搜索回退。
+    // 逐轴校验剩余容量后再转 int，确保不溢出。
     long long budget = GRID_CELLS_HARD_CAP;
     auto dimension = [&](float extent) {
         const float cells = extent / cellSize;
@@ -3422,7 +3420,6 @@ void Tracking::LoadedMapGrid::GetCandidatesInSphere(const mcv::Point3f& center, 
 
     // 精确球形过滤：剔除包围盒内的冗余候选，预计算平方半径
     const float radiusSq = radius * radius;
-
 
     for(int sl = sMin; sl <= sMax; ++sl) {
         for(int r = rMin; r <= rMax; ++r) {

@@ -42,12 +42,10 @@ namespace g2o {
     public:
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
-
     protected:
 
       Quaterniond _r;
       Vector3d _t;
-
 
     public:
       SE3Quat(){
@@ -134,7 +132,6 @@ namespace g2o {
         return _r.coeffs()[i-3];
       }
 
-
       inline Vector7d toVector() const{
         Vector7d v;
         v[0]=_t(0);
@@ -173,8 +170,6 @@ namespace g2o {
         _t=Vector3d(v[0], v[1], v[2]);
       }
 
-
-
       Vector6d log() const {
       Vector6d res;
       const Vector3d w = lie::rotationLog(_r);
@@ -193,7 +188,6 @@ namespace g2o {
       {
         return _r*xyz + _t;
       }
-
 
       static SE3Quat exp(const Vector6d & update)
       {

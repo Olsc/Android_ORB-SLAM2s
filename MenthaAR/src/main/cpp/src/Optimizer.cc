@@ -512,7 +512,7 @@ struct PoseOptCache
         } while (rho < 0 && qmax < maxTrials);
 
         if (qmax == maxTrials || !(rho > 0.)) {
-            // pop() restores vertices only. Classify edges at the accepted pose.
+            // pop 只恢复顶点，分类前按已接受位姿重算边误差。
             ComputeActiveErrors();
             return false;
         }

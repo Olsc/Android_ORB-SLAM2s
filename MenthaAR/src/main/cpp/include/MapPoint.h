@@ -141,7 +141,7 @@ public:
     int PredictScale(const float &currentDist, Frame* pF);
     static int PredictScaleFromMaxDist(const float maxDistance, const float currentDist,
                                        const std::vector<float>& vScaleFactors, const int nLevels);
-    // 一次加锁取出位置、法向与最大距离（isInFrustum 用）
+    // 一次加锁取出位置、法向、最大距离与可见距离窗口。
     void GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance, float& minWindow, float& maxWindow);
     inline void SetNormalAndDepth(const mcv::Mat &normal, float minD, float maxD){
         std::lock_guard<std::mutex> lock(mMutexPos);
@@ -151,7 +151,7 @@ public:
         mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*minD, std::memory_order_relaxed);
         mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*maxD, std::memory_order_relaxed);
     }
-    // MAP1 stores the expanded visibility interval, not the raw scale limits.
+    // MAP1 保存展开后的可见距离窗口，不是原始尺度上下限。
     void RestoreDistanceWindow(const mcv::Mat& normal, float low, float high) {
         std::lock_guard<std::mutex> lock(mMutexPos);
         mNormalVector = normal.clone();

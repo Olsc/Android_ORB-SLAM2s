@@ -221,7 +221,6 @@ bool Sim3Solver::ComputeSim3(const double P1[3][SIM3_RANSAC_MIN_SET], const doub
 {
     // Horn 1987：单位四元数的绝对定向闭式解。全部在 double 中进行（原实现为 float 求和与 float 特征分解），
     // 结果以 float 写入 mR12i/mt12i/mT12i/mT21i 供外部使用，同时保留 double 版本给投影检验
-    // Squared sine between the two sides is independent of map scale.
     auto validTriangle = [](const double p[3][SIM3_RANSAC_MIN_SET]) {
         double a[3], b[3], aa=0, bb=0, area=0;
         for (int i=0;i<3;++i) {

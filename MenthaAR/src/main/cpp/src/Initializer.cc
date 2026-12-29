@@ -115,8 +115,7 @@ bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatc
     if (!(total > 0.f) || !std::isfinite(total)) return false;
     float RH = SH/total;
 
-    // Both models are already scored. Require each reconstruction to pass its
-    // own ambiguity, support, reprojection and parallax tests.
+    // H 和 F 均已完成评分，分别校验歧义、支撑、重投影和视差。
     const auto tryH = [&]() {
         return SH > 0 && !H.empty() && ReconstructH(vbMatchesInliersH,H,mK,R21,t21,
             vP3D,vbTriangulated,INITIALIZER_MIN_PARALLAX,INITIALIZER_MIN_TRIANGULATED);
@@ -149,7 +148,7 @@ void Initializer::FindHomography(vector<bool> &vbMatchesInliers, float &score, m
     vector<bool> vbCurrentInliers(N,false);
     float currentScore;
 
-    // Update the sampling budget only when the selected model changes.
+    // 仅当更优模型出现时更新采样预算。
     const double ransacProb = INITIALIZER_RANSAC_PROB;
     const int minSetSize = INITIALIZER_RANSAC_MIN_SET;
     int budget = mMaxIterations;

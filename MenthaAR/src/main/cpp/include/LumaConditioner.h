@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace ORB_SLAM2 {
-// Operates on the private half-resolution frame. Never writes into the IPC slot.
+// 处理私有半分辨率帧，不写入 IPC 共享内存输入槽。
 class LumaConditioner {
     std::vector<uint16_t> rows;
 
@@ -39,7 +39,7 @@ public:
         const int w=src.cols, h=src.rows;
         bool noisy=false;
         if (w>=64 && h>=64 && w==2*dst.cols && h==2*dst.rows) {
-            // Count mixed second differences instead of sorting for the median.
+            // 用混合二阶差分计数判定噪声，替代中位数排序。
             int count=0, rough=0, bright=0;
             for (int y=2; y<h-1; y+=16) {
                 const auto *p=src.ptr<uint8_t>(y), *q=src.ptr<uint8_t>(y+1);
@@ -62,7 +62,7 @@ public:
                 while (tail>=hist[hi]) tail-=hist[hi--];
                 const int span=hi-lo;
                 if (hi<136 && span>=8) {
-                    // Map before averaging. Clipping and rounding do not commute.
+                    // 先映射后做 2x2 平均，保持截断与舍入顺序。
                     const int gain=std::min(768,(192*256+span/2)/span);
                     uint8_t lut[256];
                     for (int i=0;i<256;++i)
@@ -72,7 +72,7 @@ public:
                         const uint8_t* __restrict b=src.ptr<uint8_t>(y+1);
                         uint8_t* __restrict out=dst.ptr<uint8_t>(y/2);
                         int x=0;
-                        // Four 2x2 blocks per step; integer sums stay bit-identical.
+                        // 每步处理四个 2x2 块，整数求和结果一致。
                         for (;x+8<=w;x+=8) {
                             const int s0=lut[a[x]]+lut[a[x+1]]+lut[b[x]]+lut[b[x+1]];
                             const int s1=lut[a[x+2]]+lut[a[x+3]]+lut[b[x+2]]+lut[b[x+3]];

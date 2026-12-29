@@ -477,7 +477,7 @@ int ORBmatcher::SearchForInitialization(Frame &F1, Frame &F2, vector<mcv::Point2
         if(level1>0)
             continue;
         if (minimum > 0) {
-            // At most one new match per remaining feature, before orientation rejection.
+            // 每个剩余特征最多新增一对匹配，用于提前判定初始化失败。
             if (remaining + nmatches < minimum) return -1;
             --remaining;
         }
@@ -949,8 +949,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
             }
         }
 
-        // Keep the historical absolute triangulation gate separate from
-        // the genuine second-nearest distance (including singleton matches).
+        // 绝对距离上限与最近/次佳比检验分离，保持既有匹配语义。
         if (bestIdx2 >= 0 && bestDist <= ORB_MATCHER_TRIANGULATION_MAX_DISTANCE) {
             // 最优/次优比检验（NNRatio）过滤歧义匹配
             if (bestDist2 == INT_MAX || (float)bestDist <= (float)bestDist2 * ORB_MATCHER_NNRATIO_TRIANGULATION) {

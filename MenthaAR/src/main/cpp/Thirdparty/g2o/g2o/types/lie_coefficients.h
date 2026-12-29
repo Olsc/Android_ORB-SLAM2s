@@ -5,7 +5,7 @@
 namespace g2o {
 namespace lie {
 inline Vector3d rotationLog(Quaterniond q) {
-    // Pick the short arc. At pi, q.vec() still carries the axis.
+    // 取短弧表示；pi 附近由四元数向量部恢复旋转轴。
     if (q.w() < 0) q.coeffs() *= -1.;
     const double n = q.vec().norm();
     if (n == 0.) return Vector3d::Zero();
@@ -17,13 +17,12 @@ inline Quaterniond rotationExp(const Vector3d& w, double angle) {
     return Quaterniond(std::cos(.5 * angle), f*w.x(), f*w.y(), f*w.z());
 }
 
-// Integral exp(u*(sigma I + [w]x)) du, u=0..1.
-// Reduce powers with [w]x^3 = -theta^2 [w]x.
+// 计算积分 exp(u*(sigma*I+[w]x)) du，利用 [w]x^3=-theta^2*[w]x 化简幂次。
 inline Matrix3d translationJacobian(const Vector3d& w, double theta, double sigma) {
     const double t2 = theta*theta, d = t2 + sigma*sigma;
     double a, b, c;
     if (d < .25) {
-        // Horner form of sum X^k/(k+1)! through k=15.
+        // 使用 Horner 展开计算到 k=15 的级数 sum(X^k/(k+1)!)。
         a = b = 0.;
         c = 1.;
         for (int k=16; k>=2; --k) {
