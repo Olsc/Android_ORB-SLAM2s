@@ -74,7 +74,7 @@ inline T Hypot(T a, T b)
 }
 
 // 单边 Jacobi SVD。At 为 n 行、每行 m 个元素（即 A 的转置），W 输出 n 个奇异值（降序），
-// Vt 为 n x n 的右奇异向量（行向量），n1 > 0 时 At 的前 n1 行被改写为左奇异向量（零奇异值处随机补全）。
+// Vt 可为空以跳过右奇异向量的累积。n1 > 0 时仍将左奇异向量写入 At 的前 n1 行。
 template <typename T>
 void JacobiSVD(T* At, size_t astep, T* W_out, T* Vt, size_t vstep, int m, int n, int n1, double minval, T eps)
 {
@@ -181,11 +181,11 @@ void JacobiSVD(T* At, size_t astep, T* W_out, T* Vt, size_t vstep, int m, int n,
         if (i != j)
         {
             std::swap(W[i], W[j]);
-            if (Vt)
-            {
+            if (n1 > 0)
                 for (k = 0; k < m; k++)
                     std::swap(At[i * astep + k], At[j * astep + k]);
-
+            if (Vt)
+            {
                 for (k = 0; k < n; k++)
                     std::swap(Vt[i * vstep + k], Vt[j * vstep + k]);
             }
@@ -195,7 +195,7 @@ void JacobiSVD(T* At, size_t astep, T* W_out, T* Vt, size_t vstep, int m, int n,
     for (i = 0; i < n; i++)
         W_out[i] = (T)W[i];
 
-    if (!Vt)
+    if (n1 == 0)
         return;
 
     Rng32 rng(0x12345678);

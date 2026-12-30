@@ -604,12 +604,10 @@ double PnPsolver::compute_pose(double R[3][3], double t[3])
     }
   }
 
-  double d[12], ut[12 * 12];
-  DMat MtM = {12, 12, mtm};
-  DMat D = {12, 1, d};
-  DMat Ut = {12, 12, ut};
-
-  SvdSquare(mtm, 12, d, ut, 0);
+  // MtM 对称，可直接作为转置工作区。EPnP 只读取 U 的末四列，跳过 V 的累积。
+  double d[12];
+  double* ut = mtm;
+  mcv::linalg::JacobiSVD(ut, 12, d, nullptr, 0, 12, 12, 12);
 
   double l_6x10[6 * 10], rho[6];
   DMat L_6x10 = {6, 10, l_6x10};

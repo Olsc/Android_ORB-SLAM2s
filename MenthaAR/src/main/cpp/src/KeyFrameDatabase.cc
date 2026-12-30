@@ -107,8 +107,6 @@ vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float mi
     list<pair<float,KeyFrame*> > lScoreAndMatch;
 
     {
-        unique_lock<mutex> lock(mMutex);
-
         if (pKF->mDescriptors.empty()) return vector<KeyFrame*>();
 
         // 使用瞬时 query matchables，而非 pKF->GetHBSTTree()；本函数对每个关键帧都会调用一次。
@@ -119,9 +117,8 @@ vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float mi
 
         // 只需要每个关键帧的匹配数，用计数遍历代替构造匹配向量（按 id 升序，顺序与内存地址无关）
         std::vector<std::pair<uint64_t, uint32_t>> matchCounts;
+        unique_lock<mutex> lock(mMutex);
         mpTree->matchCount(query_matchables, matchCounts, KFD_HBST_MATCH_LIMIT);
-
-        for (auto m : query_matchables) delete m;
 
         for (const auto& match_pair : matchCounts) {
             long unsigned int id = match_pair.first;
@@ -144,6 +141,8 @@ vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float mi
                 lScoreAndMatch.push_back(make_pair(score, pKFi));
             }
         }
+        lock.unlock();
+        for (auto m : query_matchables) delete m;
     }
 
     if(lScoreAndMatch.empty())
@@ -206,8 +205,6 @@ vector<KeyFrame*> KeyFrameDatabase::DetectRelocalizationCandidates(Frame *F)
     list<pair<float,KeyFrame*> > lScoreAndMatch;
 
     {
-        unique_lock<mutex> lock(mMutex);
-
         if (F->mDescriptors.empty()) return vector<KeyFrame*>();
 
         // 复用帧自身缓存的 HBST 树（重定位路径上已由 SearchByHBST 构建）；matchables 归树所有，调用方不得 delete
@@ -215,6 +212,7 @@ vector<KeyFrame*> KeyFrameDatabase::DetectRelocalizationCandidates(Frame *F)
         if (!treeQuery) return vector<KeyFrame*>();
 
         std::vector<std::pair<uint64_t, uint32_t>> matchCounts;
+        unique_lock<mutex> lock(mMutex);
         mpTree->matchCount(treeQuery->matchables(), matchCounts, KFD_HBST_MATCH_LIMIT);
 
         for (const auto& match_pair : matchCounts) {
