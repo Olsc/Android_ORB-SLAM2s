@@ -65,6 +65,7 @@
 #include "Common.h"
 #include "PnPsolver.h"
 #include "mcv/linalg.h"
+#include "mcv/decomp.h"
 #include "mcv/types.h"
 #include "mcv/mcv.h"
 #include <vector>
@@ -678,6 +679,44 @@ double PnPsolver::reprojection_error(const double R[3][3], const double t[3])
   return sum2 / number_of_correspondences;
 }
 
+// 在最终内点上做一次左乘 Gauss-Newton 更新，平移增量用相机坐标表示。
+bool PnPsolver::refine_planar_pose(const double R[3][3], const double t[3],
+                                   double nextR[3][3], double nextT[3])
+{
+    double H[36] = {}, step[6] = {}, cost = 0.;
+    for (int i = 0; i < number_of_correspondences; ++i) {
+        const double* p = pws + 3*i;
+        const double z = dot(R[2],p) + t[2];
+        if (!(z > 0.)) return false;
+        const double iz = 1./z;
+        const double x = (dot(R[0],p) + t[0])*iz, y = (dot(R[1],p) + t[1])*iz;
+        const double du = us[2*i] - (uc + fu*x), dv = us[2*i+1] - (vc + fv*y);
+        cost += du*du + dv*dv;
+        const double Ju[] = {-fu*x*y, fu*(1+x*x), -fu*y, fu*iz, 0., -fu*x*iz};
+        const double Jv[] = {-fv*(1+y*y), fv*x*y, fv*x, 0., fv*iz, -fv*y*iz};
+        for (int r = 0; r < 6; ++r) {
+            step[r] += Ju[r]*du + Jv[r]*dv;
+            for (int c = 0; c <= r; ++c)
+                H[6*r+c] += Ju[r]*Ju[c] + Jv[r]*Jv[c];
+        }
+    }
+    for (int r = 0; r < 6; ++r) {
+        H[6*r+r] *= 1. + 1e-6;
+        for (int c = 0; c < r; ++c) H[6*c+r] = H[6*r+c];
+    }
+    if (!mcv::linalg::LUSolve(H,6,6,step,1,1)) return false;
+    for (double v : step) if (!std::isfinite(v)) return false;
+    mcv::Mat dR;
+    mcv::Rodrigues(mcv::Mat(3,1,MCV_64F,step),dR);
+    for (int i = 0; i < 3; ++i) {
+        const double* row = dR.ptr<double>(i);
+        nextT[i] = dot(row,t) + step[3+i];
+        for (int j = 0; j < 3; ++j)
+            nextR[i][j] = row[0]*R[0][j] + row[1]*R[1][j] + row[2]*R[2][j];
+    }
+    return reprojection_error(nextR,nextT) < cost / number_of_correspondences;
+}
+
 void PnPsolver::estimate_R_and_t(double R[3][3], double t[3])
 {
   double pc0[3], pw0[3];
@@ -1180,12 +1219,12 @@ bool PnPsolver::SolveEpnpRansac(const vector<mcv::Point3f> &pts3d, const vector<
         return goodCount;
     };
     vector<uint8_t> mask(count);
-    auto finish = [&]() {
-        if (classify(R,t,mask) < modelPoints) return false;
+    auto finish = [&](int good) {
+        if (good < modelPoints) return false;
         for (int i=0;i<count;++i) if (mask[i]) inliers.push_back(i);
         return true;
     };
-    if (count == modelPoints) return SolveEpnp(pts3d,pts2d,R,t) && finish();
+    if (count == modelPoints) return SolveEpnp(pts3d,pts2d,R,t) && finish(classify(R,t,mask));
     mcv::Rng32 rng(~(uint64_t)0);
 
     vector<mcv::Point3f> s3(modelPoints);
@@ -1230,16 +1269,34 @@ bool PnPsolver::SolveEpnpRansac(const vector<mcv::Point3f> &pts3d, const vector<
     if(maxGoodCount <= 0)
         return false;
 
-    // 内点集合上再求一次（EPnP 模式无额外非线性精化）
+    // 内点集合上再求一次
     vector<mcv::Point3f> in3;
     vector<mcv::Point2f> in2;
+    in3.reserve(maxGoodCount);
+    in2.reserve(maxGoodCount);
     for(int i = 0; i < count; i++) {
         if(bestMask[i]) {
             in3.push_back(pts3d[i]);
             in2.push_back(pts2d[i]);
         }
     }
-    return SolveEpnp(in3, in2, R, t) && finish();
+    if (!SolveEpnp(in3, in2, R, t)) return false;
+    int good = classify(R,t,mask);
+    // 复用 EPnP 的 PCA 控制点。最薄方向标准差低于主轴的 1% 才精化。
+    if (maxGoodCount >= 6 && dist2(cws[0],cws[3]) < 1e-4*dist2(cws[0],cws[1])) {
+        double nextR[3][3], nextT[3];
+        if (refine_planar_pose(R,t,nextR,nextT)) {
+            const int refined = classify(nextR,nextT,bestMask);
+            if (refined < good) return finish(good);
+            mask.swap(bestMask);
+            good = refined;
+            for (int i = 0; i < 3; ++i) {
+                t[i] = nextT[i];
+                std::copy(nextR[i],nextR[i]+3,R[i]);
+            }
+        }
+    }
+    return finish(good);
 }
 
 } // namespace ORB_SLAM2

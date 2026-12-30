@@ -94,6 +94,19 @@ static mcv::Mat ComposeAligned(const mcv::Mat &X, const mcv::Mat &S, float s)
     return Xs * S;
 }
 
+// ComposeAligned 的逆运算。先消去右侧刚体变换，再还原相机平移的单位。
+static mcv::Mat LocalPoseFromMap(const mcv::Mat& mapPose, const mcv::Mat& alignment, float scale)
+{
+    if (alignment.empty() || !(scale > 0.f) || !std::isfinite(scale)) return {};
+    mcv::Mat pose = mapPose * alignment.inv();
+    for (int r = 0; r < 3; ++r) {
+        pose.at<float>(r,3) /= scale;
+        for (int c = 0; c < 4; ++c)
+            if (!std::isfinite(pose.at<float>(r,c))) return {};
+    }
+    return pose;
+}
+
 // 用同一内点集的配对深度比值中位数估计加载地图与 SLAM 的尺度。
 static bool EstimateAlignScale(const mcv::Mat &Rcw, const mcv::Mat &tcw,
                                const std::vector<mcv::Point3f> &pts3d, const std::vector<int> &qIdx,
@@ -1394,34 +1407,25 @@ void Tracking::Track()
 
 void Tracking::MonocularInitialization()
 {
-
-    if(!mpInitializer)
-    {
-        // 设置参考帧
-        if(mCurrentFrame.mvKeys.size()>INITIALIZER_MIN_TRACKED_POINTS)
-        {
-            mInitialFrame = Frame(mCurrentFrame);
-            mLastFrame = Frame(mCurrentFrame);
-            mvbPrevMatched.resize(mCurrentFrame.mvKeysUn.size());
-            for(size_t i=0; i<mCurrentFrame.mvKeysUn.size(); i++)
-                mvbPrevMatched[i]=mCurrentFrame.mvKeysUn[i].pt;
-
-            mpInitializer.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
-
-            fill(mvIniMatches.begin(),mvIniMatches.end(),-1);
-
-            return;
-        }
+    if((int)mCurrentFrame.mvKeys.size()<=INITIALIZER_MIN_TRACKED_POINTS) {
+        mpInitializer.reset();
+        return;
+    }
+    auto useCurrentReference = [&]() {
+        mInitialFrame = Frame(mCurrentFrame);
+        mLastFrame = Frame(mCurrentFrame);
+        mvbPrevMatched.resize(mCurrentFrame.mvKeysUn.size());
+        for(size_t i=0; i<mCurrentFrame.mvKeysUn.size(); ++i)
+            mvbPrevMatched[i]=mCurrentFrame.mvKeysUn[i].pt;
+        mpInitializer.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
+        mvIniMatches.clear();
+    };
+    if(!mpInitializer) {
+        useCurrentReference();
+        return;
     }
     else
     {
-        // 尝试初始化
-        if((int)mCurrentFrame.mvKeys.size()<=INITIALIZER_MIN_TRACKED_POINTS)
-        {
-            mpInitializer.reset();
-            fill(mvIniMatches.begin(),mvIniMatches.end(),-1);
-            return;
-        }
 
         // 查找对应点
         ORBmatcher matcher(ORB_MATCHER_NNRATIO_MOTION,true);
@@ -1430,7 +1434,8 @@ void Tracking::MonocularInitialization()
         // 检查是否有足够的对应点
         if(nmatches<TRACKING_INIT_MIN_MATCHES)
         {
-            mpInitializer.reset();
+            // 旧参考失配，当前帧已有足够特征，下一帧即可尝试匹配。
+            useCurrentReference();
             return;
         }
 
@@ -1448,13 +1453,7 @@ void Tracking::MonocularInitialization()
             if(validCount > 0 && (distSum / validCount) < INITIALIZER_MIN_PARALLAX_PX) {
                 // 视差不足时继续等待。参考帧超过 60 帧后，用当前帧更新初始化参考。
                 if(mCurrentFrame.mnId - mInitialFrame.mnId > 60) {
-                    mInitialFrame = Frame(mCurrentFrame);
-                    mLastFrame = Frame(mCurrentFrame);
-                    mvbPrevMatched.resize(mCurrentFrame.mvKeysUn.size());
-                    for(size_t i=0; i<mCurrentFrame.mvKeysUn.size(); i++)
-                        mvbPrevMatched[i]=mCurrentFrame.mvKeysUn[i].pt;
-                    mpInitializer.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
-                    fill(mvIniMatches.begin(),mvIniMatches.end(),-1);
+                    useCurrentReference();
                 }
                 return; // 视差不足，等待相机移动出充足基线
             }
@@ -2722,6 +2721,7 @@ bool Tracking::Relocalization()
     if(!bMatch)
     {
         // 尝试使用已加载/扫描的参考缓存进行降级重定位
+        bool loadedRefs;
         // 检查缓存树是否可用
         std::shared_ptr<HBSTTree> pTree;
         mcv::Mat refDesc;
@@ -2734,6 +2734,7 @@ bool Tracking::Relocalization()
             refDesc = mRefDesc;
             refMPs = mpRefIdxToMP;
             refSnaps = mpRefSnapshots;
+            loadedRefs = mRefHasLoaded;
         }
 
         // 连续丢失时降频执行 HBST 兜底匹配
@@ -2784,11 +2785,27 @@ bool Tracking::Relocalization()
                         bool ok = SolveMapPnP(f3d, f2d, fr, *refSnaps, K, R, tvec, inliers, solvedMap);
 
                         if(ok && inliers.size() >= RELOC_MIN_INLIERS_FOR_ALIGN) {
+                            // 只有尚未建立局部坐标系时，才能直接以加载地图作为世界系。
+                            mcv::Mat alignment;
+                            float scale = 1.f;
+                            if (loadedRefs) {
+                                const bool hasLocal = mpReferenceKF || mpMap->KeyFramesInMap() != 0 ||
+                                    mpMap->MapPointsInMap() > mpMap->GetLoadedMapMPCount();
+                                std::unique_lock<std::mutex> lk(mMutexReloc);
+                                if (mbHaveMapAlign && mnCurrentMapId.load() == solvedMap) {
+                                    if (mT_slam_from_map.empty()) return false;
+                                    alignment = mT_slam_from_map.clone();
+                                    scale = mAlignScale;
+                                } else if (hasLocal) {
+                                    // 单帧 PnP 无法恢复两张独立单目地图之间的尺度。
+                                    return false;
+                                }
+                            }
                             mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
                             R.copyTo(Tcw.rowRange(0,3).colRange(0,3));
                             tvec.copyTo(Tcw.rowRange(0,3).col(3));
 
-                            Tcw.copyTo(mCurrentFrame.mTcw);
+                            mCurrentFrame.SetPose(Tcw);
 
                             // 初始化地图点匹配为空
                             mCurrentFrame.mvpMapPoints = std::vector<MapPoint*>(mCurrentFrame.N, nullptr);
@@ -2811,7 +2828,7 @@ bool Tracking::Relocalization()
                             mCurrentFrame.mvbOutlier = std::vector<bool>(mCurrentFrame.N, false);
 
                             // PnP 解算位于加载点坐标系，允许加载点参与位姿优化。
-                            int nGood = Optimizer::PoseOptimization(&mCurrentFrame, true);
+                            int nGood = Optimizer::PoseOptimization(&mCurrentFrame, loadedRefs);
 
                             if(nGood >= TRACKING_POSE_OPT_MIN_INLIERS) {
                                 for(int io=0; io<mCurrentFrame.N; io++) {
@@ -2820,7 +2837,11 @@ bool Tracking::Relocalization()
                                     }
                                 }
 
-                                {
+                                if (!alignment.empty()) {
+                                    mcv::Mat local = LocalPoseFromMap(mCurrentFrame.mTcw, alignment, scale);
+                                    if (local.empty()) return false;
+                                    mCurrentFrame.SetPose(local);
+                                } else if (loadedRefs) {
                                     std::unique_lock<std::mutex> lk(mMutexReloc);
                                     if (solvedMap >= 0) mnCurrentMapId = solvedMap;
                                     mbHaveMapAlign = true;

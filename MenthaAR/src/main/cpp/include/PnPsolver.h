@@ -96,6 +96,7 @@ class PnPsolver {
               const double Rest[3][3],  const double test[3]);
 
   double reprojection_error(const double R[3][3], const double t[3]);
+  bool refine_planar_pose(const double R[3][3], const double t[3], double nextR[3][3], double nextT[3]);
 
   void choose_control_points(void);
   void compute_barycentric_coordinates(void);

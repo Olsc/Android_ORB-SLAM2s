@@ -445,9 +445,7 @@ struct PoseOptCache
     // 对应本工程改版的 OptimizationAlgorithmLevenberg::solve；返回 false 表示终止
     bool LevenbergIteration(int iteration)
     {
-        // 同一轮内只有接受的新位姿会进入下一次迭代，此时活动边误差已计算。
-        // 新一轮会改变活动集合并重置顶点，因此首步仍须完整计算。
-        if (iteration == 0) ComputeActiveErrors();
+        // 首步误差已在筛选活动边时计算，后续复用上一次接受的投影。
         double currentChi = ActiveRobustChi2();
         if (!std::isfinite(currentChi)) return false;
         double tempChi = currentChi;
@@ -608,12 +606,18 @@ int Optimizer::PoseOptimization(Frame *pFrame, bool loadedCoordinates)
     for(size_t it=0; it<POSE_OPT_PASSES; it++)
     {
         cache.v->setEstimate(Converter::toSE3Quat(pFrame->mTcw));
-        // 活动边：等级为 0 的边，保持插入顺序；无活动边时与 g2o 一样没有活动顶点
+        // 只在每轮起点剔除无效观测。LM 试探步保持相同边集，跨过相机平面的步仍会被拒绝。
         cache.active.clear();
-        for(size_t k=0; k<nEdges; k++)
-            if(cache.edges[k]->level() == 0)
-                cache.active.push_back(cache.edges[k]);
-        if(cache.active.empty())
+        for(size_t k=0; k<nEdges; k++) {
+            PoseOptEdge* e = cache.edges[k];
+            if(e->level() != 0) continue;
+            e->computeError();
+            if(e->positiveDepth && std::isfinite(e->error()[0]) && std::isfinite(e->error()[1]))
+                cache.active.push_back(e);
+            else
+                pFrame->mvbOutlier[cache.vnIndexEdge[k]] = true;
+        }
+        if(cache.active.size() < POSE_OPT_MIN_CORRESPONDENCES)
             return 0;
         for(int iter=0; iter<its[it]; iter++)
         {
