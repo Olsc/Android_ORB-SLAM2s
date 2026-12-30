@@ -214,24 +214,41 @@ public class SlamService extends Service {
 
         @Override
         public boolean attachFrameBuffer(ParcelFileDescriptor pfd, int size) {
-            if (nativeHelper == null || pfd == null || size <= 0) return false;
-            try {
-                if (framePfd != null) {
-                    try {
-                        framePfd.close();
-                    } catch (Exception ignored) {}
+            if (pfd == null) return false;
+            // 和帧处理、姿态发布共用队列，旧映射上的任务先完成再换缓冲。
+            FutureTask<Boolean> attach = new FutureTask<Boolean>(() -> {
+                if (nativeHelper == null || size <= 0 ||
+                        !nativeHelper.attachFrameBuffer(pfd.getFd(), size)) return false;
+                synchronized (poseFusion) {
+                    publishedPoseSeq = 0;
                 }
+                closeQuietly(framePfd);
                 framePfd = pfd;
-                return nativeHelper.attachFrameBuffer(pfd.getFd(), size);
-            } catch (Exception e) {
-                Log.e(TAG, "attachFrameBuffer 异常: " + e.getMessage());
-                return false;
+                return true;
+            });
+            if (!postTask(attach)) attach.cancel(false);
+            boolean interrupted = false;
+            try {
+                for (;;) {
+                    try {
+                        if (attach.get()) return true;
+                        break;
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+            } catch (ExecutionException | CancellationException e) {
+                Log.w(TAG, "共享缓冲绑定失败", e);
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt();
             }
+            closeQuietly(pfd);
+            return false;
         }
 
         @Override
         public void processFrame(int seq, int bufIndex, int width, int height) {
-            if (nativeHelper == null || framePfd == null || width <= 0 || height <= 0) return;
+            if (nativeHelper == null || width <= 0 || height <= 0) return;
             final long received = android.os.SystemClock.elapsedRealtimeNanos();
             postTask(() -> processFrameInternal(seq, bufIndex, width, height, received));
         }
@@ -477,6 +494,7 @@ public class SlamService extends Service {
     }
 
     private void processFrameInternal(int seq, int bufIndex, int w, int h, long captureTimeNs) {
+        if (framePfd == null || nativeHelper == null) return;
         boolean processed = false;
         try {
             // 原生引擎处理图像，再由发布阶段写入最终位姿和完成序号。

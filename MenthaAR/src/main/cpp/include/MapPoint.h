@@ -58,6 +58,7 @@ class Frame;
 
 class MapPoint
 {
+    friend class Map;
 public:
     MapPoint(const mcv::Mat &Pos, KeyFrame* pRefKF, Map* pMap);
     MapPoint(const mcv::Mat &Pos,  Map* pMap, Frame* pFrame, const int &idxF);
@@ -88,6 +89,8 @@ public:
 
     void AddObservation(KeyFrame* pKF,size_t idx);
     void EraseObservation(KeyFrame* pKF);
+    // 仅在建图、回环、重定位线程已静止时用于迁移已加载点。
+    void DetachLoadedObservations();
 
     int GetIndexInKeyFrame(KeyFrame* pKF);
     bool IsInKeyFrame(KeyFrame* pKF);

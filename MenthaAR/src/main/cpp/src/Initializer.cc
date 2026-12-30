@@ -626,9 +626,8 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
     mcv::Mat invK = K.inv();
     mcv::Mat A = invK*H21*K;
 
-    mcv::Mat U,w,Vt,V;
+    mcv::Mat U,w,Vt;
     mcv::SVD::compute(A,w,U,Vt,mcv::SVD::FULL_UV);
-    V=Vt.t();
 
     float s = mcv::determinant(U)*mcv::determinant(Vt);
 
@@ -649,10 +648,9 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
     const float d1sq_m_d3sq = d1sq - d3sq; // d1²-d3² 在多处使用
     if (!(d1sq_m_d3sq > 0.f) || !std::isfinite(d1sq)) return false;
 
-    vector<mcv::Mat> vR, vt, vn;
+    vector<mcv::Mat> vR, vt;
     vR.reserve(8);
     vt.reserve(8);
-    vn.reserve(8);
 
     // n'=[x1 0 x3] 4种可能性 e1=e3=1, e1=1 e3=-1, e1=-1 e3=1, e1=e3=-1
     float aux1 = sqrt((d1sq-d2sq)/d1sq_m_d3sq);
@@ -687,16 +685,6 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
         const double length = mcv::norm(t);
         if (!(length > 0.) || !std::isfinite(length)) return false;
         vt.push_back(t/length);
-
-        mcv::Mat np(3,1,MCV_32F);
-        np.at<float>(0)=x1[i];
-        np.at<float>(1)=0;
-        np.at<float>(2)=x3[i];
-
-        mcv::Mat n = V*np;
-        if(n.at<float>(2)<0)
-            n=-n;
-        vn.push_back(n);
     }
 
     // 情况 d'=-d2
@@ -727,16 +715,6 @@ bool Initializer::ReconstructH(vector<bool> &vbMatchesInliers, mcv::Mat &H21, mc
         const double length = mcv::norm(t);
         if (!(length > 0.) || !std::isfinite(length)) return false;
         vt.push_back(t/length);
-
-        mcv::Mat np(3,1,MCV_32F);
-        np.at<float>(0)=x1[i];
-        np.at<float>(1)=0;
-        np.at<float>(2)=x3[i];
-
-        mcv::Mat n = V*np;
-        if(n.at<float>(2)<0)
-            n=-n;
-        vn.push_back(n);
     }
 
     int bestGood = 0;
@@ -961,9 +939,9 @@ int Initializer::CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv:
 
     if(nGood>0)
     {
-        sort(vCosParallax.begin(),vCosParallax.end());
 
         size_t idx = min(INITIALIZER_PARALLAX_PERCENTILE,int(vCosParallax.size()-1));
+        std::nth_element(vCosParallax.begin(), vCosParallax.begin()+idx, vCosParallax.end());
         parallax = acos(vCosParallax[idx])*180/MCV_PI;
     }
     else

@@ -54,15 +54,15 @@
 namespace ORB_SLAM2
 {
 
-void Optimizer::GlobalBundleAdjustemnt(Map* pMap, int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust)
+void Optimizer::GlobalBundleAdjustemnt(Map* pMap, int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust, const std::atomic<bool>* cancel)
 {
     vector<KeyFrame*> vpKFs = pMap->GetAllKeyFrames();
     vector<MapPoint*> vpMP = pMap->GetAllMapPoints();
-    BundleAdjustment(vpKFs,vpMP,nIterations,pbStopFlag, nLoopKF, bRobust);
+    BundleAdjustment(vpKFs,vpMP,nIterations,pbStopFlag, nLoopKF, bRobust, cancel);
 }
 
 void Optimizer::BundleAdjustment(const vector<KeyFrame *> &vpKFs, const vector<MapPoint *> &vpMP,
-                                 int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust)
+                                 int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust, const std::atomic<bool>* cancel)
 {
     // 空优化保护：无关键帧或无地图点时直接返回
     if(vpKFs.empty() || vpMP.empty())
@@ -81,6 +81,7 @@ void Optimizer::BundleAdjustment(const vector<KeyFrame *> &vpKFs, const vector<M
     g2o::OptimizationAlgorithmLevenberg* solver = new g2o::OptimizationAlgorithmLevenberg(solver_ptr);
     optimizer.setAlgorithm(solver);
 
+    optimizer.setAtomicStopFlag(cancel);
     if(pbStopFlag)
         optimizer.setForceStopFlag(pbStopFlag);
 
@@ -444,7 +445,9 @@ struct PoseOptCache
     // 对应本工程改版的 OptimizationAlgorithmLevenberg::solve；返回 false 表示终止
     bool LevenbergIteration(int iteration)
     {
-        ComputeActiveErrors();
+        // 同一轮内只有接受的新位姿会进入下一次迭代，此时活动边误差已计算。
+        // 新一轮会改变活动集合并重置顶点，因此首步仍须完整计算。
+        if (iteration == 0) ComputeActiveErrors();
         double currentChi = ActiveRobustChi2();
         if (!std::isfinite(currentChi)) return false;
         double tempChi = currentChi;

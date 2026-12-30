@@ -48,6 +48,7 @@
 #include <vector>
 #include <cstring>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <sched.h>
 
@@ -89,7 +90,7 @@ std::mutex gMapDataMutex;
 
 // SLAM 系统指针与运行状态同步
 static std::mutex gSlamPtrLock; // 仅保护 slamSys 指针(极短临界区)
-static std::atomic<int> gProcessingFrames{0}; // 正在处理的帧数(用于写操作协调)
+static int gProcessingFrames = 0; // 正在处理的帧数(用于写操作协调)
 static std::condition_variable gCvProcessingFrames; // gProcessingFrames 归零时通知写操作
 static std::mutex gTcwLock; // 保护 Tcw 缓存
 static mcv::Mat gCachedTcw; // 线程安全的 Tcw 缓存
@@ -429,7 +430,7 @@ void LoadPlaneAndArInfo(const std::string& filename, int mapId)
 // 按实际相机帧尺寸重算 SLAM 内参(兼容横/竖屏输入)，定义见后文 initSLAM
 void updateScaledIntrinsics(int cameraWidth, int cameraHeight);
 
-int processImage(mcv::Mat& image, mcv::Mat& outputImage, int statusBuf[])
+static int processImage(ORB_SLAM2::System* currentSlamSys, mcv::Mat& image)
 {
     VT_PROFILE_FUNCTION();
     timeStamp += 1.0 / ORB_SLAM2::SYSTEM_FPS;
@@ -462,54 +463,15 @@ int processImage(mcv::Mat& image, mcv::Mat& outputImage, int statusBuf[])
              imgSmall.cols, imgSmall.rows, fx, fy, cx, cy);
     }
 
-    ORB_SLAM2::System* currentSlamSys = nullptr;
+    mcv::Mat localTcw = currentSlamSys->TrackMonocular(imgSmall, timeStamp);
+    status = currentSlamSys->GetTrackingState();
     {
-        std::lock_guard<std::mutex> _ptrLock(gSlamPtrLock);
-        currentSlamSys = slamSys;
-        if (currentSlamSys)
-            gProcessingFrames.fetch_add(1, std::memory_order_relaxed);
+        std::lock_guard<std::mutex> lock(gTcwLock);
+        gCachedTcw = localTcw;
     }
-
-    // RAII 帧引用：函数返回时递减计数并唤醒等待的写操作(LoadMap 等)，保证 slamSys 存活
-    const bool bHoldsFrameRef = (currentSlamSys != nullptr);
-    struct FrameRefGuard {
-        const bool armed;
-        explicit FrameRefGuard(bool a) : armed(a) {}
-        ~FrameRefGuard() {
-            if (armed) {
-                gProcessingFrames.fetch_sub(1, std::memory_order_release);
-                gCvProcessingFrames.notify_all();
-            }
-        }
-    } frameRefGuard(bHoldsFrameRef);
-
-    // 使用线程局部 Tcw，全局 Tcw 只作只读快照
-    mcv::Mat localTcw;
-    if(currentSlamSys) {
-        localTcw = currentSlamSys->TrackMonocular(imgSmall, timeStamp);
-        int localStatus = currentSlamSys->GetTrackingState();
-
-        {
-            std::lock_guard<std::mutex> _tcwLock(gTcwLock);
-            gCachedTcw = localTcw; // TrackMonocular 已返回独立副本，此后只读
-        }
-        {
-            std::lock_guard<std::mutex> _mpLock(gMapPointsMutex);
-            vMPs = currentSlamSys->GetTrackedMapPoints();
-        }
-
-        status = localStatus;
-    } else {
-        {
-            std::lock_guard<std::mutex> _tcwLock(gTcwLock);
-            gCachedTcw = mcv::Mat();
-        }
-        status = 0;
-    }
-
-    // 使用锁内快照 currentSlamSys(持有帧引用计数期间对象保证存活)
-    if(!currentSlamSys) {
-        return status;
+    {
+        std::lock_guard<std::mutex> lock(gMapPointsMutex);
+        vMPs = currentSlamSys->GetTrackedMapPoints();
     }
 
     // 检查是否切换了地图
@@ -687,7 +649,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_loadMapWithId(JNIEnv *env, jobject insta
 
     std::unique_lock<std::mutex> lock(gSlamPtrLock);
     gCvProcessingFrames.wait(lock, []{
-        return gProcessingFrames.load(std::memory_order_acquire) == 0;
+        return gProcessingFrames == 0;
     });
     if (!slamSys || !slamSys->LoadMap(filename, mapId, append)) return JNI_FALSE;
 
@@ -881,6 +843,9 @@ Java_com_orb_slam2s_slamar_NativeHelper_isPointCloudDisplayEnabled(JNIEnv *env, 
 #define POSE_BUF_FUSED 51
 #define POSE_BUF_FLOATS 99
 static float* gPoseBuf = nullptr;
+static bool gPendingPose = false;
+static float gPendingCloud[SH_POINTCLOUD_MAX_BYTES / sizeof(float)];
+static int gPendingCloudBytes = 0;
 static int32_t gPendingDoneSeq = 0; // 本帧处理完成后待发布的序号，由 nativePublishArPose 写入 SLAM_DONE_SEQ
 
 static void* gSharedFramePtr = nullptr;
@@ -938,7 +903,8 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativePublishArPose(
 {
     // attach（Binder 线程重映射）与 detach（onDestroy）会 munmap 旧映射，写映射必须持同一把锁
     std::lock_guard<std::mutex> lock(gSharedFrameLock);
-    if (!gSharedFramePtr) return;
+    if (!gSharedFramePtr || !gPendingPose) return;
+    gPendingPose = false;
 
     const float* src = nullptr;
     float rawFallback[48];
@@ -956,9 +922,9 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativePublishArPose(
 
     // seqlock：序号为奇数表示正在写，读端遇到奇数或前后序号不同就重读。
     // 跟踪状态、绘制标志、地图 id 与 MVP 在同一窗口内发布，读到的是同帧状态与位姿。
-    volatile int32_t* mvpSeq = shIntPtr(SH_OFF_MVP_SEQ);
-    const int32_t s = *mvpSeq;
-    *mvpSeq = s + 1;
+    int32_t* mvpSeq = shIntPtr(SH_OFF_MVP_SEQ);
+    const uint32_t s = static_cast<uint32_t>(__atomic_load_n(mvpSeq, __ATOMIC_RELAXED)) & ~1u;
+    __atomic_store_n(mvpSeq, s + 1, __ATOMIC_RELAXED);
     std::atomic_thread_fence(std::memory_order_release);
     float* mvp = shFloatPtr(SH_OFF_MVP);
     memcpy(mvp, src, 48 * sizeof(float));
@@ -966,12 +932,15 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativePublishArPose(
     *shIntPtr(SH_OFF_TRACKING_STATE) = gRawTrackingState.load(std::memory_order_relaxed);
     *shIntPtr(SH_OFF_DRAW_FLAG) = drawFinal ? 1 : 0;
     *shIntPtr(SH_OFF_ACTIVE_MAP_ID) = gRawActiveMapId.load(std::memory_order_relaxed);
-    std::atomic_thread_fence(std::memory_order_release);
-    *mvpSeq = s + 2;
-
-    // SLAM_DONE_SEQ 在窗口后推进，读端拿到的 frameId 可能比矩阵快照领先一帧。
+    if (gPendingCloudBytes) memcpy(shFloatPtr(shPointCloudOffset()), gPendingCloud, gPendingCloudBytes);
+    *shIntPtr(SH_OFF_POINTCLOUD_BYTES) = gPendingCloudBytes;
+    auto* cloudSeq = shIntPtr(SH_OFF_POINTCLOUD_SEQ);
+    *cloudSeq = static_cast<uint32_t>(*cloudSeq) + 1u;
+    // 完成序号和姿态必须属于同一个读快照，最后才允许读端接受。
     std::atomic_thread_fence(std::memory_order_release);
     *reinterpret_cast<volatile int32_t*>(shIntPtr(SH_OFF_SLAM_DONE_SEQ)) = gPendingDoneSeq;
+    std::atomic_thread_fence(std::memory_order_release);
+    __atomic_store_n(mvpSeq, s + 2, __ATOMIC_RELEASE);
 }
 
 JNIEXPORT jboolean JNICALL
@@ -979,27 +948,26 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativeAttachFrameBuffer(
     JNIEnv* env, jobject instance, jint fd, jint size)
 {
     std::lock_guard<std::mutex> lock(gSharedFrameLock);
-    if (gSharedFramePtr) {
-        munmap(gSharedFramePtr, gSharedFrameSize);
-        gSharedFramePtr = nullptr;
-        gSharedFrameSize = 0;
-        gSharedW = gSharedH = 0;
-    }
-    if (fd < 0 || size <= 0) return JNI_FALSE;
-
+    if (fd < 0 || size < SH_HEADER_SIZE + SH_POINTCLOUD_MAX_BYTES) return JNI_FALSE;
+    struct stat st{};
+    if (fstat(fd, &st) != 0 || (S_ISREG(st.st_mode) && st.st_size < size)) return JNI_FALSE;
     void* mappedPtr = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (mappedPtr == MAP_FAILED) {
-        LOGE("nativeAttachFrameBuffer: mmap 映射内存失败");
+    if (mappedPtr == MAP_FAILED) return JNI_FALSE;
+    const auto* header = static_cast<const int32_t*>(mappedPtr);
+    const int w = header[SH_OFF_FRAME_W/4], h = header[SH_OFF_FRAME_H/4];
+    if (header[0] != 0x4D4E5448 || header[1] != 2 ||
+        w <= 0 || h <= 0 || w > 4096 || h > 4096 ||
+        ((w*h) & 1) || SH_HEADER_SIZE + 2LL*w*h + SH_POINTCLOUD_MAX_BYTES > size) {
+        munmap(mappedPtr, size);
         return JNI_FALSE;
     }
+    // 完整验证新布局以后才替换映射，任何未发布结果仅属于旧映射。
+    if (gSharedFramePtr) munmap(gSharedFramePtr, gSharedFrameSize);
+    gPendingPose = false;
     gSharedFramePtr = mappedPtr;
     gSharedFrameSize = size;
-    gSharedW = *shIntPtr(SH_OFF_FRAME_W);
-    gSharedH = *shIntPtr(SH_OFF_FRAME_H);
-    if (gSharedW <= 0 || gSharedH <= 0 || gSharedW > 4096 || gSharedH > 4096) {
-        gSharedW = 0;
-        gSharedH = 0;
-    }
+    gSharedW = w;
+    gSharedH = h;
     return JNI_TRUE;
 }
 
@@ -1029,29 +997,17 @@ static void writeResultToSharedMemory(int seq, int tracking, bool draw, int w, i
     gRawDrawFlag.store(draw ? 1 : 0, std::memory_order_relaxed);
     gRawActiveMapId.store(gActiveMapId, std::memory_order_relaxed);
     gPendingDoneSeq = seq;
+    gPendingPose = true;
 
     writeRawPoseToPoseBuffer();
 }
 
-// 写点云字节数并递增点云序号：App 端只在序号变化时重新读取，所以任何改写（包括清零）都必须递增，否则跟踪丢失后屏幕上的旧点会一直停留到下一次有点云为止
-static inline void publishPointCloudBytes(int bytes) {
-    *shIntPtr(SH_OFF_POINTCLOUD_BYTES) = bytes;
-    std::atomic_thread_fence(std::memory_order_release);
-    *shIntPtr(SH_OFF_POINTCLOUD_SEQ) = *shIntPtr(SH_OFF_POINTCLOUD_SEQ) + 1;
-}
-
-static void writePointCloudToSharedMemory() {
-    if (!gSharedFramePtr || !slamSys) {
-        if (gSharedFramePtr) publishPointCloudBytes(0);
-        return;
-    }
-    if (!gEnablePointCloudDisplay) {
-        publishPointCloudBytes(0);
-        return;
-    }
-
+// gSharedFrameLock 保护暂存区。融合完成前不能覆盖上一帧正在展示的点云。
+static void preparePointCloud(ORB_SLAM2::System* sys) {
+    gPendingCloudBytes = 0;
+    if (!gEnablePointCloudDisplay) return;
     const int maxFloats = SH_POINTCLOUD_MAX_BYTES / 4;
-    float* dst = shFloatPtr(shPointCloudOffset());
+    float* dst = gPendingCloud;
     int n = 0;
 
     // 跟踪点列表复用线程局部缓冲
@@ -1067,7 +1023,6 @@ static void writePointCloudToSharedMemory() {
     {
         std::lock_guard<std::mutex> tcwLock(gTcwLock);
         if (gCachedTcw.empty() || gCachedTcw.rows < 3 || gCachedTcw.cols < 4) {
-            publishPointCloudBytes(0); // 跟踪丢失：立即清空点云
             return;
         }
         for (int r = 0; r < 3; ++r) for (int c = 0; c < 4; ++c) Tcw12[r*4+c] = gCachedTcw.at<float>(r,c);
@@ -1083,9 +1038,8 @@ static void writePointCloudToSharedMemory() {
     bool hasAlign = false;
     mcv::Mat mapTcw;
     {
-        std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
-        if (slamSys && slamSys->HasMapAlignment()) {
-            mapTcw = slamSys->GetMapAlignedPose(curTcw);
+        if (sys->HasMapAlignment()) {
+            mapTcw = sys->GetMapAlignedPose(curTcw);
             hasAlign = (!mapTcw.empty() && mapTcw.rows >= 3 && mapTcw.cols >= 4);
         }
     }
@@ -1141,10 +1095,10 @@ static void writePointCloudToSharedMemory() {
     }
 
     // 2. 补充渲染已加载的参考地图点云(仅在对齐成功时)
-    const int status = slamSys->GetTrackingState();
+    const int status = sys->GetTrackingState();
     if (status == 2 && hasAlign && n * 7 + 7 <= maxFloats) {
         // 加载点列表与地图集合中的加载点顺序一致（id 升序），无需每帧复制整张地图
-        const std::vector<ORB_SLAM2::MapPoint*>& loadedMPs = slamSys->GetLoadedMapPoints();
+        const std::vector<ORB_SLAM2::MapPoint*>& loadedMPs = sys->GetLoadedMapPoints();
         int count = 0;
         const int maxDrawPoints = ORB_SLAM2::POINTCLOUD_MAX_DRAW_LOADED;
         for (auto pMP : loadedMPs) {
@@ -1175,61 +1129,41 @@ static void writePointCloudToSharedMemory() {
         }
     }
 
-    publishPointCloudBytes(n * 7 * (int)sizeof(float));
+    gPendingCloudBytes = n * 7 * sizeof(float);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_orb_slam2s_slamar_NativeHelper_nativeProcessFrameSharedMem(
     JNIEnv* env, jobject instance, jint bufIndex, jint seq, jint width, jint height)
 {
     // 帧入口全程耗时(含共享内存锁与 gSlamPtrLock 等待、结果写回)，与 processImage 相减即预处理开销
     VT_PROFILE_SCOPE("JNI_FrameProcess");
-    if (width <= 0 || height <= 0) return;
-
     std::lock_guard<std::mutex> lock(gSharedFrameLock);
-    if (!gSharedFramePtr) {
-        return;
-    }
+    gPendingPose = false;
+    if (!gSharedFramePtr || width != gSharedW || height != gSharedH ||
+        (bufIndex != 0 && bufIndex != 1)) return JNI_FALSE;
 
-    gSharedW = width;
-    gSharedH = height;
-
-    const int yOff = shYOffset(bufIndex);
-    const int frameBytes = width * height;
-    if (gSharedFrameSize < yOff + frameBytes) {
-        LOGE("nativeProcessFrameSharedMem: 共享内存尺寸不足");
-        return;
-    }
-
-    mcv::Mat mGr(height, width, MCV_8UC1, static_cast<char*>(gSharedFramePtr) + yOff);
-    mcv::Mat dummyOut;
-
-    // writePointCloudToSharedMemory 在 processImage 返回后仍解引用 slamSys 与 MapPoint
-    bool shmHoldsFrameRef = false;
+    // 同一份引用覆盖缩图、跟踪和点云读取。最后一次归还与 wait 使用同一把锁。
+    ORB_SLAM2::System* sys;
     {
         std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
-        if (slamSys) {
-            gProcessingFrames.fetch_add(1, std::memory_order_relaxed);
-            shmHoldsFrameRef = true;
-        }
+        sys = slamSys;
+        if (!sys) return JNI_FALSE;
+        ++gProcessingFrames;
     }
-    struct ShmFrameRefGuard {
-        const bool armed;
-        explicit ShmFrameRefGuard(bool a) : armed(a) {}
-        ~ShmFrameRefGuard() {
-            if (armed) {
-                gProcessingFrames.fetch_sub(1, std::memory_order_release);
-                gCvProcessingFrames.notify_all();
-            }
+    struct FrameGuard {
+        ~FrameGuard() {
+            std::lock_guard<std::mutex> ptrLock(gSlamPtrLock);
+            if (--gProcessingFrames == 0) gCvProcessingFrames.notify_all();
         }
-    } shmFrameRefGuard(shmHoldsFrameRef);
-
-    int tmpStatus[3] = {0};
-    const int trackingResult = processImage(mGr, dummyOut, tmpStatus);
+    } guard;
+    mcv::Mat mGr(height, width, MCV_8UC1, static_cast<char*>(gSharedFramePtr) + shYOffset(bufIndex));
+    const int trackingResult = processImage(sys, mGr);
     const bool draw = gShouldDrawArObject;
 
-    writePointCloudToSharedMemory();
+    preparePointCloud(sys);
     writeResultToSharedMemory(seq, trackingResult, draw, width, height);
+    return JNI_TRUE;
 }
 
 // 关停并释放 SLAM 系统：等待帧处理归零后 join 全部工作线程再 delete
@@ -1241,7 +1175,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativeShutdown(JNIEnv* env, jobject inst
         // 写锁协议：与 loadMapWithId 一致，等待正在处理的帧完全结束
         std::unique_lock<std::mutex> lock(gSlamPtrLock);
         gCvProcessingFrames.wait(lock, []{
-            return gProcessingFrames.load(std::memory_order_acquire) == 0;
+            return gProcessingFrames == 0;
         });
 
         if(slamSys){

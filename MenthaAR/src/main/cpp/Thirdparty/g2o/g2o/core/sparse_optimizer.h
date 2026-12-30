@@ -34,6 +34,7 @@
 #include "batch_stats.h"
 
 #include <map>
+#include <atomic>
 
 namespace g2o {
 
@@ -185,7 +186,11 @@ namespace g2o {
     bool* forceStopFlag() const { return _forceStopFlag;};
 
     //! if external stop flag is given, return its state. False otherwise
-    bool terminate() {return _forceStopFlag ? (*_forceStopFlag) : false; }
+    void setAtomicStopFlag(const std::atomic<bool>* flag) { _atomicStopFlag = flag; }
+    bool terminate() const {
+      return (_atomicStopFlag && _atomicStopFlag->load(std::memory_order_relaxed)) ||
+             (_forceStopFlag && *_forceStopFlag);
+    }
 
     //! the index mapping of the vertices
     const VertexContainer& indexMapping() const {return _ivMap;}
@@ -288,6 +293,7 @@ namespace g2o {
 
     protected:
     bool* _forceStopFlag;
+    const std::atomic<bool>* _atomicStopFlag = nullptr;
     bool _verbose;
 
     VertexContainer _ivMap;

@@ -57,6 +57,7 @@ class KeyFrameDatabase
 public:
 
     KeyFrameDatabase();
+    ~KeyFrameDatabase();
 
    void add(KeyFrame* pKF);
 

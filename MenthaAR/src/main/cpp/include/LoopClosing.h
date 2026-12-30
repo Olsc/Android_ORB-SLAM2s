@@ -184,9 +184,10 @@ protected:
     // 全局光束调整相关变量
     bool mbRunningGBA;
     bool mbFinishedGBA;
-    bool mbStopGBA;
+    std::atomic<bool> mbStopGBA;
     std::mutex mMutexGBA;
-    std::thread* mpThreadGBA;
+    std::thread mThreadGBA;
+    std::mutex mMutexGBAJoin;
 
     int mnFullBAIdx;
 };

@@ -51,6 +51,7 @@
 #include <deque>
 
 #include <mutex>
+#include <memory>
 #include <thread>
 #include <atomic>
 #include <condition_variable>
@@ -69,6 +70,7 @@ class Tracking
 {
 
 public:
+    ~Tracking();
     Tracking(System* pSys, FrameDrawer* pFrameDrawer, Map* pMap,
              KeyFrameDatabase* pKFDB, const string &strSettingPath, const int sensor);
 
@@ -210,13 +212,13 @@ protected:
     LoopClosing* mpLoopClosing;
 
     // ORB 特征提取器与关键帧数据库
-    ORBextractor* mpORBextractorLeft;
-    ORBextractor* mpIniORBextractor;
+    std::unique_ptr<ORBextractor> mpORBextractorLeft;
+    std::unique_ptr<ORBextractor> mpIniORBextractor;
 
     KeyFrameDatabase* mpKeyFrameDB;
 
     // 初始化（仅用于单目）
-    Initializer* mpInitializer;
+    std::unique_ptr<Initializer> mpInitializer;
     double mLastInitAttemptTime; // 上次尝试初始化的时间戳，用于限频
 
     // 局部地图
@@ -368,7 +370,7 @@ protected:
     int mCfgMaxBindInliers = SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS;
     int mCfgMaxProjBinds = SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS;
     // 重定位冷却，匹配度低时跳过完整 PnP
-    int mRelocCooldownFrames = 0;
+    std::atomic<int> mRelocCooldownFrames{0};
 
     int mPendingMapId = -1;
     int mPendingMapCount = 0;

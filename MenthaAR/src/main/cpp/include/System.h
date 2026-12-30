@@ -160,6 +160,11 @@ public:
 private:
     // 多地图容器
     std::vector<Map*> mvpMaps;
+    std::vector<Map*> mRetiredMaps;
+    friend class Tracking;
+    void DrainMapWorkers();
+    void PruneLoadedPoints();
+    void ActivateMap(Map* pMap);
 
     // 当前全部已加载地图点（LoadMap 维护；加载点只迁移不删除，坏点由读取方跳过）
     std::vector<MapPoint*> mvpLoadedMapPoints;

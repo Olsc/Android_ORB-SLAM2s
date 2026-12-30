@@ -55,9 +55,9 @@ class Optimizer
 public:
     void static BundleAdjustment(const std::vector<KeyFrame*> &vpKF, const std::vector<MapPoint*> &vpMP,
                                  int nIterations = OPTIMIZER_DEFAULT_BA_ITERS, bool *pbStopFlag=nullptr, const unsigned long nLoopKF=0,
-                                 const bool bRobust = true);
+                                 const bool bRobust = true, const std::atomic<bool>* cancel = nullptr);
     void static GlobalBundleAdjustemnt(Map* pMap, int nIterations=OPTIMIZER_DEFAULT_BA_ITERS, bool *pbStopFlag=nullptr,
-                                       const unsigned long nLoopKF=0, const bool bRobust = true);
+                                       const unsigned long nLoopKF=0, const bool bRobust = true, const std::atomic<bool>* cancel = nullptr);
     void static LocalBundleAdjustment(KeyFrame* pKF, bool *pbStopFlag, Map *pMap);
     void static LocalBundleAdjustment(KeyFrame* pKF, const std::atomic<bool> *pbStopFlag, Map *pMap);
     // 位姿优化；loadedCoordinates 为真时纳入加载地图点。

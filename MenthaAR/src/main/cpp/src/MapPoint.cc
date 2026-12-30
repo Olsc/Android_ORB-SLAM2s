@@ -179,6 +179,22 @@ void MapPoint::AddObservation(KeyFrame* pKF, size_t idx)
     if(mpRefKF==nullptr) mpRefKF = pKF;
 }
 
+void MapPoint::DetachLoadedObservations()
+{
+    KeyFrameMap<size_t> old;
+    {
+        unique_lock<mutex> lock(mMutexFeatures);
+        if (!mbFromLoadedMap) return;
+        old.swap(mObservations);
+        nObs = 0;
+        mpRefKF = nullptr;
+    }
+    for (const auto& obs : old) {
+        if (obs.first->GetMapPoint(obs.second) == this)
+            obs.first->EraseMapPointMatch(obs.second);
+    }
+}
+
 void MapPoint::EraseObservation(KeyFrame* pKF)
 {
     bool bBad=false;
@@ -186,8 +202,7 @@ void MapPoint::EraseObservation(KeyFrame* pKF)
         unique_lock<mutex> lock(mMutexFeatures);
         if(mObservations.count(pKF))
         {
-            int idx = mObservations[pKF];
-                nObs--;
+            nObs--;
 
             mObservations.erase(pKF);
 
@@ -195,7 +210,7 @@ void MapPoint::EraseObservation(KeyFrame* pKF)
                 mpRefKF = mObservations.empty() ? nullptr : mObservations.begin()->first;
 
             // 如果只有2个或更少的观测，则丢弃该点
-            if(nObs<=MAPPOINT_MIN_OBS_FOR_BAD)
+            if(!mbFromLoadedMap && nObs<=MAPPOINT_MIN_OBS_FOR_BAD)
                 bBad=true;
         }
     }
@@ -266,7 +281,7 @@ void MapPoint::SetBadFlag()
         pKF->EraseMapPointMatch(mit->second);
     }
 
-    mpMap->EraseMapPoint(this);
+    mpMap->EraseMapPoint(this, true);
 }
 
 MapPoint* MapPoint::GetReplaced()
@@ -315,7 +330,7 @@ void MapPoint::Replace(MapPoint* pMP)
     pMP->IncreaseVisible(nvisible);
     pMP->ComputeDistinctiveDescriptors();
 
-    mpMap->EraseMapPoint(this);
+    mpMap->EraseMapPoint(this, true);
 }
 
 bool MapPoint::isBad()

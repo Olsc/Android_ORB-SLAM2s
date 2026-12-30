@@ -42,6 +42,11 @@ using namespace std;
 namespace ORB_SLAM2
 {
 
+KeyFrameDatabase::~KeyFrameDatabase()
+{
+    delete mpTree;
+}
+
 KeyFrameDatabase::KeyFrameDatabase ():
     mpTree(new HBSTTree()), mnErasedCount(0)
 {

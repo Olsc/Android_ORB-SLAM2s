@@ -652,7 +652,7 @@ void KeyFrame::SetBadFlag()
         mbBad = true;
     }
 
-    mpMap->EraseKeyFrame(this);
+    mpMap->EraseKeyFrame(this, true);
     mpKeyFrameDB->erase(this);
 }
 

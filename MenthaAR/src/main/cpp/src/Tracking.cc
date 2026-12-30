@@ -208,6 +208,53 @@ static bool SolvePnPSafe(const std::vector<mcv::Point3f>& pts3d,
     }
 }
 
+// 不同地图没有共同的世界坐标系。每个候选独立求解，内点索引映回过滤后的原数组。
+// 单图路径不复制对应点；多图时仅比较通过几何校验的内点数。
+template<class Snapshots>
+static bool SolveMapPnP(const std::vector<mcv::Point3f>& xyz, const std::vector<mcv::Point2f>& uv,
+                        const std::vector<int>& refs, const Snapshots& snaps, const mcv::Mat& K,
+                        mcv::Mat& R, mcv::Mat& t, std::vector<int>& inliers, int& mapId)
+{
+    using namespace ORB_SLAM2;
+    if (refs.size() < RELOC_MIN_INLIERS_FOR_ALIGN || refs.size()!=xyz.size() || refs.size()!=uv.size())
+        return false;
+    const int first = snaps[refs.front()].mapId;
+    if (std::all_of(refs.begin(),refs.end(),[&](int i){ return snaps[i].mapId == first; })) {
+        mapId = first;
+        return SolvePnPSafe(xyz,uv,K,R,t,inliers) && inliers.size() >= RELOC_MIN_INLIERS_FOR_ALIGN;
+    }
+    std::map<int,std::vector<int>> groups;
+    for (size_t i=0; i<refs.size(); ++i) groups[snaps[refs[i]].mapId].push_back(int(i));
+    size_t best = 0, second = 0;
+    for (const auto& group : groups) {
+        const auto& indices = group.second;
+        if (indices.size() < PNP_MIN_SAMPLES_RANSAC) continue;
+        std::vector<mcv::Point3f> points;
+        std::vector<mcv::Point2f> pixels;
+        points.reserve(indices.size());
+        pixels.reserve(indices.size());
+        for (int i : indices) {
+            points.push_back(xyz[i]);
+            pixels.push_back(uv[i]);
+        }
+        std::vector<int> local;
+        mcv::Mat rotation, translation;
+        if (!SolvePnPSafe(points,pixels,K,rotation,translation,local)) continue;
+        if (local.size() <= best) {
+            second = std::max(second,local.size());
+            continue;
+        }
+        second = best;
+        best = local.size();
+        mapId = group.first;
+        R = rotation;
+        t = translation;
+        inliers.clear();
+        for (int i : local) inliers.push_back(indices[i]);
+    }
+    return best >= RELOC_MIN_INLIERS_FOR_ALIGN && best > second * RELOC_MAP_VOTE_MARGIN;
+}
+
 // 使用参考快照在主线程快速绑定已加载地图点
 void ORB_SLAM2::Tracking::BindLoadedMapPointsUsingSnapshots()
 {
@@ -358,7 +405,7 @@ void ORB_SLAM2::Tracking::BuildLoadedRefCache()
     // 节流：增量驱动
     {
         std::unique_lock<std::mutex> lk(mMutexReloc);
-        if(mRefDesc.rows > 0 && mpRefIdxToMP && !mpRefIdxToMP->empty())
+        if(mRefDesc.rows > 0 && mpRefIdxToMP && !mpRefIdxToMP->empty() && !mRefHasLoaded && !mpMap->GetLoadedMapMPCount())
         {
             const long long curMP = mpMap->MapPointsInMap();
             const long long curKF = mpMap->KeyFramesInMap();
@@ -649,13 +696,10 @@ Tracking::Tracking(System *pSys, FrameDrawer *pFrameDrawer,  Map *pMap, KeyFrame
     int fIniThFAST = ORB_EXTRACTOR_INI_TH_FAST;
     int fMinThFAST = ORB_EXTRACTOR_MIN_TH_FAST;
 
-    mpORBextractorLeft = new ORBextractor(nFeatures,fScaleFactor,nLevels,fIniThFAST,fMinThFAST);
+    mpORBextractorLeft.reset(new ORBextractor(nFeatures,fScaleFactor,nLevels,fIniThFAST,fMinThFAST));
 
     // 仅支持单目模式
-    mpIniORBextractor = new ORBextractor(INITIALIZER_FEATURE_MULTIPLIER*nFeatures,fScaleFactor,nLevels,fIniThFAST,fMinThFAST);
-
-    // 启动基于生命周期事件的后台全局重定位线程
-    StartGlobalRelocThread();
+    mpIniORBextractor.reset(new ORBextractor(INITIALIZER_FEATURE_MULTIPLIER*nFeatures,fScaleFactor,nLevels,fIniThFAST,fMinThFAST));
 
     // 设置重定位配置（topKWords/maxCandidates/matchChunk/bgSleepUs/maxBindInliers/maxProjBinds）
     SetRelocConfig(SYSTEM_RELOC_CONFIG_TOP_K, SYSTEM_RELOC_CONFIG_MAX_CANDIDATES, SYSTEM_RELOC_CONFIG_MATCH_CHUNK, SYSTEM_RELOC_CONFIG_BG_SLEEP_US, SYSTEM_RELOC_CONFIG_MAX_BIND_INLIERS, SYSTEM_RELOC_CONFIG_MAX_PROJ_BINDS);
@@ -715,7 +759,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
             keys = mLastKeysUn;
             N = mLastN;
             ts = mLastTimestamp;
-            if(!mLastTcwSlam.empty()) TcwSlam = mLastTcwSlam.clone();
+            TcwSlam = mLastTcwSlam; // 发布后只读，引用计数保持缓冲有效
             slamDepth = mLastSlamDepth;
             K = mLastCalibration;
 
@@ -820,118 +864,33 @@ void Tracking::GlobalRelocLoop(int sessionId)
             pts2d.swap(n2d); pts3d.swap(n3d); qIdx.swap(nq); refIdx.swap(nr);
         }
 
-        bool alignedNow=false; int inliersCnt=0;
-        float alignScaleNow = 1.0f;
-        if(mRelocCooldownFrames>0){ mRelocCooldownFrames--; continue; }
+        int cooldown = mRelocCooldownFrames.load();
+        while (cooldown > 0 && !mRelocCooldownFrames.compare_exchange_weak(cooldown, cooldown - 1)) {}
+        if (cooldown > 0 || pts3d.size() < RELOC_MIN_INLIERS_FOR_ALIGN) continue;
 
-        // PnP 策略：不少于 6 点走 RANSAC，4-5 点用 EPnP 直接求解并校验重投影误差
-        if(pts3d.size()>=PNP_MIN_SAMPLES_P3P){
-            std::vector<mcv::Point3f> f3d; std::vector<mcv::Point2f> f2d; std::vector<int> fq, fr;
-            FilterPnPInputsSync(pts3d, pts2d, qIdx, refIdx, f3d, f2d, fq, fr);
-            if(f3d.size()<PNP_MIN_SAMPLES_P3P){
-                continue;
-            }
-            if (K.empty()) continue;
-            mcv::Mat R, tvec; std::vector<int> inliers; bool ok=false;
-            if(f3d.size()>=PNP_MIN_SAMPLES_RANSAC){
-                ok = SolvePnPSafe(f3d, f2d, K, R, tvec, inliers);
-                inliersCnt = (int)inliers.size();
-            } else {
-                // 4-5 点使用 EPnP 直接求解，随后校验重投影误差
-                try{
-                    PnPsolver solver(K.at<float>(0,0), K.at<float>(1,1), K.at<float>(0,2), K.at<float>(1,2));
-                    double Rm[3][3], tm[3];
-                    ok = solver.SolveEpnp(f3d, f2d, Rm, tm);
-                    if(ok){
-                        R = mcv::Mat(3,3,MCV_64F);
-                        tvec = mcv::Mat(3,1,MCV_64F);
-                        for(int i=0;i<3;++i){ tvec.at<double>(i) = tm[i]; for(int j=0;j<3;++j) R.at<double>(i,j) = Rm[i][j]; }
-                        // 计算重投影误差
-                        const double r00 = R.at<double>(0,0), r01 = R.at<double>(0,1), r02 = R.at<double>(0,2);
-                        const double r10 = R.at<double>(1,0), r11 = R.at<double>(1,1), r12 = R.at<double>(1,2);
-                        const double r20 = R.at<double>(2,0), r21 = R.at<double>(2,1), r22 = R.at<double>(2,2);
-                        const double tx = tvec.at<double>(0), ty = tvec.at<double>(1), tz = tvec.at<double>(2);
-                        const double fx_k = K.at<float>(0,0), fy_k = K.at<float>(1,1);
-                        const double cx_k = K.at<float>(0,2), cy_k = K.at<float>(1,2);
-
-                        double sumErr=0.0; int cnt=(int)f3d.size();
-                        for(size_t i=0;i<f3d.size();++i){
-                            const double X = f3d[i].x, Y = f3d[i].y, Zw = f3d[i].z;
-                            const double Xc = r00*X + r01*Y + r02*Zw + tx;
-                            const double Yc = r10*X + r11*Y + r12*Zw + ty;
-                            const double Zc = r20*X + r21*Y + r22*Zw + tz;
-                            if(Zc<=1e-6){ sumErr += 1e6; continue; }
-                            const double invZ = 1.0 / Zc;
-                            const double u = fx_k*Xc*invZ + cx_k;
-                            const double v = fy_k*Yc*invZ + cy_k;
-                            double du = u - f2d[i].x; double dv = v - f2d[i].y;
-                            sumErr += std::sqrt(du*du+dv*dv);
-                        }
-                        double meanErr = sumErr / std::max(1, cnt);
-                        if(meanErr>PNP_REPROJ_ERROR_TH){ ok=false; }
-                        inliers.clear(); inliersCnt = ok? cnt : 0;
-                    }
-                }catch(const std::exception& e){ LOGE("RelocBG: PnP异常: %s", e.what()); ok=false; inliers.clear(); }
-            }
-            // 对齐需至少 30 个内点且置信度不低于 0.5
-            // Reset 后出现的少量匹配视为误匹配
-            if(ok && inliersCnt>=TRACKING_RELOC_PNP_MIN_INLIERS){
-                // 单目每次初始化的尺度不同：先估计地图相对 SLAM 的尺度，估计不出时沿用已有对齐的尺度，两者都没有则放弃本轮
-                if(!EstimateAlignScale(R, tvec, f3d, fq, inliers, slamDepth, alignScaleNow)){
-                    std::unique_lock<std::mutex> lk(mMutexReloc);
-                    if(mbHaveMapAlign && mAlignScale > 0.f) alignScaleNow = mAlignScale;
-                    else continue;
-                }
-                mcv::Mat Tcw_map = mcv::Mat::eye(4,4,MCV_32F);
-                R.copyTo(Tcw_map.rowRange(0,3).colRange(0,3));
-                tvec.copyTo(Tcw_map.rowRange(0,3).col(3));
-
-                if(!TcwSlam.empty()){
-                    // 地图帧位姿 = 放大后的 SLAM 位姿右乘 T_slam_from_map，同一帧下反解得 T_slam_from_map = Twc_slam(s) * Tcw_map
-                    mcv::Mat TcwSlamScaled = TcwSlam.clone();
-                    for(int r = 0; r < 3; ++r) TcwSlamScaled.at<float>(r, 3) *= alignScaleNow;
-                    mcv::Mat T_slam_from_map = TcwSlamScaled.inv() * Tcw_map;
-                    float conf = std::min(1.0f, inliersCnt/RELOC_CONF_NORM_INLIERS);
-
-                    // 根据内点确定地图ID
-                    std::map<int, int> mapVotes;
-                    for(int idx : inliers) {
-                        if(idx >= 0 && idx < (int)fr.size()) {
-                            int refSnapshotIdx = fr[idx];
-                            if(refSnapshotIdx >= 0 && refSnapshotIdx < (int)refSnaps->size()) {
-                                int mId = (*refSnaps)[refSnapshotIdx].mapId;
-                                mapVotes[mId]++;
-                            }
-                        }
-                    }
-
-                    int bestMapId = -1;
-                    int maxVote = 0;
-                    int secondMaxVote = 0;
-
-                    for(auto& kv : mapVotes) {
-                        if(kv.second > maxVote) {
-                            secondMaxVote = maxVote;
-                            maxVote = kv.second;
-                            bestMapId = kv.first;
-                        } else if(kv.second > secondMaxVote) {
-                            secondMaxVote = kv.second;
-                        }
-                    }
-
-                    // 仅在最佳地图得票显著领先且内点数满足阈值时发布对齐结果
-                    if (bestMapId != -1 && maxVote >= RELOC_MIN_INLIERS_FOR_ALIGN && (maxVote > secondMaxVote * RELOC_MAP_VOTE_MARGIN)) {
-                        // 后台只发布候选，跟踪线程选定地图后再平滑更新。
-                        PublishRelocAlignment(T_slam_from_map, alignScaleNow, inliersCnt, conf, ts, bestMapId);
-                        alignedNow = true;
-                    } else {
-                    }
-                }
-            } else {
-                 mRelocCooldownFrames = TRACKING_RELOC_COOLDOWN_FRAMES;
-            }
-        } else {
+        std::vector<mcv::Point3f> f3d;
+        std::vector<mcv::Point2f> f2d;
+        std::vector<int> fq, fr, inliers;
+        FilterPnPInputsSync(pts3d, pts2d, qIdx, refIdx, f3d, f2d, fq, fr);
+        int mapId = -1;
+        mcv::Mat R, tvec;
+        if (!SolveMapPnP(f3d, f2d, fr, *refSnaps, K, R, tvec, inliers, mapId) || mapId == -1) {
+            mRelocCooldownFrames = TRACKING_RELOC_COOLDOWN_FRAMES;
+            continue;
         }
+        float scale = 1.f;
+        if (!EstimateAlignScale(R, tvec, f3d, fq, inliers, slamDepth, scale)) {
+            std::unique_lock<std::mutex> lk(mMutexReloc);
+            if (!mbHaveMapAlign || mnCurrentMapId.load() != mapId || !(mAlignScale > 0.f)) continue;
+            scale = mAlignScale;
+        }
+        mcv::Mat TcwMap = mcv::Mat::eye(4,4,MCV_32F);
+        R.copyTo(TcwMap.rowRange(0,3).colRange(0,3));
+        tvec.copyTo(TcwMap.rowRange(0,3).col(3));
+        mcv::Mat scaled = TcwSlam.clone();
+        for (int r=0; r<3; ++r) scaled.at<float>(r,3) *= scale;
+        const float confidence = std::min(1.f, inliers.size()/RELOC_CONF_NORM_INLIERS);
+        PublishRelocAlignment(scaled.inv()*TcwMap, scale, int(inliers.size()), confidence, ts, mapId);
     }
 }
 
@@ -1015,9 +974,14 @@ bool Tracking::IsRelocIdle() const
 
 bool Tracking::HasLoadedMapData() const
 {
-    // 通过检查参考快照是否存在来判断是否已加载地图
+    // 自建点也可以生成回退缓存，不能据此判定已加载地图。
     std::unique_lock<std::mutex> lk(mMutexReloc);
-    return mpRefSnapshots && !mpRefSnapshots->empty();
+    return mRefHasLoaded && mpRefSnapshots && !mpRefSnapshots->empty();
+}
+
+Tracking::~Tracking()
+{
+    StopGlobalRelocThread();
 }
 
 void Tracking::SetLocalMapper(LocalMapping *pLocalMapper)
@@ -1049,9 +1013,9 @@ mcv::Mat Tracking::GrabImageMonocular(const mcv::Mat &im, const double &timestam
     {
         VT_PROFILE_SCOPE("Tracking::FrameConstruction");
         if(mState==NOT_INITIALIZED || mState==NO_IMAGES_YET)
-            mCurrentFrame = Frame(gray,timestamp,mpIniORBextractor,mK,mDistCoef,mbf);
+            mCurrentFrame = Frame(gray,timestamp,mpIniORBextractor.get(),mK,mDistCoef,mbf);
         else
-            mCurrentFrame = Frame(gray,timestamp,mpORBextractorLeft,mK,mDistCoef,mbf);
+            mCurrentFrame = Frame(gray,timestamp,mpORBextractorLeft.get(),mK,mDistCoef,mbf);
     }
 
     Track();
@@ -1087,13 +1051,8 @@ void Tracking::Track()
         {
             if(mState==OK)
             {
-                // CheckReplacedInLastFrame 访问 MapPoint::GetReplaced()，需短暂持锁防止并发替换
-                {
-                    std::unique_lock<std::mutex> lock(mpMap->mMutexMapUpdate, std::try_to_lock);
-                    if (lock.owns_lock()) {
-                        CheckReplacedInLastFrame();
-                    }
-                }
+                // GetReplaced 以 acquire 读取；失效点保留到地图清理，不因 BA 占锁跳过。
+                CheckReplacedInLastFrame();
 
                 VT_PROFILE_SCOPE("Tracking::TrackWithMotionModel");
                 bOK = TrackWithMotionModel();
@@ -1298,6 +1257,8 @@ void Tracking::Track()
                 else
                 {
                     // 地图未初始化完成（< 2个关键帧），重置跟踪状态以切入 MonocularInitialization
+                    mpLocalMapper->RequestReset();
+                    mpLocalMapper->WaitForResetComplete();
                     PrepareForNewMap();
                     return;
                 }
@@ -1313,38 +1274,51 @@ void Tracking::Track()
         // 更新内点数供后台线程智能调度使用（TrackLocalMap 已统计 mnMatchesInliers）
         mLastTrackingInliers.store(mnMatchesInliers);
 
-        mcv::Mat tempTcw = mCurrentFrame.mTcw.clone();
-        // 描述子缓冲只读，换帧时整体替换
-        mcv::Mat tempDesc = mCurrentFrame.mDescriptors;
-        std::vector<mcv::KeyPoint> tempKeysUn = mCurrentFrame.mvKeysUn;
-        // 逐关键点记录 SLAM 点深度，后台线程据此估计与加载地图的尺度比
-        std::vector<float> tempDepth(mCurrentFrame.N, 0.0f);
-        if(tempTcw.rows >= 3 && tempTcw.cols >= 4)
+        // 扫描点缓存供前台失跟回退使用。后台 PnP 只消费加载地图的快照。
+        // 无加载点且扫描缓存已建好时，失效事件仍由 InvalidateRefCache 唤醒。
+        bool needSnapshot;
         {
-            const float r20 = tempTcw.at<float>(2,0), r21 = tempTcw.at<float>(2,1), r22 = tempTcw.at<float>(2,2), t2 = tempTcw.at<float>(2,3);
-            for(int i = 0; i < mCurrentFrame.N; ++i)
-            {
-                MapPoint* pMP = mCurrentFrame.mvpMapPoints[i];
-                if(!pMP || mCurrentFrame.mvbOutlier[i] || pMP->mbFromLoadedMap || pMP->isBad()) continue;
-                mcv::Point3f Pw;
-                pMP->GetWorldPos(Pw);
-                const float z = r20 * Pw.x + r21 * Pw.y + r22 * Pw.z + t2;
-                if(z > 0.0f) tempDepth[i] = z;
+            std::lock_guard<std::mutex> lock(mMutexReloc);
+            needSnapshot = mRefHasLoaded || mRefDesc.empty() || mRefCacheDirty.load();
+            if (!needSnapshot) {
+                mLastTimestamp = mCurrentFrame.mTimeStamp;
+                mLastN = 0; // 仅缓存失效时禁止用旧快照配对新地图。
             }
         }
+        if (needSnapshot) {
+            mcv::Mat tempTcw = mCurrentFrame.mTcw.clone();
+            // 描述子缓冲只读，换帧时整体替换
+            mcv::Mat tempDesc = mCurrentFrame.mDescriptors;
+            std::vector<mcv::KeyPoint> tempKeysUn = mCurrentFrame.mvKeysUn;
+            // 逐关键点记录 SLAM 点深度，后台线程据此估计与加载地图的尺度比
+            std::vector<float> tempDepth(mCurrentFrame.N, 0.0f);
+            if(tempTcw.rows >= 3 && tempTcw.cols >= 4)
+            {
+                const float r20 = tempTcw.at<float>(2,0), r21 = tempTcw.at<float>(2,1), r22 = tempTcw.at<float>(2,2), t2 = tempTcw.at<float>(2,3);
+                for(int i = 0; i < mCurrentFrame.N; ++i)
+                {
+                    MapPoint* pMP = mCurrentFrame.mvpMapPoints[i];
+                    if(!pMP || mCurrentFrame.mvbOutlier[i] || pMP->mbFromLoadedMap || pMP->isBad()) continue;
+                    mcv::Point3f Pw;
+                    pMP->GetWorldPos(Pw);
+                    const float z = r20 * Pw.x + r21 * Pw.y + r22 * Pw.z + t2;
+                    if(z > 0.0f) tempDepth[i] = z;
+                }
+            }
 
-        {
-            std::unique_lock<std::mutex> lk(mMutexReloc);
-            mcv::swap(mLastTcwSlam, tempTcw);
-            mLastSlamDepth.swap(tempDepth);
-            mcv::swap(mLastDesc, tempDesc);
-            mLastKeysUn.swap(tempKeysUn);
-            mLastCalibration = mCurrentFrame.mK.clone();
-            mLastN = mCurrentFrame.N;
-            mLastTimestamp = mCurrentFrame.mTimeStamp;
-            // 生产新快照并唤醒后台线程
-            mSnapSeqProduced++;
-            mCvReloc.notify_all();
+            {
+                std::unique_lock<std::mutex> lk(mMutexReloc);
+                mcv::swap(mLastTcwSlam, tempTcw);
+                mLastSlamDepth.swap(tempDepth);
+                mcv::swap(mLastDesc, tempDesc);
+                mLastKeysUn.swap(tempKeysUn);
+                mLastCalibration = mCurrentFrame.mK.clone();
+                mLastN = mCurrentFrame.N;
+                mLastTimestamp = mCurrentFrame.mTimeStamp;
+                // 生产新快照并唤醒后台线程
+                mSnapSeqProduced++;
+                mCvReloc.notify_all();
+            }
         }
     }
 
@@ -1432,9 +1406,7 @@ void Tracking::MonocularInitialization()
             for(size_t i=0; i<mCurrentFrame.mvKeysUn.size(); i++)
                 mvbPrevMatched[i]=mCurrentFrame.mvKeysUn[i].pt;
 
-            delete mpInitializer;
-
-            mpInitializer =  new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS);
+            mpInitializer.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
 
             fill(mvIniMatches.begin(),mvIniMatches.end(),-1);
 
@@ -1446,8 +1418,7 @@ void Tracking::MonocularInitialization()
         // 尝试初始化
         if((int)mCurrentFrame.mvKeys.size()<=INITIALIZER_MIN_TRACKED_POINTS)
         {
-            delete mpInitializer;
-            mpInitializer = nullptr;
+            mpInitializer.reset();
             fill(mvIniMatches.begin(),mvIniMatches.end(),-1);
             return;
         }
@@ -1459,8 +1430,7 @@ void Tracking::MonocularInitialization()
         // 检查是否有足够的对应点
         if(nmatches<TRACKING_INIT_MIN_MATCHES)
         {
-            delete mpInitializer;
-            mpInitializer = nullptr;
+            mpInitializer.reset();
             return;
         }
 
@@ -1483,8 +1453,7 @@ void Tracking::MonocularInitialization()
                     mvbPrevMatched.resize(mCurrentFrame.mvKeysUn.size());
                     for(size_t i=0; i<mCurrentFrame.mvKeysUn.size(); i++)
                         mvbPrevMatched[i]=mCurrentFrame.mvKeysUn[i].pt;
-                    delete mpInitializer;
-                    mpInitializer = new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS);
+                    mpInitializer.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
                     fill(mvIniMatches.begin(),mvIniMatches.end(),-1);
                 }
                 return; // 视差不足，等待相机移动出充足基线
@@ -1741,7 +1710,7 @@ bool Tracking::TrackWithMotionModel()
     UpdateLastFrame();
 
     if(mVelocity.empty())
-        mCurrentFrame.SetPose(mLastFrame.mTcw.clone());
+        mCurrentFrame.SetPose(mLastFrame.mTcw);
     else
         mCurrentFrame.SetPose(mVelocity*mLastFrame.mTcw);
 
@@ -2237,6 +2206,7 @@ void Tracking::CreateNewKeyFrame()
     mpReferenceKF = pKF;
     mCurrentFrame.mpReferenceKF = pKF;
 
+    mpMap->OwnPendingKeyFrame(pKF);
     mpLocalMapper->InsertKeyFrame(pKF);
 
     mpLocalMapper->SetNotStop(false);
@@ -2267,6 +2237,7 @@ void Tracking::SearchLocalPoints()
     }
 
     int nToMatch=0;
+    bool visibleLoaded = false;
 
     // 投影帧中的点并检查其可见性
     for(vector<MapPoint*>::iterator vit=mvpLocalMapPoints.begin(), vend=mvpLocalMapPoints.end(); vit!=vend; vit++)
@@ -2280,6 +2251,7 @@ void Tracking::SearchLocalPoints()
         if(mCurrentFrame.isInFrustum(pMP,FRUSTUM_VISIBILITY_TH))
         {
             pMP->IncreaseVisible();
+            visibleLoaded |= pMP->mbFromLoadedMap;
             nToMatch++;
         }
     }
@@ -2307,6 +2279,7 @@ void Tracking::SearchLocalPoints()
         // 先进行常规描述子匹配
         matcher.SearchByProjection(mCurrentFrame,mvpLocalMapPoints,th);
 
+        if (!visibleLoaded) return;
         // 对已加载地图中无描述子的点按投影位置补充匹配
         const int totalKeys = mCurrentFrame.N;
         int additionalMatches = 0;
@@ -2804,10 +2777,11 @@ bool Tracking::Relocalization()
                     FilterPnPInputsSync(pts3d, pts2d, qIdx, refIdx, f3d, f2d, fq, fr);
 
                     if(f3d.size() >= PNP_MIN_SAMPLES_RANSAC) {
-                        mcv::Mat K = mK;
+                        mcv::Mat K = mCurrentFrame.mK;
                         mcv::Mat R, tvec;
                         std::vector<int> inliers;
-                        bool ok = SolvePnPSafe(f3d, f2d, K, R, tvec, inliers);
+                        int solvedMap = -1;
+                        bool ok = SolveMapPnP(f3d, f2d, fr, *refSnaps, K, R, tvec, inliers, solvedMap);
 
                         if(ok && inliers.size() >= RELOC_MIN_INLIERS_FOR_ALIGN) {
                             mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
@@ -2848,6 +2822,7 @@ bool Tracking::Relocalization()
 
                                 {
                                     std::unique_lock<std::mutex> lk(mMutexReloc);
+                                    if (solvedMap >= 0) mnCurrentMapId = solvedMap;
                                     mbHaveMapAlign = true;
                                     mT_slam_from_map = mcv::Mat::eye(4, 4, MCV_32F);
                                     mSmoothedT_slam_from_map = mcv::Mat::eye(4, 4, MCV_32F);
@@ -2906,17 +2881,14 @@ void Tracking::Reset()
 {
     LOGD("跟踪::重置 地图=%p", (void*)mpMap);
 
-    mpLocalMapper->RequestReset();
-    mpLoopClosing->RequestReset();
-
-    // 等待 LocalMapping 和 LoopClosing 线程处理完重置，确保它们不再访问当前地图数据
-    mpLocalMapper->WaitForResetComplete();
-    mpLoopClosing->WaitForResetComplete();
-
-    mpKeyFrameDB->clear();
-
-    // 清除地图前先停止后台重定位线程
     StopGlobalRelocThread();
+    // 建图线程是回环队列的生产者，先确认它不会再投递旧帧。
+    mpLocalMapper->RequestReset();
+    mpLocalMapper->WaitForResetComplete();
+    mpLoopClosing->RequestReset();
+    mpLoopClosing->WaitForResetComplete();
+    mpKeyFrameDB->clear();
+    if (mpSystem) mpSystem->PruneLoadedPoints();
 
     // 完全清空重定位缓存和对齐状态，确保Reset后不会残留旧状态
     {
@@ -2927,6 +2899,7 @@ void Tracking::Reset()
         mpRefSnapshots.reset();
         mpRefTree.reset();
         mRefHasLoaded = false;
+        mRefGrid.Clear();
         mRefCachedMPCount = 0;
         mRefLastBuildTs = 0.0;
         mRefLastBuildMPCount = 0;
@@ -3009,11 +2982,7 @@ void Tracking::Reset()
     mLastFrame = Frame();
     mCurrentFrame = Frame();
 
-    if(mpInitializer)
-    {
-        delete mpInitializer;
-        mpInitializer = nullptr;
-    }
+    mpInitializer.reset();
     mLastInitAttemptTime = 0.0;
 
     // 启动后台重定位线程，使缓存构建标志生效
@@ -3056,11 +3025,7 @@ void Tracking::ClearTrackingState()
     mLastFrame = Frame();
     mCurrentFrame = Frame();
 
-    if (mpInitializer)
-    {
-        delete mpInitializer;
-        mpInitializer = nullptr;
-    }
+    mpInitializer.reset();
 
     // 清除关键帧引用以防止访问已删除的对象
     mpLastKeyFrame = nullptr;
@@ -3105,6 +3070,7 @@ void Tracking::ClearTrackingState()
         mpRefSnapshots.reset();
         mpRefTree.reset();
         mRefHasLoaded = false;
+        mRefGrid.Clear();
         mRefCachedMPCount = 0;
         mRefLastBuildTs = 0.0;
         mRefLastBuildMPCount = 0;
@@ -3142,13 +3108,6 @@ void Tracking::PrepareForNewMap()
     // 仅清除运行时状态，不调用RequestReset/mpMap->clear/StopGlobalRelocThread
     LOGD("跟踪::PrepareForNewMap (轻量切图，仅清运行时状态)");
 
-    // 中断后台可能正在运行的局部BA并清空未处理关键帧队列
-    if (mpLocalMapper)
-    {
-        mpLocalMapper->InterruptBA();
-        mpLocalMapper->ClearQueues();
-    }
-
     mState = NO_IMAGES_YET;
     mpLastKeyFrame = nullptr;
     mpReferenceKF = nullptr;
@@ -3166,11 +3125,7 @@ void Tracking::PrepareForNewMap()
     mlpTemporalPoints.clear();
     mVelocity = mcv::Mat();
 
-    if (mpInitializer)
-    {
-        delete mpInitializer;
-        mpInitializer = nullptr;
-    }
+    mpInitializer.reset();
 
     mTrackingOK.store(false);
     mLastTrackingInliers.store(0);

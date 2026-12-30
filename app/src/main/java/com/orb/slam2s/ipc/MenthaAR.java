@@ -423,6 +423,12 @@ public final class MenthaAR {
         return session.readPointCloud(out, out.length) / POINT_CLOUD_FLOATS_PER_POINT;
     }
 
+    // 仅接受该位姿对应的点云，若已发布下一帧则返回 0。
+    public int readPointCloud(float[] out, int pointCloudId) {
+        if (out == null) return 0;
+        return session.readPointCloudVersion(out, pointCloudId) / POINT_CLOUD_FLOATS_PER_POINT;
+    }
+
     // 点云缓冲建议长度（float 个数，= 最大点云点数 * 7）。
     public static int pointCloudCapacity() {
         return SharedMemoryBuffer.pointCloudCapacity();

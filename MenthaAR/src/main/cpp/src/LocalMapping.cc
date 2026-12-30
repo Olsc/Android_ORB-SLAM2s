@@ -105,6 +105,7 @@ void LocalMapping::Run()
     VT_PROFILE_FUNCTION();
     mbFinished = false;
 
+    int processedKFCount = 0;
     while(1)
     {
         // 检查队列中是否有关键帧
@@ -140,11 +141,10 @@ void LocalMapping::Run()
 
             mbAbortBA.store(false);
 
-            static int sProcessedKFCount = 0;
-            sProcessedKFCount++;
-            const bool bForceCull = (sProcessedKFCount >= LOCAL_MAPPING_FORCE_CULL_INTERVAL);
+            processedKFCount++;
+            const bool bForceCull = (processedKFCount >= LOCAL_MAPPING_FORCE_CULL_INTERVAL);
             if(bForceCull) {
-                sProcessedKFCount = 0;
+                processedKFCount = 0;
             }
 
             const bool bQueueEmpty = !CheckNewKeyFrames();
@@ -1034,12 +1034,10 @@ void LocalMapping::ResetIfRequested()
     }
 }
 
-bool LocalMapping::WaitForResetComplete()
+void LocalMapping::WaitForResetComplete()
 {
     unique_lock<mutex> lock(mMutexResetComplete);
-    const bool bDone = mCvResetComplete.wait_for(lock, std::chrono::milliseconds(ORB_SLAM2::RESET_COMPLETE_TIMEOUT_MS), [this]{ return mbResetComplete; });
-    mbResetComplete = false;
-    return bDone;
+    mCvResetComplete.wait(lock, [this]{ return mbResetComplete; });
 }
 
 void LocalMapping::RequestFinish()

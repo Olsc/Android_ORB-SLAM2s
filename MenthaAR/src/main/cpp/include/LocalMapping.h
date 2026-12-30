@@ -79,7 +79,7 @@ public:
 
     void RequestReset();
     // 等待 LM 处理完 Reset（已离开 BA 且队列已清空）；true=已完成，false=超时
-    bool WaitForResetComplete();
+    void WaitForResetComplete();
     bool Stop();
     void Release();
     bool isStopped();

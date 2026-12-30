@@ -471,6 +471,11 @@ final class Session {
         return buffer != null && buffer.readResult(outMvp, outStatus);
     }
 
+    int readPointCloudVersion(float[] out, int expected) {
+        final SharedMemoryBuffer buffer = frameBuffer;
+        return buffer != null ? buffer.readPointCloud(out, out.length, true, expected) : 0;
+    }
+
     int readPointCloud(float[] out, int maxFloats) {
         final SharedMemoryBuffer buffer = frameBuffer;
         return buffer != null ? buffer.readPointCloud(out, maxFloats) : 0;
@@ -495,6 +500,7 @@ final class Session {
         }
 
         final int requiredSize = SharedMemoryBuffer.requiredSize(width, height);
+        if (requiredSize == 0) return 0;
         if (frameBuffer == null
                 || frameBuffer.capacity() < requiredSize
                 || frameBuffer.frameWidth() != width
