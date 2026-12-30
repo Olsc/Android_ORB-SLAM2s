@@ -86,6 +86,7 @@
 | 高通 骁龙 7s Gen 2          | Redmi Pad Pro         | 30 FPS          |
 | 高通 骁龙 6s Gen 2          | Redmi Pad 2 SE 4G     | 30 FPS          |
 | 高通 骁龙 765G 5G           | vivo iQOO Z1x         | 30 FPS          |
+| 高通 骁龙 845               | Google Pixel 3        | 30 FPS          |
 | 高通 骁龙 835               | 小米 6                  | 30 FPS          |
 | 高通 骁龙 AR1 Gen 1         | Rokid Glass3 企业版      | 30 FPS          |
 | 联发科 天玑 6300             | 联想小新平板11              | 30 FPS          |

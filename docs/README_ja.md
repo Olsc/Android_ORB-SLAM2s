@@ -85,6 +85,7 @@ Windows、Linux、macOS で動作し、複数の CPU 命令セットに対応し
 | Snapdragon 7s Gen 2      | Redmi Pad Pro                      | 30 FPS                |
 | Snapdragon 6s Gen 2      | Redmi Pad 2 SE 4G                  | 30 FPS                |
 | Snapdragon 765G 5G       | vivo iQOO Z1x                      | 30 FPS                |
+| Snapdragon 845           | Google Pixel 3                     | 30 FPS                |
 | Snapdragon 835           | Xiaomi 6                           | 30 FPS                |
 | Snapdragon AR1 Gen 1     | Rokid Glass3 ENTERPRISE            | 30 FPS                |
 | MediaTek Dimensity 6300  | Lenovo Xiaoxin Pad 11              | 30 FPS                |
