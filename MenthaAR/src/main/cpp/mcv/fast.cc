@@ -22,10 +22,6 @@
  */
 
 #include "mcv/fast.h"
-#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__AARCH64EL__)
-#include <arm_neon.h>
-#define MCV_FAST_MASK_NEON 1
-#endif
 
 #include <algorithm>
 #include <cstring>
@@ -231,14 +227,14 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                 {
                     const uint8_t* ptr = r + j;
                     const V16u8 v = Load16(ptr);
-                    const V16u8 hi = (Gt(v, c255v) & c255v | ~Gt(v, c255v) & v) + tv;
-                    const V16u8 lo = (Gt(v, tv) & v | ~Gt(v, tv) & tv) - tv;
+                    const V16u8 hi = VMin(v, c255v) + tv;
+                    const V16u8 lo = SubSat(v, tv);
                     const V16u8 x0 = Load16(n + j), x1 = Load16(ptr + 3), x2 = Load16(s + j), x3 = Load16(ptr - 3);
-                    const V16u8 b0 = Gt(x0, hi), b1 = Gt(x1, hi), b2 = Gt(x2, hi), b3 = Gt(x3, hi);
-                    const V16u8 d0 = Lt(x0, lo), d1 = Lt(x1, lo), d2 = Lt(x2, lo), d3 = Lt(x3, lo);
-                    // 紧凑预筛：9 连弧必含相邻的两个上下左右采样点；亮侧与暗侧分别判断，无候选的一侧整体跳过
-                    const V16u8 mBright = (b0 & b1) | (b1 & b2) | (b2 & b3) | (b3 & b0);
-                    const V16u8 mDark = (d0 & d1) | (d1 & d2) | (d2 & d3) | (d3 & d0);
+                    // 9 连弧必含一对相邻的轴向采样点。四个相邻对的判定可分解为
+                    // (北或南) 且 (东或西)，再把同一阈值的比较移到极值运算之后。
+                    const V16u8 bright = VMin(VMax(x0, x2), VMax(x1, x3));
+                    const V16u8 dark = VMax(VMin(x0, x2), VMin(x1, x3));
+                    const V16u8 mBright = Gt(bright, hi), mDark = Lt(dark, lo);
                     const bool hasBright = AnySet(mBright), hasDark = AnySet(mDark);
                     if (!hasBright && !hasDark)
                         continue;
@@ -255,21 +251,11 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                         continue;
                     const V16u8 sc = (S - Splat16(1)) & m;
                     std::memcpy(curr + j, &sc, 16);
-#ifdef MCV_FAST_MASK_NEON
-                    // 每个 0xff 字节保留一位，从低到高对应从左到右的列。
-                    const uint8x8_t packed = vshrn_n_u16(vreinterpretq_u16_u8(m), 4);
-                    uint64_t bits = vget_lane_u64(vreinterpret_u64_u8(packed), 0) & 0x1111111111111111ULL;
-                    while (bits) {
-                        cornerpos[ncorners++] = j + (__builtin_ctzll(bits) >> 2);
-                        bits &= bits - 1;
-                    }
-#else
                     uint8_t mb[16];
                     std::memcpy(mb, &m, 16);
                     for (int q = 0; q < 16; ++q)
                         if (mb[q])
                             cornerpos[ncorners++] = j + q;
-#endif
                 }
             }
 #endif
@@ -281,9 +267,9 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                 const uint8_t hi = (uint8_t)((v < c255 ? v : c255) + t8);
                 const uint8_t lo = (uint8_t)((v > t8 ? v : t8) - t8);
                 const uint8_t x0 = n[j], x1 = ptr[3], x2 = s[j], x3 = ptr[-3];
-                const uint8_t b0 = x0 > hi, b1 = x1 > hi, b2 = x2 > hi, b3 = x3 > hi;
-                const uint8_t d0 = x0 < lo, d1 = x1 < lo, d2 = x2 < lo, d3 = x3 < lo;
-                if (!((b0 & b1) | (b1 & b2) | (b2 & b3) | (b3 & b0) | (d0 & d1) | (d1 & d2) | (d2 & d3) | (d3 & d0)))
+                const int bright = std::min(std::max(x0, x2), std::max(x1, x3));
+                const int dark = std::max(std::min(x0, x2), std::min(x1, x3));
+                if (bright <= hi && dark >= lo)
                     continue;
                 if (!IsCorner(ptr, pixel, t))
                     continue;
