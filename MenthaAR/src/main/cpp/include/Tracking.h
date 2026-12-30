@@ -219,6 +219,13 @@ protected:
 
     // 初始化（仅用于单目）
     std::unique_ptr<Initializer> mpInitializer;
+    // 备用相位参考：主参考失配后延迟一帧建立，兼容不同帧率/采样相位
+    std::unique_ptr<Initializer> mpInitializerBackup;
+    Frame mInitialBackupFrame;
+    std::vector<int> mvIniMatchesBackup;
+    std::vector<mcv::Point2f> mvbPrevMatchedBackup;
+    std::vector<mcv::Point3f> mvIniP3DBackup;
+    bool mbBackupPending = false;
     double mLastInitAttemptTime; // 上次尝试初始化的时间戳，用于限频
 
     // 局部地图

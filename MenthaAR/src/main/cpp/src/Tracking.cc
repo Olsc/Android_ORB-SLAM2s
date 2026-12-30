@@ -1409,6 +1409,8 @@ void Tracking::MonocularInitialization()
 {
     if((int)mCurrentFrame.mvKeys.size()<=INITIALIZER_MIN_TRACKED_POINTS) {
         mpInitializer.reset();
+        mpInitializerBackup.reset();
+        mbBackupPending = false;
         return;
     }
     auto useCurrentReference = [&]() {
@@ -1420,25 +1422,40 @@ void Tracking::MonocularInitialization()
         mpInitializer.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
         mvIniMatches.clear();
     };
+    auto useCurrentBackupReference = [&]() {
+        mInitialBackupFrame = Frame(mCurrentFrame);
+        mvbPrevMatchedBackup.resize(mCurrentFrame.mvKeysUn.size());
+        for(size_t i=0; i<mCurrentFrame.mvKeysUn.size(); ++i)
+            mvbPrevMatchedBackup[i]=mCurrentFrame.mvKeysUn[i].pt;
+        mpInitializerBackup.reset(new Initializer(mCurrentFrame, INITIALIZER_SIGMA, INITIALIZER_RANSAC_ITERS));
+        mvIniMatchesBackup.clear();
+    };
     if(!mpInitializer) {
         useCurrentReference();
         return;
     }
+
+    if(mbBackupPending) {
+        useCurrentBackupReference();
+        mbBackupPending = false;
+    }
+
+    ORBmatcher matcher(ORB_MATCHER_NNRATIO_MOTION,true);
+    bool tryBackup = true;
+
+    // 主参考：保留即时更新相位
+    int nmatches = matcher.SearchForInitialization(mInitialFrame,mCurrentFrame,mvbPrevMatched,mvIniMatches,INITIALIZER_SEARCH_WINDOW,TRACKING_INIT_MIN_MATCHES);
+    if(nmatches<TRACKING_INIT_MIN_MATCHES)
+    {
+        // 旧参考失配，当前帧已有足够特征，下一帧即可尝试匹配。
+        useCurrentReference();
+        // 备用参考按旧版延迟一帧相位建立：本帧不失配分支直接返回，下一帧建参考
+        mbBackupPending = true;
+        tryBackup = true;
+    }
     else
     {
-
-        // 查找对应点
-        ORBmatcher matcher(ORB_MATCHER_NNRATIO_MOTION,true);
-        int nmatches = matcher.SearchForInitialization(mInitialFrame,mCurrentFrame,mvbPrevMatched,mvIniMatches,INITIALIZER_SEARCH_WINDOW,TRACKING_INIT_MIN_MATCHES);
-
-        // 检查是否有足够的对应点
-        if(nmatches<TRACKING_INIT_MIN_MATCHES)
-        {
-            // 旧参考失配，当前帧已有足够特征，下一帧即可尝试匹配。
-            useCurrentReference();
-            return;
-        }
-
+        bool parallaxOk = true;
         {
             float distSum = 0.0f;
             int validCount = 0;
@@ -1451,39 +1468,94 @@ void Tracking::MonocularInitialization()
                 }
             }
             if(validCount > 0 && (distSum / validCount) < INITIALIZER_MIN_PARALLAX_PX) {
-                // 视差不足时继续等待。参考帧超过 60 帧后，用当前帧更新初始化参考。
                 if(mCurrentFrame.mnId - mInitialFrame.mnId > 60) {
                     useCurrentReference();
                 }
-                return; // 视差不足，等待相机移动出充足基线
+                parallaxOk = false;
             }
         }
-
-        mLastInitAttemptTime = mCurrentFrame.mTimeStamp;
-
-        mcv::Mat Rcw; // 当前相机旋转
-        mcv::Mat tcw; // 当前相机平移
-        vector<bool> vbTriangulated; // 三角化的对应点 (mvIniMatches)
-
-        if(mpInitializer->Initialize(mCurrentFrame, mvIniMatches, Rcw, tcw, mvIniP3D, vbTriangulated))
+        if(parallaxOk)
         {
-            for(size_t i=0, iend=mvIniMatches.size(); i<iend;i++)
+            mLastInitAttemptTime = mCurrentFrame.mTimeStamp;
+            mcv::Mat Rcw; mcv::Mat tcw;
+            vector<bool> vbTriangulated;
+            if(mpInitializer->Initialize(mCurrentFrame, mvIniMatches, Rcw, tcw, mvIniP3D, vbTriangulated))
             {
-                if(mvIniMatches[i]>=0 && !vbTriangulated[i])
+                for(size_t i=0, iend=mvIniMatches.size(); i<iend;i++)
                 {
-                    mvIniMatches[i]=-1;
-                    nmatches--;
+                    if(mvIniMatches[i]>=0 && !vbTriangulated[i])
+                    {
+                        mvIniMatches[i]=-1;
+                        nmatches--;
+                    }
+                }
+                mInitialFrame.SetPose(mcv::Mat::eye(4,4,MCV_32F));
+                mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
+                Rcw.copyTo(Tcw.rowRange(0,3).colRange(0,3));
+                tcw.copyTo(Tcw.rowRange(0,3).col(3));
+                mCurrentFrame.SetPose(Tcw);
+                mpInitializerBackup.reset();
+                mbBackupPending = false;
+                CreateInitialMapMonocular();
+                return;
+            }
+        }
+    }
+
+    // 备用参考：旧版延迟相位；只在主参考未能完成初始化时尝试
+    if(tryBackup && mpInitializerBackup)
+    {
+        int nbm = matcher.SearchForInitialization(mInitialBackupFrame,mCurrentFrame,mvbPrevMatchedBackup,mvIniMatchesBackup,INITIALIZER_SEARCH_WINDOW,TRACKING_INIT_MIN_MATCHES);
+        if(nbm < TRACKING_INIT_MIN_MATCHES)
+        {
+            mpInitializerBackup.reset();
+            mbBackupPending = true;
+            return;
+        }
+        bool parallaxOk = true;
+        {
+            float distSum = 0.0f;
+            int validCount = 0;
+            for(size_t i=0, iend=mvIniMatchesBackup.size(); i<iend; i++) {
+                if(mvIniMatchesBackup[i]>=0) {
+                    const mcv::KeyPoint &kp1 = mInitialBackupFrame.mvKeysUn[i];
+                    const mcv::KeyPoint &kp2 = mCurrentFrame.mvKeysUn[mvIniMatchesBackup[i]];
+                    distSum += std::abs(kp1.pt.x - kp2.pt.x) + std::abs(kp1.pt.y - kp2.pt.y);
+                    validCount++;
                 }
             }
-
-            // 设置帧位姿
-            mInitialFrame.SetPose(mcv::Mat::eye(4,4,MCV_32F));
-            mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
-            Rcw.copyTo(Tcw.rowRange(0,3).colRange(0,3));
-            tcw.copyTo(Tcw.rowRange(0,3).col(3));
-            mCurrentFrame.SetPose(Tcw);
-
-            CreateInitialMapMonocular();
+            if(validCount > 0 && (distSum / validCount) < INITIALIZER_MIN_PARALLAX_PX) {
+                if(mCurrentFrame.mnId - mInitialBackupFrame.mnId > 60) {
+                    useCurrentBackupReference();
+                }
+                parallaxOk = false;
+            }
+        }
+        if(parallaxOk)
+        {
+            mcv::Mat Rcw; mcv::Mat tcw;
+            vector<bool> vbTriangulated;
+            if(mpInitializerBackup->Initialize(mCurrentFrame, mvIniMatchesBackup, Rcw, tcw, mvIniP3DBackup, vbTriangulated))
+            {
+                for(size_t i=0, iend=mvIniMatchesBackup.size(); i<iend;i++)
+                {
+                    if(mvIniMatchesBackup[i]>=0 && !vbTriangulated[i])
+                        mvIniMatchesBackup[i]=-1;
+                }
+                mInitialFrame = mInitialBackupFrame;
+                mLastFrame = mInitialBackupFrame;
+                mvIniMatches = mvIniMatchesBackup;
+                mvIniP3D = mvIniP3DBackup;
+                mInitialFrame.SetPose(mcv::Mat::eye(4,4,MCV_32F));
+                mcv::Mat Tcw = mcv::Mat::eye(4,4,MCV_32F);
+                Rcw.copyTo(Tcw.rowRange(0,3).colRange(0,3));
+                tcw.copyTo(Tcw.rowRange(0,3).col(3));
+                mCurrentFrame.SetPose(Tcw);
+                mpInitializerBackup.reset();
+                mbBackupPending = false;
+                CreateInitialMapMonocular();
+                return;
+            }
         }
     }
 }
@@ -3004,6 +3076,8 @@ void Tracking::Reset()
     mCurrentFrame = Frame();
 
     mpInitializer.reset();
+    mpInitializerBackup.reset();
+    mbBackupPending = false;
     mLastInitAttemptTime = 0.0;
 
     // 启动后台重定位线程，使缓存构建标志生效
@@ -3047,6 +3121,8 @@ void Tracking::ClearTrackingState()
     mCurrentFrame = Frame();
 
     mpInitializer.reset();
+    mpInitializerBackup.reset();
+    mbBackupPending = false;
 
     // 清除关键帧引用以防止访问已删除的对象
     mpLastKeyFrame = nullptr;
@@ -3147,6 +3223,8 @@ void Tracking::PrepareForNewMap()
     mVelocity = mcv::Mat();
 
     mpInitializer.reset();
+    mpInitializerBackup.reset();
+    mbBackupPending = false;
 
     mTrackingOK.store(false);
     mLastTrackingInliers.store(0);
