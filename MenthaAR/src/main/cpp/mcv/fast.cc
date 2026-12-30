@@ -22,6 +22,10 @@
  */
 
 #include "mcv/fast.h"
+#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__AARCH64EL__)
+#include <arm_neon.h>
+#define MCV_FAST_MASK_NEON 1
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -157,27 +161,29 @@ inline bool AnySet(V16u8 m)
     return (w[0] | w[1]) != 0;
 }
 
-// 16 个连续像素的单侧响应：SIDE=0 取中心减圆周（暗侧），SIDE=1 取圆周减中心（亮侧）。
-// 每字节为全部 9 连弧最小正差值的最大值；连续最小值用倍增法求得，响应大于阈值即存在亮或暗 9 连弧，评分取响应减 1。
-template <int SIDE>
-inline V16u8 BlockSide(const uint8_t* ptr, const int* pixel, V16u8 v)
+// 相邻两个起点的 9 连弧共享中间 8 点。亮侧取两端较亮者，再与
+// 中间 8 点求最小值，等价于两个弧最小值的较大者。暗侧交换 min/max。
+// 灰度域合并 8 对候选后，只需对最优弧做一次饱和减法。
+template <bool Bright>
+inline V16u8 BlockSide(const uint8_t* ptr, const int* pixel, V16u8 center)
 {
-    V16u8 d[16], e[16], f[16], g[16];
-    for (int k = 0; k < 16; ++k)
-    {
-        const V16u8 x = Load16(ptr + pixel[k]);
-        d[k] = SIDE ? SubSat(x, v) : SubSat(v, x);
+    const auto limit = [](V16u8 a, V16u8 b) { return Bright ? VMin(a, b) : VMax(a, b); };
+    const auto best = [](V16u8 a, V16u8 b) { return Bright ? VMax(a, b) : VMin(a, b); };
+    V16u8 ring[16], pair[8], quad[8], score[8];
+    for (int i = 0; i < 16; ++i)
+        ring[i] = Load16(ptr + pixel[i]);
+    for (int i = 0; i < 8; ++i)
+        pair[i] = limit(ring[2*i+1], ring[(2*i+2) & 15]);
+    for (int i = 0; i < 8; ++i)
+        quad[i] = limit(pair[i], pair[(i+1) & 7]);
+    for (int i = 0; i < 8; ++i) {
+        const V16u8 middle = limit(quad[i], quad[(i+2) & 7]);
+        const V16u8 edge = best(ring[2*i], ring[(2*i+9) & 15]);
+        score[i] = limit(middle, edge);
     }
-    for (int k = 0; k < 16; ++k)
-        e[k] = VMin(d[k], d[(k + 1) & 15]);
-    for (int k = 0; k < 16; ++k)
-        f[k] = VMin(e[k], e[(k + 2) & 15]);
-    for (int k = 0; k < 16; ++k)
-        g[k] = VMin(f[k], f[(k + 4) & 15]);
-    V16u8 res = Splat16(0);
-    for (int k = 0; k < 16; ++k)
-        res = VMax(res, VMin(g[k], d[(k + 8) & 15]));
-    return res;
+    const V16u8 a = best(best(score[0], score[1]), best(score[2], score[3]));
+    const V16u8 b = best(best(score[4], score[5]), best(score[6], score[7]));
+    return Bright ? SubSat(best(a, b), center) : SubSat(center, best(a, b));
 }
 #endif
 
@@ -247,13 +253,23 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                     const V16u8 m = Gt(S, tv);
                     if (!AnySet(m))
                         continue;
-                    uint8_t mb[16];
-                    std::memcpy(mb, &m, 16);
                     const V16u8 sc = (S - Splat16(1)) & m;
                     std::memcpy(curr + j, &sc, 16);
+#ifdef MCV_FAST_MASK_NEON
+                    // 每个 0xff 字节保留一位，从低到高对应从左到右的列。
+                    const uint8x8_t packed = vshrn_n_u16(vreinterpretq_u16_u8(m), 4);
+                    uint64_t bits = vget_lane_u64(vreinterpret_u64_u8(packed), 0) & 0x1111111111111111ULL;
+                    while (bits) {
+                        cornerpos[ncorners++] = j + (__builtin_ctzll(bits) >> 2);
+                        bits &= bits - 1;
+                    }
+#else
+                    uint8_t mb[16];
+                    std::memcpy(mb, &m, 16);
                     for (int q = 0; q < 16; ++q)
                         if (mb[q])
                             cornerpos[ncorners++] = j + q;
+#endif
                 }
             }
 #endif
