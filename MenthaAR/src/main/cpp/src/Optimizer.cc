@@ -50,6 +50,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <unordered_map>
 
 namespace ORB_SLAM2
 {
@@ -676,402 +677,638 @@ static bool ReadLocalBAStopFlag(const std::atomic<bool>* flag)
     return flag && flag->load(std::memory_order_relaxed);
 }
 
+namespace
+{
+struct DenseBAPose
+{
+    g2o::SE3Quat estimate;
+    Eigen::Matrix3d R;
+    Eigen::Vector3d t;
+    bool fixed = false;
+    double fx = 0., fy = 0., cx = 0., cy = 0.;
+    KeyFrame* kf = nullptr;
+
+    void syncTransform()
+    {
+        R = estimate.rotation().toRotationMatrix();
+        t = estimate.translation();
+    }
+};
+
+struct DenseBAPoint
+{
+    Eigen::Vector3d xyz;
+    MapPoint* mp = nullptr;
+};
+
+struct DenseBAEdge
+{
+    int pose = -1;
+    int point = -1;
+    Eigen::Vector2d obs;
+    double invSigma2 = 1.;
+    int level = 0;
+    bool robust = true;
+    double chi2 = 0.;
+    KeyFrame* kf = nullptr;
+    MapPoint* mp = nullptr;
+};
+
+struct DenseHuber
+{
+    double delta;
+    float dsqr;
+    explicit DenseHuber(double d) : delta(d), dsqr(static_cast<float>(d * d)) {}
+    void robustify(double e, double& rho0, double& rho1) const
+    {
+        if (e <= static_cast<double>(dsqr)) {
+            rho0 = e;
+            rho1 = 1.0;
+        } else {
+            const double sqrte = std::sqrt(e);
+            rho0 = 2.0 * sqrte * delta - static_cast<double>(dsqr);
+            rho1 = delta / sqrte;
+        }
+    }
+};
+
 template <typename StopFlagT>
-static void LocalBundleAdjustmentImpl(KeyFrame *pKF, const StopFlagT* pbStopFlag, Map* pMap)
+void LocalBundleAdjustmentDenseImpl(KeyFrame *pKF, const StopFlagT* pbStopFlag, Map* pMap)
 {
     auto isStopRequested = [pbStopFlag]() { return ReadLocalBAStopFlag(pbStopFlag); };
 
-    // 局部关键帧：当前关键帧 + 共视最强的若干关键帧（顺序与 g2o 顶点插入顺序一致，不可改变）
     vector<KeyFrame*> vLocalKeyFrames;
     vLocalKeyFrames.reserve(LOCAL_BA_MAX_KFS + 1);
-
     vLocalKeyFrames.push_back(pKF);
     pKF->mnBALocalForKF = pKF->mnId;
-
     const vector<KeyFrame*> vNeighKFs = pKF->GetVectorCovisibleKeyFrames();
-    // 限制局部BA窗口大小：只取共视最强的若干关键帧
     const int nMaxBAKFs = std::min((int)vNeighKFs.size(), LOCAL_BA_MAX_KFS);
-    for(int i=0; i<nMaxBAKFs; i++)
-    {
+    for (int i = 0; i < nMaxBAKFs; i++) {
         KeyFrame* pKFi = vNeighKFs[i];
         pKFi->mnBALocalForKF = pKF->mnId;
-        if(!pKFi->isBad())
+        if (!pKFi->isBad())
             vLocalKeyFrames.push_back(pKFi);
     }
 
-    // 在局部关键帧中看到的局部地图点
     vector<MapPoint*> vLocalMapPoints;
     vLocalMapPoints.reserve(vLocalKeyFrames.size() * 256);
-    for(size_t k=0; k<vLocalKeyFrames.size(); k++)
-    {
+    for (size_t k = 0; k < vLocalKeyFrames.size(); k++) {
         vector<MapPoint*> vpMPs = vLocalKeyFrames[k]->GetMapPointMatches();
-        for(vector<MapPoint*>::iterator vit=vpMPs.begin(), vend=vpMPs.end(); vit!=vend; vit++)
-        {
+        for (vector<MapPoint*>::iterator vit = vpMPs.begin(), vend = vpMPs.end(); vit != vend; vit++) {
             MapPoint* pMP = *vit;
-            if(pMP)
-                if(!pMP->isBad() && !pMP->mbFromLoadedMap)
-                    if(pMP->mnBALocalForKF!=pKF->mnId)
-                    {
-                        vLocalMapPoints.push_back(pMP);
-                        pMP->mnBALocalForKF=pKF->mnId;
-                    }
+            if (pMP && !pMP->isBad() && !pMP->mbFromLoadedMap && pMP->mnBALocalForKF != pKF->mnId) {
+                vLocalMapPoints.push_back(pMP);
+                pMP->mnBALocalForKF = pKF->mnId;
+            }
         }
     }
 
-    // 固定关键帧。看到局部地图点但不是局部关键帧的关键帧，统计各固定关键帧观测到的局部地图点数量，按观测关联权重筛选最强约束的固定帧，防止极端共视膨胀
     KeyFrameMap<int> fixedKFObsCount;
-    for(size_t k=0; k<vLocalMapPoints.size(); k++)
-    {
+    for (size_t k = 0; k < vLocalMapPoints.size(); k++) {
         vLocalMapPoints[k]->ForEachObservation([&](KeyFrame* pKFi, size_t) {
-            if(pKFi && pKFi->mnBALocalForKF!=pKF->mnId)
-            {
-                if(!pKFi->isBad())
-                    fixedKFObsCount[pKFi]++;
-            }
+            if (pKFi && pKFi->mnBALocalForKF != pKF->mnId && !pKFi->isBad())
+                fixedKFObsCount[pKFi]++;
         });
     }
 
     vector<KeyFrame*> vFixedCameras;
-    if((int)fixedKFObsCount.size() <= LOCAL_BA_MAX_FIXED_KFS)
-    {
+    if ((int)fixedKFObsCount.size() <= LOCAL_BA_MAX_FIXED_KFS) {
         vFixedCameras.reserve(fixedKFObsCount.size());
-        for(const auto& pair : fixedKFObsCount)
-        {
-            KeyFrame* pKFi = pair.first;
-            pKFi->mnBAFixedForKF = pKF->mnId;
-            vFixedCameras.push_back(pKFi);
+        for (const auto& pair : fixedKFObsCount) {
+            pair.first->mnBAFixedForKF = pKF->mnId;
+            vFixedCameras.push_back(pair.first);
         }
-    }
-    else
-    {
-        // 超过上限，选取观测局部点最多的前 LOCAL_BA_MAX_FIXED_KFS 个关键帧
-        // 观测数降序、同观测数按 id 升序：选出的固定帧集合与加入 g2o 的顺序都与内存地址无关
+    } else {
         vector<pair<KeyFrame*, int>> vSortedFixed(fixedKFObsCount.begin(), fixedKFObsCount.end());
         std::sort(vSortedFixed.begin(), vSortedFixed.end(),
-                  [](const pair<KeyFrame*, int>& a, const pair<KeyFrame*, int>& b){
-                      if(a.second != b.second) return a.second > b.second;
+                  [](const pair<KeyFrame*, int>& a, const pair<KeyFrame*, int>& b) {
+                      if (a.second != b.second) return a.second > b.second;
                       return a.first->mnId < b.first->mnId;
                   });
         vSortedFixed.resize(LOCAL_BA_MAX_FIXED_KFS);
         vFixedCameras.reserve(LOCAL_BA_MAX_FIXED_KFS);
-        for(const auto& pair : vSortedFixed)
-        {
-            KeyFrame* pKFi = pair.first;
-            pKFi->mnBAFixedForKF = pKF->mnId;
-            vFixedCameras.push_back(pKFi);
+        for (const auto& pair : vSortedFixed) {
+            pair.first->mnBAFixedForKF = pKF->mnId;
+            vFixedCameras.push_back(pair.first);
         }
     }
 
-    // 线程局部求解器缓存，复用 g2o 对象以降低分配开销
-    thread_local struct {
-        g2o::SparseOptimizer optimizer;
-        g2o::BlockSolver_6_3::LinearSolverType* linearSolver = nullptr;
-        g2o::BlockSolver_6_3* solver_ptr = nullptr;
-        g2o::OptimizationAlgorithmLevenberg* solver = nullptr;
-    } cache;
-
-    if (!cache.linearSolver) {
-        cache.linearSolver = new g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>();
-        cache.solver_ptr = new g2o::BlockSolver_6_3(cache.linearSolver);
-        cache.solver = new g2o::OptimizationAlgorithmLevenberg(cache.solver_ptr);
-        cache.optimizer.setAlgorithm(cache.solver);
-    }
-    g2o::SparseOptimizer& optimizer = cache.optimizer;
-    optimizer.clear();
-
-    // 每阶段只调用一次 optimize(N)：g2o 在 iteration==0 时重建稀疏块结构并重置 λ，多次调用会重复该开销
-    // 早停与外部中止放到 post-iteration 回调，通过 forceStopFlag 在下一轮开始前终止，λ 在迭代间延续
-    bool bForceStop = false;
-    optimizer.setForceStopFlag(&bForceStop);
-    struct EarlyStopAction : public g2o::HyperGraphAction {
-        g2o::SparseOptimizer* opt = nullptr;
-        bool* pForceStop = nullptr;
-        std::function<bool()> externalStop;
-        double prevChi2 = 0.0;
-        void reset() { prevChi2 = 0.0; }
-        g2o::HyperGraphAction* operator()(const g2o::HyperGraph*, g2o::HyperGraphAction::Parameters* params) override {
-            const int it = params ? static_cast<g2o::HyperGraphAction::ParametersIteration*>(params)->iteration : 0;
-            const double curChi2 = opt->activeChi2();
-            if(it > 0 && prevChi2 > 0.0) {
-                const double relChange = std::abs(prevChi2 - curChi2) / prevChi2;
-                if(relChange < LOCAL_BA_EARLY_STOP_REL_CHANGE)
-                    *pForceStop = true;
-            }
-            prevChi2 = curChi2;
-            if(externalStop())
-                *pForceStop = true;
-            return this;
-        }
-    } earlyStop;
-    earlyStop.opt = &optimizer;
-    earlyStop.pForceStop = &bForceStop;
-    earlyStop.externalStop = isStopRequested;
-    optimizer.addPostIterationAction(&earlyStop);
-    struct ActionGuard {
-        g2o::SparseOptimizer& o; g2o::HyperGraphAction* a;
-        ~ActionGuard() { o.removePostIterationAction(a); o.setForceStopFlag(nullptr); }
-    } actionGuard{optimizer, &earlyStop};
-
-    // 窗口内（局部 + 固定）关键帧的最大 id：地图点顶点 id = mnId + maxKFid + 1
-    unsigned long maxKFid = 0;
-    for(size_t k=0; k<vLocalKeyFrames.size(); k++)
-        if(vLocalKeyFrames[k]->mnId>maxKFid) maxKFid=vLocalKeyFrames[k]->mnId;
-    for(size_t k=0; k<vFixedCameras.size(); k++)
-        if(vFixedCameras[k]->mnId>maxKFid) maxKFid=vFixedCameras[k]->mnId;
-
-    // 关键帧顶点按 mnId 索引，地图点顶点与 vLocalMapPoints 平行存放
-    std::vector<g2o::VertexSE3Expmap*> vKFVertices(maxKFid + 1, nullptr);
-
-    // 设置局部关键帧顶点
-    for(size_t k=0; k<vLocalKeyFrames.size(); k++)
-    {
-        KeyFrame* pKFi = vLocalKeyFrames[k];
-        g2o::VertexSE3Expmap * vSE3 = new g2o::VertexSE3Expmap();
-        // 读取位姿
+    vector<DenseBAPose> poses;
+    poses.reserve(vLocalKeyFrames.size() + vFixedCameras.size());
+    std::unordered_map<KeyFrame*, int> poseIndex;
+    poseIndex.reserve(vLocalKeyFrames.size() + vFixedCameras.size());
+    const auto addPose = [&](KeyFrame* pKFi, bool fixed) {
+        DenseBAPose p;
         float poseF[16];
         pKFi->GetPose(poseF);
-        Eigen::Matrix<double,3,3> R;
+        Eigen::Matrix3d R;
         R << poseF[0], poseF[1], poseF[2],
              poseF[4], poseF[5], poseF[6],
              poseF[8], poseF[9], poseF[10];
-        Eigen::Matrix<double,3,1> t(poseF[3], poseF[7], poseF[11]);
-        vSE3->setEstimate(g2o::SE3Quat(R, t));
-        vSE3->setId(pKFi->mnId);
-        vSE3->setFixed(pKFi->IsOrigin());
-        optimizer.addVertex(vSE3);
-        vKFVertices[pKFi->mnId] = vSE3;
+        Eigen::Vector3d t(poseF[3], poseF[7], poseF[11]);
+        p.estimate = g2o::SE3Quat(R, t);
+        p.syncTransform();
+        p.fixed = fixed;
+        p.fx = pKFi->fx;
+        p.fy = pKFi->fy;
+        p.cx = pKFi->cx;
+        p.cy = pKFi->cy;
+        p.kf = pKFi;
+        const int index = static_cast<int>(poses.size());
+        poses.push_back(p);
+        poseIndex[pKFi] = index;
+    };
+    for (KeyFrame* pKFi : vLocalKeyFrames)
+        addPose(pKFi, pKFi->IsOrigin());
+    for (KeyFrame* pKFi : vFixedCameras) {
+        if (poseIndex.find(pKFi) == poseIndex.end())
+            addPose(pKFi, true);
     }
 
-    // 设置固定关键帧顶点
-    for(size_t k=0; k<vFixedCameras.size(); k++)
-    {
-        KeyFrame* pKFi = vFixedCameras[k];
-        g2o::VertexSE3Expmap * vSE3 = new g2o::VertexSE3Expmap();
-        // 读取位姿
-        float poseF[16];
-        pKFi->GetPose(poseF);
-        Eigen::Matrix<double,3,3> R;
-        R << poseF[0], poseF[1], poseF[2],
-             poseF[4], poseF[5], poseF[6],
-             poseF[8], poseF[9], poseF[10];
-        Eigen::Matrix<double,3,1> t(poseF[3], poseF[7], poseF[11]);
-        vSE3->setEstimate(g2o::SE3Quat(R, t));
-        vSE3->setId(pKFi->mnId);
-        vSE3->setFixed(true);
-        optimizer.addVertex(vSE3);
-        vKFVertices[pKFi->mnId] = vSE3;
-    }
-
-    const size_t nReserve = vLocalMapPoints.size() * 5 + 16;
-
-    vector<g2o::EdgeSE3ProjectXYZ*> vpEdgesMono;
-    vpEdgesMono.reserve(nReserve);
-
-    vector<KeyFrame*> vpEdgeKFMono;
-    vpEdgeKFMono.reserve(nReserve);
-
-    vector<MapPoint*> vpMapPointEdgeMono;
-    vpMapPointEdgeMono.reserve(nReserve);
-
-    std::vector<g2o::VertexSBAPointXYZ*> vPointVertices(vLocalMapPoints.size(), nullptr);
-
-    const float thHuberMono = OPTIMIZER_HUBER_TH_2D; // Huber 核阈值
-
-    for(size_t k=0; k<vLocalMapPoints.size(); k++)
-    {
+    vector<DenseBAPoint> points;
+    points.reserve(vLocalMapPoints.size());
+    vector<DenseBAEdge> edges;
+    edges.reserve(vLocalMapPoints.size() * 5 + 16);
+    for (size_t k = 0; k < vLocalMapPoints.size(); k++) {
         MapPoint* pMP = vLocalMapPoints[k];
-        g2o::VertexSBAPointXYZ* vPoint = new g2o::VertexSBAPointXYZ();
+        DenseBAPoint point;
         mcv::Point3f p3f;
         pMP->GetWorldPos(p3f);
-        vPoint->setEstimate(Converter::toVector3d(p3f));
-        int id = pMP->mnId+maxKFid+1;
-        vPoint->setId(id);
-        vPoint->setMarginalized(true);
-        optimizer.addVertex(vPoint);
-        vPointVertices[k] = vPoint;
-
-        // 设置边
+        point.xyz = Eigen::Vector3d(p3f.x, p3f.y, p3f.z);
+        point.mp = pMP;
+        const int pointIndex = static_cast<int>(points.size());
+        points.push_back(point);
         pMP->ForEachObservation([&](KeyFrame* pKFi, size_t featIdx) {
-            if(pKFi && !pKFi->isBad())
-            {
-                // 不在窗口内的观测（固定帧被截断、或 id 更大的关键帧）直接跳过。
-                // 不能按 mnId 回退到别的数组：id>maxKFid 的下标会落到地图点顶点上，把点顶点当相机顶点接到边上
-                if(pKFi->mnId > maxKFid)
-                    return;
-                g2o::VertexSE3Expmap* v1 = vKFVertices[pKFi->mnId];
-                if(!v1)
-                    return;
-
-                const mcv::KeyPoint &kpUn = pKFi->mvKeysUn[featIdx];
-                Eigen::Matrix<double,2,1> obs;
-                obs << kpUn.pt.x, kpUn.pt.y;
-
-                g2o::EdgeSE3ProjectXYZ* e = new g2o::EdgeSE3ProjectXYZ();
-                if(!e)
-                    return;
-
-                try {
-                    e->setVertex(0, vPoint);
-                    e->setVertex(1, v1);
-                    e->setMeasurement(obs);
-                    const float &invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
-                    e->setInformation(Eigen::Matrix2d::Identity()*invSigma2);
-
-                    g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
-                    e->setRobustKernel(rk);
-                    rk->setDelta(thHuberMono);
-
-                    e->fx = pKFi->fx;
-                    e->fy = pKFi->fy;
-                    e->cx = pKFi->cx;
-                    e->cy = pKFi->cy;
-
-                    optimizer.addEdge(e);
-                } catch (...) {
-                    delete e;
-                    return;
-                }
-                vpEdgesMono.push_back(e);
-                vpEdgeKFMono.push_back(pKFi);
-                vpMapPointEdgeMono.push_back(pMP);
-            }
+            if (!pKFi || pKFi->isBad()) return;
+            const auto it = poseIndex.find(pKFi);
+            if (it == poseIndex.end()) return;
+            const mcv::KeyPoint& kpUn = pKFi->mvKeysUn[featIdx];
+            DenseBAEdge e;
+            e.pose = it->second;
+            e.point = pointIndex;
+            e.obs = Eigen::Vector2d(kpUn.pt.x, kpUn.pt.y);
+            e.invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
+            e.kf = pKFi;
+            e.mp = pMP;
+            edges.push_back(e);
         });
     }
 
-    if(isStopRequested())
+    if (isStopRequested())
         return;
 
-    // 空优化保护：无有效顶点时跳过
-    if(optimizer.vertices().empty())
-        return;
+    const DenseHuber huber(OPTIMIZER_HUBER_TH_2D);
+    const size_t nPoses = poses.size();
+    const size_t nPoints = points.size();
 
-    optimizer.initializeOptimization();
-    if(optimizer.activeVertices().empty())
-        return;
+    std::vector<int> freePoseIndex(nPoses, -1);
+    std::vector<int> freePoseToPoseIndex;
+    std::vector<int> activePointIndex(nPoints, -1);
+    std::vector<int> activePoints;
+    std::vector<int> activePoseOfEdge(edges.size(), -1);
+    std::vector<int> activePointOfEdge(edges.size(), -1);
+    int nFreePoses = 0;
+    int nActivePoints = 0;
+    int poseDim = 0;
 
-    // 带相对残差收敛早停准则（Early-Stopping，在 post-iteration 回调中判断）
-    earlyStop.reset();
-    bForceStop = false;
-    optimizer.optimize(LOCAL_BA_ITERATIONS);
+    typedef Eigen::Matrix<double, 6, 3> CrossBlock;
+    typedef Eigen::Matrix<double, 6, 6> PoseBlock;
+    typedef Eigen::Matrix<double, 3, 3> PointBlock;
+    Eigen::MatrixXd Hpp, Hschur;
+    Eigen::VectorXd bp, bschur;
+    std::vector<PointBlock, Eigen::aligned_allocator<PointBlock>> Hll, Dinv;
+    std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>> bl;
+    std::vector<CrossBlock, Eigen::aligned_allocator<CrossBlock>> cross;
+    std::vector<unsigned int> crossMask, lastCrossMask;
+    std::vector<double> trialChi2(edges.size(), 0.0);
 
-    bool bDoMore= true;
-
-    if(isStopRequested())
-        bDoMore = false;
-
-    if(bDoMore)
-    {
-
-    // 检查内点观测
-    for(size_t i=0, iend=vpEdgesMono.size(); i<iend;i++)
-    {
-        g2o::EdgeSE3ProjectXYZ* e = vpEdgesMono[i];
-        MapPoint* pMP = vpMapPointEdgeMono[i];
-
-        if(pMP->isBad())
-            continue;
-
-        if(e->chi2()>OPTIMIZER_CHI2_TH_2D || !e->isDepthPositive())
-        {
-            e->setLevel(1);
+    const auto resetActive = [&]() {
+        nFreePoses = 0;
+        nActivePoints = 0;
+        freePoseToPoseIndex.clear();
+        std::fill(freePoseIndex.begin(), freePoseIndex.end(), -1);
+        std::fill(activePointIndex.begin(), activePointIndex.end(), -1);
+        activePoints.clear();
+        std::fill(activePoseOfEdge.begin(), activePoseOfEdge.end(), -1);
+        std::fill(activePointOfEdge.begin(), activePointOfEdge.end(), -1);
+        for (size_t i = 0; i < edges.size(); i++) {
+            const DenseBAEdge& e = edges[i];
+            if (e.level != 0) continue;
+            if (!poses[e.pose].fixed && freePoseIndex[e.pose] < 0) {
+                freePoseIndex[e.pose] = nFreePoses;
+                freePoseToPoseIndex.push_back(static_cast<int>(e.pose));
+                nFreePoses++;
+            }
+            if (activePointIndex[e.point] < 0) {
+                activePointIndex[e.point] = nActivePoints;
+                activePoints.push_back(static_cast<int>(e.point));
+                nActivePoints++;
+            }
+            if (!poses[e.pose].fixed)
+                activePoseOfEdge[i] = freePoseIndex[e.pose];
+            activePointOfEdge[i] = activePointIndex[e.point];
         }
+        poseDim = nFreePoses * 6;
+        Hpp.resize(poseDim, poseDim);
+        bp.resize(poseDim);
+        Hschur.resize(poseDim, poseDim);
+        bschur.resize(poseDim);
+        Hll.resize(nActivePoints);
+        bl.resize(nActivePoints);
+        Dinv.resize(nActivePoints);
+        cross.resize(static_cast<size_t>(nActivePoints) * nFreePoses);
+        crossMask.assign(nActivePoints, 0u);
+        lastCrossMask.assign(nActivePoints, 0u);
+    };
 
-        e->setRobustKernel(0);
-    }
+    const auto commitChi2 = [&]() {
+        for (size_t i = 0; i < edges.size(); i++)
+            if (edges[i].level == 0) edges[i].chi2 = trialChi2[i];
+    };
+    const auto computeChi2 = [&](bool robustEnabled, double& robustTotal, double& rawTotal) {
+        robustTotal = 0.0;
+        rawTotal = 0.0;
+        for (size_t i = 0; i < edges.size(); i++) {
+            const DenseBAEdge& e = edges[i];
+            if (e.level != 0) continue;
+            const DenseBAPose& pose = poses[e.pose];
+            const Eigen::Vector3d xyzTrans = pose.R * points[e.point].xyz + pose.t;
+            const double invz = 1.0 / xyzTrans[2];
+            Eigen::Vector2d proj;
+            proj[0] = xyzTrans[0] * invz * pose.fx + pose.cx;
+            proj[1] = xyzTrans[1] * invz * pose.fy + pose.cy;
+            const Eigen::Vector2d err = e.obs - proj;
+            const double raw = e.invSigma2 * err.squaredNorm();
+            trialChi2[i] = raw;
+            rawTotal += raw;
+            if (robustEnabled) {
+                double rho0 = 0.0, rho1 = 0.0;
+                huber.robustify(raw, rho0, rho1);
+                robustTotal += rho0;
+            } else {
+                robustTotal += raw;
+            }
+        }
+    };
 
-    // 在没有外点的情况下再次精细优化（带收敛早停）
-    optimizer.initializeOptimization(0);
-    if(optimizer.activeVertices().empty())
+    const auto optimizePass = [&](bool robustEnabled, int maxIterations) {
+        if (poseDim == 0 && nActivePoints == 0) return;
+        double currentChi = 0.0, currentRawChi = 0.0;
+        computeChi2(robustEnabled, currentChi, currentRawChi);
+        commitChi2();
+        double currentLambda = -1.0;
+        double ni = 2.0;
+        int nBad = 0;
+        double prevEarlyChi2 = 0.0;
+        const double tau = 1e-5;
+
+        for (int outer = 0; outer < maxIterations; outer++) {
+            if (isStopRequested()) break;
+
+            Hpp.setZero();
+            bp.setZero();
+            for (int i = 0; i < nActivePoints; i++) {
+                Hll[i].setZero();
+                bl[i].setZero();
+            }
+            for (int pi = 0; pi < nActivePoints; pi++) {
+                const unsigned int mask = lastCrossMask[pi];
+                if (!mask) continue;
+                CrossBlock* row = &cross[static_cast<size_t>(pi) * nFreePoses];
+                for (int p = 0; p < nFreePoses; p++)
+                    if (mask & (1u << p)) row[p].setZero();
+            }
+            std::fill(crossMask.begin(), crossMask.end(), 0u);
+
+            for (size_t i = 0; i < edges.size(); i++) {
+                const DenseBAEdge& e = edges[i];
+                if (e.level != 0) continue;
+                const DenseBAPose& pose = poses[e.pose];
+                const int pointIndex = activePointOfEdge[i];
+                if (pointIndex < 0) continue;
+                const Eigen::Vector3d xyzTrans = pose.R * points[e.point].xyz + pose.t;
+                static_assert(true, "");
+                const double x = xyzTrans[0];
+                const double y = xyzTrans[1];
+                const double z = xyzTrans[2];
+                const double invz = 1.0 / z;
+                const double invz2 = invz * invz;
+                Eigen::Vector2d proj;
+                proj[0] = x * invz * pose.fx + pose.cx;
+                proj[1] = y * invz * pose.fy + pose.cy;
+                const Eigen::Vector2d err = e.obs - proj;
+                const double rawChi2 = e.invSigma2 * err.squaredNorm();
+                double weight = e.invSigma2;
+                if (robustEnabled) {
+                    double rho0 = 0.0, rho1 = 0.0;
+                    huber.robustify(rawChi2, rho0, rho1);
+                    weight *= rho1;
+                }
+                const Eigen::Vector2d weightedErr = -weight * err;
+
+                const Eigen::Matrix3d& R = pose.R;
+                double Jp[2][3];
+                Jp[0][0] = -pose.fx * R(0,0) * invz + pose.fx * x * R(2,0) * invz2;
+                Jp[0][1] = -pose.fx * R(0,1) * invz + pose.fx * x * R(2,1) * invz2;
+                Jp[0][2] = -pose.fx * R(0,2) * invz + pose.fx * x * R(2,2) * invz2;
+                Jp[1][0] = -pose.fy * R(1,0) * invz + pose.fy * y * R(2,0) * invz2;
+                Jp[1][1] = -pose.fy * R(1,1) * invz + pose.fy * y * R(2,1) * invz2;
+                Jp[1][2] = -pose.fy * R(1,2) * invz + pose.fy * y * R(2,2) * invz2;
+
+                for (int c = 0; c < 3; c++)
+                    bl[pointIndex][c] += Jp[0][c] * weightedErr[0] + Jp[1][c] * weightedErr[1];
+                for (int r = 0; r < 3; r++) {
+                    for (int c = 0; c <= r; c++) {
+                        const double v = weight * (Jp[0][r] * Jp[0][c] + Jp[1][r] * Jp[1][c]);
+                        Hll[pointIndex](r, c) += v;
+                        if (r != c) Hll[pointIndex](c, r) += v;
+                    }
+                }
+
+                if (!pose.fixed) {
+                    double Jc[2][6];
+                    Jc[0][0] = x * y * invz2 * pose.fx;
+                    Jc[0][1] = -(1.0 + (x * x * invz2)) * pose.fx;
+                    Jc[0][2] = y * invz * pose.fx;
+                    Jc[0][3] = -invz * pose.fx;
+                    Jc[0][4] = 0.0;
+                    Jc[0][5] = x * invz2 * pose.fx;
+                    Jc[1][0] = (1.0 + y * y * invz2) * pose.fy;
+                    Jc[1][1] = -x * y * invz2 * pose.fy;
+                    Jc[1][2] = -x * invz * pose.fy;
+                    Jc[1][3] = 0.0;
+                    Jc[1][4] = -invz * pose.fy;
+                    Jc[1][5] = y * invz2 * pose.fy;
+
+                    const int p = activePoseOfEdge[i];
+                    const int base = p * 6;
+                    for (int r = 0; r < 6; r++)
+                        bp[base + r] += Jc[0][r] * weightedErr[0] + Jc[1][r] * weightedErr[1];
+                    for (int r = 0; r < 6; r++) {
+                        for (int c = 0; c <= r; c++) {
+                            Hpp(base + r, base + c) +=
+                                weight * (Jc[0][r] * Jc[0][c] + Jc[1][r] * Jc[1][c]);
+                        }
+                    }
+                    CrossBlock& cb = cross[static_cast<size_t>(pointIndex) * nFreePoses + p];
+                    for (int r = 0; r < 6; r++) {
+                        for (int c = 0; c < 3; c++) {
+                            cb(r, c) += weight * (Jc[0][r] * Jp[0][c] + Jc[1][r] * Jp[1][c]);
+                        }
+                    }
+                    crossMask[pointIndex] |= (1u << p);
+                }
+            }
+
+            lastCrossMask = crossMask;
+            if (currentLambda < 0.0) {
+                double maxDiagonal = 0.0;
+                for (int i = 0; i < poseDim; i++)
+                    maxDiagonal = std::max(maxDiagonal, std::fabs(Hpp(i, i)));
+                for (int i = 0; i < nActivePoints; i++)
+                    for (int j = 0; j < 3; j++)
+                        maxDiagonal = std::max(maxDiagonal, std::fabs(Hll[i](j, j)));
+                currentLambda = tau * maxDiagonal;
+                ni = 2.0;
+            }
+
+            const double iniChi = currentChi;
+            const double prevTrialChi = currentChi;
+            double rho = 0.0;
+            int qmax = 0;
+            double tempChi = currentChi;
+            double tempRawChi = currentRawChi;
+            std::vector<DenseBAPose> poseBackup;
+            std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>> pointBackup;
+
+            do {
+                poseBackup = poses;
+                pointBackup.resize(points.size());
+                for (size_t i = 0; i < points.size(); i++) pointBackup[i] = points[i].xyz;
+
+                for (int i = 0; i < poseDim; i++) Hpp(i, i) += currentLambda;
+                for (int i = 0; i < nActivePoints; i++) {
+                    PointBlock H = Hll[i];
+                    H.diagonal().array() += currentLambda;
+                    Dinv[i] = H.inverse();
+                }
+
+                Hschur = Hpp;
+                bschur = bp;
+                CrossBlock tempCross[LOCAL_BA_MAX_KFS + 1];
+                for (int pi = 0; pi < nActivePoints; pi++) {
+                    const unsigned int mask = crossMask[pi];
+                    if (!mask) continue;
+                    const CrossBlock* row = &cross[static_cast<size_t>(pi) * nFreePoses];
+                    int pList[LOCAL_BA_MAX_KFS + 1];
+                    int count = 0;
+                    for (int p = 0; p < nFreePoses; p++) {
+                        if (!(mask & (1u << p))) continue;
+                        pList[count++] = p;
+                        const CrossBlock& rp = row[p];
+                        for (int r = 0; r < 6; r++) {
+                            tempCross[p](r, 0) = rp(r,0)*Dinv[pi](0,0) + rp(r,1)*Dinv[pi](1,0) + rp(r,2)*Dinv[pi](2,0);
+                            tempCross[p](r, 1) = rp(r,0)*Dinv[pi](0,1) + rp(r,1)*Dinv[pi](1,1) + rp(r,2)*Dinv[pi](2,1);
+                            tempCross[p](r, 2) = rp(r,0)*Dinv[pi](0,2) + rp(r,1)*Dinv[pi](1,2) + rp(r,2)*Dinv[pi](2,2);
+                            bschur(p * 6 + r) -= tempCross[p](r,0)*bl[pi][0] + tempCross[p](r,1)*bl[pi][1] + tempCross[p](r,2)*bl[pi][2];
+                        }
+                    }
+                    for (int a = 0; a < count; a++) {
+                        const int p = pList[a];
+                        const CrossBlock& Ap = tempCross[p];
+                        for (int b = 0; b <= a; b++) {
+                            const int q = pList[b];
+                            const CrossBlock& Bq = row[q];
+                            const bool diagonalBlock = (p == q);
+                            for (int r = 0; r < 6; r++) {
+                                const int cEnd = diagonalBlock ? r : 5;
+                                for (int c = 0; c <= cEnd; c++) {
+                                    Hschur(p * 6 + r, q * 6 + c) -=
+                                        Ap(r,0)*Bq(c,0) + Ap(r,1)*Bq(c,1) + Ap(r,2)*Bq(c,2);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                for (int i = 0; i < poseDim; i++) Hpp(i, i) -= currentLambda;
+                for (int i = 0; i < nActivePoints; i++) Hll[i].diagonal().array() -= currentLambda;
+
+                bool ok2 = true;
+                Eigen::VectorXd dxPose;
+                if (poseDim > 0) {
+                    Eigen::LDLT<Eigen::MatrixXd, Eigen::Lower> ldlt(Hschur);
+                    if (ldlt.info() != Eigen::Success || !ldlt.isPositive()) {
+                        ok2 = false;
+                    } else {
+                        dxPose = ldlt.solve(bschur);
+                        if (!dxPose.allFinite()) ok2 = false;
+                    }
+                } else {
+                    dxPose.resize(0);
+                }
+
+                double scale = 1e-3;
+                if (ok2) {
+                    for (int p = 0; p < nFreePoses; p++) {
+                        const Eigen::Matrix<double, 6, 1> delta = dxPose.segment<6>(p * 6);
+                        for (int j = 0; j < 6; j++) {
+                            const double xv = delta[j];
+                            scale += xv * (currentLambda * xv + bp(p * 6 + j));
+                        }
+                        DenseBAPose& pose = poses[freePoseToPoseIndex[p]];
+                        pose.estimate = g2o::SE3Quat::exp(delta) * pose.estimate;
+                        pose.syncTransform();
+                    }
+                    for (int pi = 0; pi < nActivePoints; pi++) {
+                        const unsigned int mask = crossMask[pi];
+                        Eigen::Vector3d cl = bl[pi];
+                        const CrossBlock* row = &cross[static_cast<size_t>(pi) * nFreePoses];
+                        for (int p = 0; p < nFreePoses; p++) {
+                            if (!(mask & (1u << p))) continue;
+                            cl.noalias() -= row[p].transpose() * dxPose.segment<6>(p * 6);
+                        }
+                        const Eigen::Vector3d dxl = Dinv[pi] * cl;
+                        for (int j = 0; j < 3; j++) {
+                            const double xv = dxl[j];
+                            scale += xv * (currentLambda * xv + bl[pi][j]);
+                        }
+                        points[activePoints[pi]].xyz += dxl;
+                    }
+                    computeChi2(robustEnabled, tempChi, tempRawChi);
+                    commitChi2();
+                } else {
+                    tempChi = std::numeric_limits<double>::max();
+                }
+
+                rho = (currentChi - tempChi) / scale;
+                if (rho > 0.0 && g2o_isfinite(tempChi)) {
+                    if (rho > 0.75)
+                        currentLambda *= 1.0 / 3.0;
+                    else if (rho > 0.25)
+                        currentLambda *= 2.0 / 3.0;
+                    ni = 2.0;
+                    currentChi = tempChi;
+                    currentRawChi = tempRawChi;
+                    if (qmax > 0 && std::abs(currentChi - prevTrialChi) < 1e-8 * std::max(currentChi, 1e-15))
+                        break;
+                } else {
+                    poses.swap(poseBackup);
+                    for (size_t i = 0; i < points.size(); i++) points[i].xyz = pointBackup[i];
+                    if (rho > -0.25) {
+                        currentLambda *= 1.5;
+                    } else {
+                        currentLambda *= ni;
+                        ni *= 2.0;
+                    }
+                }
+                qmax++;
+            } while (rho < 0.0 && qmax < 10 && !isStopRequested());
+
+            if (qmax == 10 || rho == 0.0) break;
+
+            if ((iniChi - currentChi) * 1e3 < iniChi)
+                nBad++;
+            else
+                nBad = 0;
+            if (nBad >= 3) break;
+
+            const double earlyChi2 = currentRawChi;
+            if (outer > 0 && prevEarlyChi2 > 0.0) {
+                if (std::abs(prevEarlyChi2 - earlyChi2) / prevEarlyChi2 < LOCAL_BA_EARLY_STOP_REL_CHANGE)
+                    break;
+            }
+            prevEarlyChi2 = earlyChi2;
+        }
+    };
+
+    resetActive();
+    if (edges.empty() || (poseDim == 0 && nActivePoints == 0))
         return;
 
-    earlyStop.reset();
-    bForceStop = false;
-    if(!isStopRequested())
-        optimizer.optimize(LOCAL_BA_ITERATIONS);
+    for (DenseBAEdge& e : edges) e.robust = true;
+    optimizePass(true, LOCAL_BA_ITERATIONS);
 
+    for (DenseBAEdge& e : edges) {
+        const DenseBAPose& pose = poses[e.pose];
+        const Eigen::Vector3d xyzTrans = pose.R * points[e.point].xyz + pose.t;
+        const bool depthPositive = xyzTrans[2] > 0.0;
+        if (e.chi2 > OPTIMIZER_CHI2_TH_2D || !depthPositive)
+            e.level = 1;
+        e.robust = false;
     }
 
-    vector<pair<KeyFrame*,MapPoint*> > vToErase;
-    vToErase.reserve(vpEdgesMono.size());
+    resetActive();
+    if (poseDim == 0 && nActivePoints == 0)
+        return;
+    optimizePass(false, LOCAL_BA_ITERATIONS);
 
-    // 检查内点观测
-    for(size_t i=0, iend=vpEdgesMono.size(); i<iend;i++)
-    {
-        g2o::EdgeSE3ProjectXYZ* e = vpEdgesMono[i];
-        MapPoint* pMP = vpMapPointEdgeMono[i];
-
-        if(!pMP || pMP->isBad())
-            continue;
-
-        if(e->chi2()>OPTIMIZER_CHI2_TH_2D || !e->isDepthPositive())
-        {
-            KeyFrame* pKFi = vpEdgeKFMono[i];
-            if(pKFi && !pKFi->isBad())
-                vToErase.push_back(make_pair(pKFi,pMP));
+    vector<pair<KeyFrame*, MapPoint*>> vToErase;
+    vToErase.reserve(edges.size());
+    for (size_t i = 0; i < edges.size(); i++) {
+        DenseBAEdge& e = edges[i];
+        if (e.level == 0) {
+            const DenseBAPose& pose = poses[e.pose];
+            const Eigen::Vector3d xyzTrans = pose.R * points[e.point].xyz + pose.t;
+            const double invz = 1.0 / xyzTrans[2];
+            Eigen::Vector2d proj;
+            proj[0] = xyzTrans[0] * invz * pose.fx + pose.cx;
+            proj[1] = xyzTrans[1] * invz * pose.fy + pose.cy;
+            const Eigen::Vector2d err = e.obs - proj;
+            e.chi2 = e.invSigma2 * err.squaredNorm();
+        }
+        if (!e.mp || e.mp->isBad()) continue;
+        const DenseBAPose& pose = poses[e.pose];
+        const Eigen::Vector3d xyzTrans = pose.R * points[e.point].xyz + pose.t;
+        const bool depthPositive = xyzTrans[2] > 0.0;
+        if (e.chi2 > OPTIMIZER_CHI2_TH_2D || !depthPositive) {
+            if (e.kf && !e.kf->isBad())
+                vToErase.push_back(std::make_pair(e.kf, e.mp));
         }
     }
 
-    // 获取地图互斥锁 (仅在快速写指针/坐标时持锁，写完立即释放)
     {
         unique_lock<mutex> lock(pMap->mMutexMapUpdate);
-
-        if(!vToErase.empty())
-        {
-            for(size_t i=0;i<vToErase.size();i++)
-            {
+        if (!vToErase.empty()) {
+            for (size_t i = 0; i < vToErase.size(); i++) {
                 KeyFrame* pKFi = vToErase[i].first;
                 MapPoint* pMPi = vToErase[i].second;
-                if(pKFi && !pKFi->isBad() && pMPi && !pMPi->isBad())
-                {
+                if (pKFi && !pKFi->isBad() && pMPi && !pMPi->isBad()) {
                     pKFi->EraseMapPointMatch(pMPi);
                     pMPi->EraseObservation(pKFi);
                 }
             }
         }
-
-        // 关键帧
-        for(size_t k=0; k<vLocalKeyFrames.size(); k++)
-        {
+        for (size_t k = 0; k < vLocalKeyFrames.size(); k++) {
             KeyFrame* pKFk = vLocalKeyFrames[k];
-            if(!pKFk || pKFk->isBad())
-                continue;
-            g2o::VertexSE3Expmap* vSE3 = vKFVertices[pKFk->mnId];
-            if(!vSE3)
-                continue;
-            g2o::SE3Quat SE3quat = vSE3->estimate();
-            pKFk->SetPose(Converter::toCvMat(SE3quat));
+            if (!pKFk || pKFk->isBad()) continue;
+            const auto it = poseIndex.find(pKFk);
+            if (it == poseIndex.end()) continue;
+            pKFk->SetPose(Converter::toCvMat(poses[it->second].estimate));
         }
-
-        // 地图点位置赋值
-        for(size_t k=0; k<vLocalMapPoints.size(); k++)
-        {
+        for (size_t k = 0; k < vLocalMapPoints.size(); k++) {
             MapPoint* pMP = vLocalMapPoints[k];
-            if(!pMP || pMP->isBad())
-                continue;
-            g2o::VertexSBAPointXYZ* vPoint = vPointVertices[k];
-            if(!vPoint)
-                continue;
-            pMP->SetWorldPos(Converter::toCvMat(vPoint->estimate()));
+            if (!pMP || pMP->isBad()) continue;
+            pMP->SetWorldPos(Converter::toCvMat(points[k].xyz));
         }
     }
 
-    // 在 mMutexMapUpdate 锁释放后，在锁外无锁更新地图点的法线和深度（消除主线程等待排队）
-    for(size_t k=0; k<vLocalMapPoints.size(); k++)
-    {
+    for (size_t k = 0; k < vLocalMapPoints.size(); k++) {
         MapPoint* pMP = vLocalMapPoints[k];
-        if(pMP && !pMP->isBad())
+        if (pMP && !pMP->isBad())
             pMP->UpdateNormalAndDepth();
     }
 }
+} // namespace
 
 void Optimizer::LocalBundleAdjustment(KeyFrame *pKF, bool* pbStopFlag, Map* pMap)
 {
-    LocalBundleAdjustmentImpl(pKF, pbStopFlag, pMap);
+    LocalBundleAdjustmentDenseImpl(pKF, pbStopFlag, pMap);
 }
 
 void Optimizer::LocalBundleAdjustment(KeyFrame *pKF, const std::atomic<bool>* pbStopFlag, Map* pMap)
 {
-    LocalBundleAdjustmentImpl(pKF, pbStopFlag, pMap);
+    LocalBundleAdjustmentDenseImpl(pKF, pbStopFlag, pMap);
 }
 
 void Optimizer::OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* pCurKF,

@@ -156,10 +156,12 @@ bool System::WaitForBackendIdle(int timeoutMs)
     for(;;)
     {
         // 建图、闭环、后台重定位均空闲后再确认一次，LM 向 LC 投递关键帧期间不算空闲
-        if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() && mpTracker->IsRelocIdle())
+        if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() &&
+           mpTracker->IsRelocIdle() && mpKeyFrameDatabase->IsIdle())
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() && mpTracker->IsRelocIdle())
+            if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() &&
+               mpTracker->IsRelocIdle() && mpKeyFrameDatabase->IsIdle())
                 return true;
         }
         if(std::chrono::steady_clock::now() > deadline)
@@ -210,6 +212,7 @@ void System::Shutdown()
     if(mptLoopClosing && mptLoopClosing->joinable())
         mptLoopClosing->join();
     mpLoopCloser->RequestStopGBA();
+    mpKeyFrameDatabase->StopMaintenance();
 
     delete mptLocalMapping; mptLocalMapping = nullptr;
     delete mptLoopClosing;  mptLoopClosing = nullptr;
@@ -317,7 +320,10 @@ void System::RetireSubmap(Map* pOldMap)
 
     // 归属判定用容器成员关系及 GetMap() 双重校验（点/帧是否属于本图）
     KeyFrameSet spDyingKFs(vpKFs.begin(), vpKFs.end());
-    MapPointSet spOwnMPs(vpOwnMPs.begin(), vpOwnMPs.end());
+    std::unordered_set<unsigned long> ownPointIds;
+    ownPointIds.reserve(vpOwnMPs.size());
+    for (const MapPoint* point : vpOwnMPs)
+        ownPointIds.insert(point->mnId);
 
     // 先从存活地图点中移除对待销毁关键帧的观测，解除迁移点和跨图融合点的引用。
     MapPointSet spForeignSeen;
@@ -328,7 +334,7 @@ void System::RetireSubmap(Map* pOldMap)
         for (size_t j = 0; j < vMatches.size(); ++j) {
             MapPoint* pForeign = vMatches[j];
             // 本图自有点随后整体销毁；同一外点只处理一次（观测可跨多个待删 KF）
-            if (!pForeign || spOwnMPs.count(pForeign) || pForeign->GetMap() == pOldMap || !spForeignSeen.insert(pForeign).second)
+            if (!pForeign || pForeign->GetMap() == pOldMap || ownPointIds.count(pForeign->mnId) || !spForeignSeen.insert(pForeign).second)
                 continue;
 
             // 跳过已标记为坏点的外部地图点。
@@ -364,7 +370,7 @@ void System::RetireSubmap(Map* pOldMap)
             const vector<MapPoint*> vMatches = pKF->GetMapPointMatches();
             for (size_t j = 0; j < vMatches.size(); ++j) {
                 MapPoint* pMP = vMatches[j];
-                if (pMP && (spOwnMPs.count(pMP) || pMP->GetMap() == pOldMap)) {
+                if (pMP && (pMP->GetMap() == pOldMap || ownPointIds.count(pMP->mnId))) {
                     pKF->EraseMapPointMatch(j);
                     spTouchedSurvivorKFs.insert(pKF);
                 }

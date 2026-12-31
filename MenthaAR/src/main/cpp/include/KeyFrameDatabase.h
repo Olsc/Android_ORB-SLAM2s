@@ -39,6 +39,9 @@
 #include <list>
 #include <set>
 #include <atomic>
+#include <condition_variable>
+#include <memory>
+#include <thread>
 
 #include "KeyFrame.h"
 #include "Frame.h"
@@ -71,31 +74,32 @@ public:
    // 重定位
    std::vector<KeyFrame*> DetectRelocalizationCandidates(Frame* F);
 
-   // 若存在待重建标记则重建
-   void RebuildIfPending();
+   bool IsIdle();
+   void StopMaintenance();
 
 protected:
 
   // HBST 树
-  HBSTTree* mpTree;
+  std::unique_ptr<HBSTTree> mpTree;
 
   // KeyFrame ID 到 KeyFrame* 的映射
   std::map<long unsigned int, KeyFrame*> mhmKeyFrames;
 
-  // 延迟重建 HBST 树以消除被删除关键帧的物理残留
-  void rebuild();
+  void RebuildLoop();
+  void Rebuild(unsigned long generation);
 
   // 自上次重建以来删除的关键帧数量
   int mnErasedCount;
 
-  // 待重建标记：erase 达到阈值时置位，由 RebuildIfPending() 消费
-  std::atomic<bool> mbRebuildPending{false};
-
-  // 清库代次（mMutex 保护）：重建期间发生 clear() 时丢弃按旧快照建出的树
-  unsigned long mnClearGeneration = 0;
-
   // 互斥锁
   std::mutex mMutex;
+  std::condition_variable mCvRebuild;
+  bool mbRebuildPending = false;
+  bool mbRebuilding = false;
+  std::vector<unsigned long> mvRebuildAdditions;
+  std::atomic<unsigned long> mnClearGeneration{0};
+  std::atomic<bool> mbStopRebuild{false};
+  std::thread mRebuildThread;
 };
 
 } // namespace ORB_SLAM2

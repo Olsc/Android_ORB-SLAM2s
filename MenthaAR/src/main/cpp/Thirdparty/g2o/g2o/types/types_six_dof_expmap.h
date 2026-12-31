@@ -68,12 +68,24 @@ public:
 
   virtual void setToOriginImpl() {
     _estimate = SE3Quat();
+    updateCache();
   }
 
   virtual void oplusImpl(const double* update_)  {
     Eigen::Map<const Vector6d> update(update_);
     setEstimate(SE3Quat::exp(update)*estimate());
   }
+
+  // 缓存四元数对应的旋转矩阵，供投影边线性化复用；estimate 每次变化时同步刷新。
+  void updateCache() override {
+    BaseVertex<6, SE3Quat>::updateCache();
+    _rotationCache = _estimate.rotation().toRotationMatrix();
+  }
+
+  const Matrix3d& rotationMatrix() const { return _rotationCache; }
+
+protected:
+  Matrix3d _rotationCache;
 };
 
 

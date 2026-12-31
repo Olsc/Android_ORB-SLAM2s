@@ -238,10 +238,24 @@ static bool SolveMapPnP(const std::vector<mcv::Point3f>& xyz, const std::vector<
     }
     std::map<int,std::vector<int>> groups;
     for (size_t i=0; i<refs.size(); ++i) groups[snaps[refs[i]].mapId].push_back(int(i));
+    std::vector<decltype(groups)::const_iterator> order;
+    order.reserve(groups.size());
+    for (auto it = groups.cbegin(); it != groups.cend(); ++it)
+        order.push_back(it);
+    std::stable_sort(order.begin(), order.end(), [](decltype(groups)::const_iterator a,
+                                                     decltype(groups)::const_iterator b) {
+        return a->second.size() > b->second.size();
+    });
     size_t best = 0, second = 0;
-    for (const auto& group : groups) {
+    for (const auto it : order) {
+        const auto& group = *it;
         const auto& indices = group.second;
-        if (indices.size() < PNP_MIN_SAMPLES_RANSAC) continue;
+        if (indices.size() < PNP_MIN_SAMPLES_RANSAC) break;
+        // 对应点总数是内点数的上界。未解地图若无法改变胜者或歧义判定，后续更小的地图也不用求解。
+        if (best >= RELOC_MIN_INLIERS_FOR_ALIGN &&
+            best > indices.size() * RELOC_MAP_VOTE_MARGIN) break;
+        if (best < RELOC_MIN_INLIERS_FOR_ALIGN && indices.size() < RELOC_MIN_INLIERS_FOR_ALIGN)
+            return false;
         std::vector<mcv::Point3f> points;
         std::vector<mcv::Point2f> pixels;
         points.reserve(indices.size());
@@ -808,35 +822,25 @@ void Tracking::GlobalRelocLoop(int sessionId)
         int keptPairs = 0;
 
         if (pTree && !desc.empty() && refDesc.rows > 0 && refSnaps && refDesc.rows == (int)refSnaps->size()) {
-            std::vector<size_t> query_objects;
-            query_objects.reserve(desc.rows);
-            for(int i=0; i<desc.rows; i++) query_objects.push_back(i);
-            HBSTTree::MatchableVector query_matchables = HBSTTree::getMatchables(desc, query_objects, 0);
-
-            HBSTTree::MatchVector treeMatches;
-            pTree->match(query_matchables, treeMatches, HBST_MATCH_MAX_DIST);
-
-            for(auto m : query_matchables) delete m;
-
-            pts2d.reserve(treeMatches.size());
-            pts3d.reserve(treeMatches.size());
-            qIdx.reserve(treeMatches.size());
-            refIdx.reserve(treeMatches.size());
-            descDist.reserve(treeMatches.size());
-
-            for (const auto& m : treeMatches) {
-                int idx2D = m.object_query;
-                int idxRef = m.object_references.empty() ? -1 : (int)m.object_references[0];
-                if(idx2D >= 0 && idx2D < N && idxRef >= 0 && idxRef < (int)refSnaps->size()) {
-                    int rRef = idxRef; // 行索引即参考索引
-                    pts2d.push_back(keys[idx2D].pt);
-                    const RefMPSnapshot &s = (*refSnaps)[rRef];
-                    pts3d.emplace_back(s.Pw.x, s.Pw.y, s.Pw.z);
-                    qIdx.push_back(idx2D);
-                    refIdx.push_back(rRef);
-                    descDist.push_back((int)m.distance);
-                    keptPairs++;
-                }
+            const int rows = std::min(N, desc.rows);
+            pts2d.reserve(rows);
+            pts3d.reserve(rows);
+            qIdx.reserve(rows);
+            refIdx.reserve(rows);
+            descDist.reserve(rows);
+            for (int idx2D = 0; idx2D < rows; ++idx2D) {
+                const HBSTMatchable query(idx2D, desc.row(idx2D));
+                uint32_t distance = HBST_MATCH_MAX_DIST;
+                const auto* best = pTree->matchBest(query, distance);
+                if (!best || best->singleObject() >= refSnaps->size()) continue;
+                const int rRef = best->singleObject();
+                const RefMPSnapshot& s = (*refSnaps)[rRef];
+                pts2d.push_back(keys[idx2D].pt);
+                pts3d.emplace_back(s.Pw.x, s.Pw.y, s.Pw.z);
+                qIdx.push_back(idx2D);
+                refIdx.push_back(rRef);
+                descDist.push_back(distance);
+                ++keptPairs;
             }
         }
 

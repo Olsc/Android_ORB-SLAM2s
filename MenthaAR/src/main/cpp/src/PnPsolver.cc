@@ -64,6 +64,7 @@
 
 #include "Common.h"
 #include "PnPsolver.h"
+#include "../Thirdparty/Eigen/Eigenvalues"
 #include "mcv/linalg.h"
 #include "mcv/decomp.h"
 #include "mcv/types.h"
@@ -607,7 +608,22 @@ double PnPsolver::compute_pose(double R[3][3], double t[3])
   // MtM 对称，可直接作为转置工作区。EPnP 只读取 U 的末四列，跳过 V 的累积。
   double d[12];
   double* ut = mtm;
-  mcv::linalg::JacobiSVD(ut, 12, d, nullptr, 0, 12, 12, 12);
+  {
+    // MtM 为 12x12 实对称矩阵，使用对称特征分解得到同一组奇异向量/奇异值，避免通用 Jacobi SVD 的重复扫描。
+    Eigen::Matrix<double,12,12> Msym;
+    for (int r = 0; r < 12; ++r)
+      for (int c = 0; c < 12; ++c)
+        Msym(r,c) = mtm[12*r + c];
+    Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double,12,12>> es(Msym);
+    if (es.info() != Eigen::Success) return std::numeric_limits<double>::infinity();
+    const auto& vals = es.eigenvalues();
+    const auto& vecs = es.eigenvectors();
+    for (int r = 0; r < 12; ++r) {
+      d[r] = vals(11 - r);
+      for (int c = 0; c < 12; ++c)
+        ut[12*r + c] = vecs(c, 11 - r);
+    }
+  }
 
   double l_6x10[6 * 10], rho[6];
   DMat L_6x10 = {6, 10, l_6x10};

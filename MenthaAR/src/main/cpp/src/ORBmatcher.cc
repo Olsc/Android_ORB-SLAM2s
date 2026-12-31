@@ -43,10 +43,6 @@
 #endif
 #include <cstring>
 
-#if defined(__ARM_NEON) || defined(__ARM_NEON__)
-#include <arm_neon.h>
-#endif
-
 using namespace std;
 
 namespace ORB_SLAM2
