@@ -91,7 +91,7 @@ Plane* detectPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &
         float b = uz*vx - ux*vz;
         float c = ux*vy - uy*vx;
         const float nrm = std::sqrt(a*a + b*b + c*c);
-        if(nrm < 1e-8f)
+        if (!(nrm >= 1e-8f) || !std::isfinite(nrm))
             continue; // 三点近共线，无法定义平面
         const float invNrm = 1.0f / nrm;
         a *= invNrm; b *= invNrm; c *= invNrm;
@@ -129,7 +129,7 @@ Plane* detectPlane(const mcv::Mat Tcw, const std::vector<ORB_SLAM2::MapPoint*> &
     int nInliers = 0;
     for(int i=0; i<N; i++)
     {
-        if(bestvDist[i]<th)
+        if (bestvDist[i] < th || (bestDist == 0.f && bestvDist[i] == 0.f))
         {
             nInliers++;
             vbInliers[i]=true;

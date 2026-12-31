@@ -242,13 +242,9 @@ vector<KeyFrame*> KeyFrame::GetCovisiblesByWeight(const int &w)
         return vector<KeyFrame*>();
 
     vector<int>::iterator it = upper_bound(mvOrderedWeights.begin(),mvOrderedWeights.end(),w,KeyFrame::weightComp);
-    if(it==mvOrderedWeights.end())
-        return vector<KeyFrame*>();
-    else
-    {
-        int n = it-mvOrderedWeights.begin();
-        return vector<KeyFrame*>(mvpOrderedConnectedKeyFrames.begin(), mvpOrderedConnectedKeyFrames.begin()+n);
-    }
+    const size_t n = std::min(mvpOrderedConnectedKeyFrames.size(),
+                              static_cast<size_t>(it - mvOrderedWeights.begin()));
+    return vector<KeyFrame*>(mvpOrderedConnectedKeyFrames.begin(), mvpOrderedConnectedKeyFrames.begin()+n);
 }
 
 int KeyFrame::GetWeight(KeyFrame *pKF)
@@ -365,8 +361,7 @@ void KeyFrame::UpdateConnections()
         vpMP = mvpMapPoints;
     }
 
-    // 对于关键帧中的所有地图点，检查它们在哪些其他关键帧中被看到
-    // 增加这些关键帧的计数器
+    // 对于关键帧中的所有地图点，检查它们在哪些其他关键帧中被看到，增加这些关键帧的计数器
     for(vector<MapPoint*>::iterator vit=vpMP.begin(), vend=vpMP.end(); vit!=vend; vit++)
     {
         MapPoint* pMP = *vit;
@@ -384,8 +379,7 @@ void KeyFrame::UpdateConnections()
     if(KFcounter.empty())
         return;
 
-    // 如果计数器大于阈值，则添加连接
-    // 如果没有关键帧计数器超过阈值，则添加计数器最大的那个
+    // 如果计数器大于阈值，则添加连接，如果没有关键帧计数器超过阈值，则添加计数器最大的那个
     int nmax=0;
     KeyFrame* pKFmax=nullptr;
     int th = KEYFRAME_CONNECTION_TH;
@@ -656,7 +650,7 @@ void KeyFrame::SetBadFlag()
         mbBad = true;
     }
 
-    mpMap->EraseKeyFrame(this);
+    mpMap->EraseKeyFrame(this, true);
     mpKeyFrameDB->erase(this);
 }
 
@@ -751,7 +745,8 @@ mcv::Mat KeyFrame::UnprojectStereo(int i)
 float KeyFrame::ComputeSceneMedianDepth(const int q)
 {
     std::vector<MapPoint*> vpMapPoints;
-    mcv::Mat Tcw_;
+    if (q <= 0) return -1.f;
+    float r20, r21, r22, zcw;
     {
         std::unique_lock<std::mutex> lock(mMutexFeatures, std::defer_lock);
         std::unique_lock<std::mutex> lock2(mMutexPose, std::defer_lock);
@@ -760,18 +755,13 @@ float KeyFrame::ComputeSceneMedianDepth(const int q)
         std::lock(lock, lock2);
 
         vpMapPoints = mvpMapPoints;
-        Tcw_ = Tcw.clone();
+        const float* row = Tcw.ptr<float>(2);
+        r20 = row[0]; r21 = row[1]; r22 = row[2]; zcw = row[3];
     }
 
     std::vector<float> vDepths;
     vDepths.reserve(N);
-    mcv::Mat Rcw2 = Tcw_.row(2).colRange(0,3);
-    Rcw2 = Rcw2.t();
-    const float r20 = Rcw2.at<float>(0);
-    const float r21 = Rcw2.at<float>(1);
-    const float r22 = Rcw2.at<float>(2);
-    float zcw = Tcw_.at<float>(2,3);
-    for(int i=0; i<N; i++)
+    for(size_t i=0; i<vpMapPoints.size(); ++i)
     {
         if(vpMapPoints[i])
         {
@@ -779,7 +769,7 @@ float KeyFrame::ComputeSceneMedianDepth(const int q)
             mcv::Point3f x3Dw;
             pMP->GetWorldPos(x3Dw);
             const float z = r20*x3Dw.x + r21*x3Dw.y + r22*x3Dw.z + zcw;
-            vDepths.push_back(z);
+            if (z > 0 && std::isfinite(z)) vDepths.push_back(z);
         }
     }
 

@@ -84,6 +84,6 @@ struct AlignHoldState {
     }
 };
 
-} // namespace AR
+} // namespace ORB_SLAM2
 
 #endif // ORB_SLAM2_AR_ANCHOR_H

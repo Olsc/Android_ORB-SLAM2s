@@ -254,8 +254,7 @@ public class OrientationSensor implements SensorEventListener {
                 break;
 
             case Sensor.TYPE_GRAVITY:
-                // 系统已融合的重力矢量：校正相对姿态的倾角并记录"上"方向。
-                // 只有 ACCEL_ONLY 模式才用它解算绝对姿态，否则会覆盖旋转矢量或陀螺积分得到的 rawRotationMatrix
+                // 系统已融合的重力矢量：校正相对姿态的倾角并记录"上"方向。只有 ACCEL_ONLY 模式才用它解算绝对姿态，否则会覆盖旋转矢量或陀螺积分得到的 rawRotationMatrix
                 updateLatestUpLowPass(event.values);
                 if (mode == Mode.ACCEL_ONLY && updateRotationMatrixFromGravity(event.values)) {
                     recordSample(event.timestamp);
@@ -313,8 +312,7 @@ public class OrientationSensor implements SensorEventListener {
         }
     }
 
-    // 仅用重力矢量解算姿态：求把设备坐标系天顶向量 n 旋到世界 Z 轴的最小旋转，
-    // 该旋转不引入绕世界 Z 轴的扭转，等价于保留俯仰与滚转、航向恒为 0
+    // 仅用重力矢量解算姿态：求把设备坐标系天顶向量 n 旋到世界 Z 轴的最小旋转，该旋转不引入绕世界 Z 轴的扭转，等价于保留俯仰与滚转、航向恒为 0
     private boolean updateRotationMatrixFromGravity(float[] g) {
         float gx = g[0], gy = g[1], gz = g[2];
         float len = (float) Math.sqrt(gx * gx + gy * gy + gz * gz);
@@ -366,8 +364,7 @@ public class OrientationSensor implements SensorEventListener {
             return;
         }
 
-        // getRotationMatrixFromVector 输入是单位四元数的向量部 axis*sin(θ/2)，不是旋转向量 ω*dt。
-        // 直接传 ω*dt 会得到约 2θ 的旋转，改按四元数向量定义构造
+        // getRotationMatrixFromVector 输入是单位四元数的向量部 axis*sin(θ/2)，不是旋转向量 ω*dt。直接传 ω*dt 会得到约 2θ 的旋转，改按四元数向量定义构造
         final float wx = event.values[0], wy = event.values[1], wz = event.values[2];
         final float wn = (float) Math.sqrt(wx * wx + wy * wy + wz * wz);
         final float theta = wn * dt;

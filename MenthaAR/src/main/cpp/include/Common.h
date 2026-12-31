@@ -52,8 +52,7 @@ inline void SetCurrentThreadNice(int nice) { setpriority(PRIO_PROCESS, (id_t)sys
 inline void SetCurrentThreadNice(int) {}
 #endif
 
-// 工作线程统一为普通优先级：低于帧处理线程，彼此之间不分高低
-// 后台重定位降到 10 时，负载下对齐加载地图会推迟数百帧
+// 工作线程统一为普通优先级：低于帧处理线程，彼此之间不分高低，后台重定位降到 10 时，负载下对齐加载地图会推迟数百帧
 const int SLAM_NICE_WORKER = 0;
 
 #endif // ORB_SLAM2_AR_COMMON_H

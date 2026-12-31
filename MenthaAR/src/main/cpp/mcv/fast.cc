@@ -157,27 +157,27 @@ inline bool AnySet(V16u8 m)
     return (w[0] | w[1]) != 0;
 }
 
-// 16 个连续像素的单侧响应：SIDE=0 取中心减圆周（暗侧），SIDE=1 取圆周减中心（亮侧）。
-// 每字节为全部 9 连弧最小正差值的最大值；连续最小值用倍增法求得，响应大于阈值即存在亮或暗 9 连弧，评分取响应减 1。
-template <int SIDE>
-inline V16u8 BlockSide(const uint8_t* ptr, const int* pixel, V16u8 v)
+// 相邻两个起点的 9 连弧共享中间 8 点。亮侧取两端较亮者，再与中间 8 点求最小值，等价于两个弧最小值的较大者。暗侧交换 min/max。灰度域合并 8 对候选后，只需对最优弧做一次饱和减法。
+template <bool Bright>
+inline V16u8 BlockSide(const uint8_t* ptr, const int* pixel, V16u8 center)
 {
-    V16u8 d[16], e[16], f[16], g[16];
-    for (int k = 0; k < 16; ++k)
-    {
-        const V16u8 x = Load16(ptr + pixel[k]);
-        d[k] = SIDE ? SubSat(x, v) : SubSat(v, x);
+    const auto limit = [](V16u8 a, V16u8 b) { return Bright ? VMin(a, b) : VMax(a, b); };
+    const auto best = [](V16u8 a, V16u8 b) { return Bright ? VMax(a, b) : VMin(a, b); };
+    V16u8 ring[16], pair[8], quad[8], score[8];
+    for (int i = 0; i < 16; ++i)
+        ring[i] = Load16(ptr + pixel[i]);
+    for (int i = 0; i < 8; ++i)
+        pair[i] = limit(ring[2*i+1], ring[(2*i+2) & 15]);
+    for (int i = 0; i < 8; ++i)
+        quad[i] = limit(pair[i], pair[(i+1) & 7]);
+    for (int i = 0; i < 8; ++i) {
+        const V16u8 middle = limit(quad[i], quad[(i+2) & 7]);
+        const V16u8 edge = best(ring[2*i], ring[(2*i+9) & 15]);
+        score[i] = limit(middle, edge);
     }
-    for (int k = 0; k < 16; ++k)
-        e[k] = VMin(d[k], d[(k + 1) & 15]);
-    for (int k = 0; k < 16; ++k)
-        f[k] = VMin(e[k], e[(k + 2) & 15]);
-    for (int k = 0; k < 16; ++k)
-        g[k] = VMin(f[k], f[(k + 4) & 15]);
-    V16u8 res = Splat16(0);
-    for (int k = 0; k < 16; ++k)
-        res = VMax(res, VMin(g[k], d[(k + 8) & 15]));
-    return res;
+    const V16u8 a = best(best(score[0], score[1]), best(score[2], score[3]));
+    const V16u8 b = best(best(score[4], score[5]), best(score[6], score[7]));
+    return Bright ? SubSat(best(a, b), center) : SubSat(center, best(a, b));
 }
 #endif
 
@@ -225,14 +225,13 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                 {
                     const uint8_t* ptr = r + j;
                     const V16u8 v = Load16(ptr);
-                    const V16u8 hi = (Gt(v, c255v) & c255v | ~Gt(v, c255v) & v) + tv;
-                    const V16u8 lo = (Gt(v, tv) & v | ~Gt(v, tv) & tv) - tv;
+                    const V16u8 hi = VMin(v, c255v) + tv;
+                    const V16u8 lo = SubSat(v, tv);
                     const V16u8 x0 = Load16(n + j), x1 = Load16(ptr + 3), x2 = Load16(s + j), x3 = Load16(ptr - 3);
-                    const V16u8 b0 = Gt(x0, hi), b1 = Gt(x1, hi), b2 = Gt(x2, hi), b3 = Gt(x3, hi);
-                    const V16u8 d0 = Lt(x0, lo), d1 = Lt(x1, lo), d2 = Lt(x2, lo), d3 = Lt(x3, lo);
-                    // 紧凑预筛：9 连弧必含相邻的两个上下左右采样点；亮侧与暗侧分别判断，无候选的一侧整体跳过
-                    const V16u8 mBright = (b0 & b1) | (b1 & b2) | (b2 & b3) | (b3 & b0);
-                    const V16u8 mDark = (d0 & d1) | (d1 & d2) | (d2 & d3) | (d3 & d0);
+                    // 9 连弧必含一对相邻的轴向采样点。四个相邻对的判定可分解为(北或南) 且 (东或西)，再把同一阈值的比较移到极值运算之后。
+                    const V16u8 bright = VMin(VMax(x0, x2), VMax(x1, x3));
+                    const V16u8 dark = VMax(VMin(x0, x2), VMin(x1, x3));
+                    const V16u8 mBright = Gt(bright, hi), mDark = Lt(dark, lo);
                     const bool hasBright = AnySet(mBright), hasDark = AnySet(mDark);
                     if (!hasBright && !hasDark)
                         continue;
@@ -247,10 +246,10 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                     const V16u8 m = Gt(S, tv);
                     if (!AnySet(m))
                         continue;
-                    uint8_t mb[16];
-                    std::memcpy(mb, &m, 16);
                     const V16u8 sc = (S - Splat16(1)) & m;
                     std::memcpy(curr + j, &sc, 16);
+                    uint8_t mb[16];
+                    std::memcpy(mb, &m, 16);
                     for (int q = 0; q < 16; ++q)
                         if (mb[q])
                             cornerpos[ncorners++] = j + q;
@@ -265,9 +264,9 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                 const uint8_t hi = (uint8_t)((v < c255 ? v : c255) + t8);
                 const uint8_t lo = (uint8_t)((v > t8 ? v : t8) - t8);
                 const uint8_t x0 = n[j], x1 = ptr[3], x2 = s[j], x3 = ptr[-3];
-                const uint8_t b0 = x0 > hi, b1 = x1 > hi, b2 = x2 > hi, b3 = x3 > hi;
-                const uint8_t d0 = x0 < lo, d1 = x1 < lo, d2 = x2 < lo, d3 = x3 < lo;
-                if (!((b0 & b1) | (b1 & b2) | (b2 & b3) | (b3 & b0) | (d0 & d1) | (d1 & d2) | (d2 & d3) | (d3 & d0)))
+                const int bright = std::min(std::max(x0, x2), std::max(x1, x3));
+                const int dark = std::max(std::min(x0, x2), std::min(x1, x3));
+                if (bright <= hi && dark >= lo)
                     continue;
                 if (!IsCorner(ptr, pixel, t))
                     continue;

@@ -21,8 +21,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
-// 基于 OpenGL ES 2.0 的 3D SLAM 点云着色与渲染程序 (GL_POINTS)
-// 每个点数据属性包含 7 个 float: [x, y, z, r, g, b, point_size]
+// 基于 OpenGL ES 2.0 的 3D SLAM 点云着色与渲染程序 (GL_POINTS)，每个点数据属性包含 7 个 float: [x, y, z, r, g, b, point_size]
 public class GLPointCloudRenderer {
     private static final String VERTEX_SHADER =
             "uniform mat4 uVPMatrix;\n" +

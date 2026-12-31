@@ -79,7 +79,7 @@ namespace ORB_SLAM2
 LoopClosing::LoopClosing(Map *pMap, KeyFrameDatabase *pDB):
     mbResetRequested(false), mbFinishRequested(false), mbFinished(true), mpMap(pMap),
     mpKeyFrameDB(pDB), mpMatchedKF(nullptr), mLastLoopKFid(0), mbRunningGBA(false), mbFinishedGBA(true),
-    mbStopGBA(false), mpThreadGBA(nullptr), mnFullBAIdx(0)
+    mbStopGBA(false), mnFullBAIdx(0)
 {
     mnCovisibilityConsistencyTh = LOOP_COVISIBILITY_CONSISTENCY_TH;
 }
@@ -129,8 +129,7 @@ void LoopClosing::Run()
             // 检测闭环候选并检查共视一致性
             if(DetectLoop())
             {
-               // 计算相似变换 [sR|t]
-               // 单目下 s 由 RANSAC 估计
+               // 计算相似变换 [sR|t]，单目下 s 由 RANSAC 估计
                if(ComputeSim3())
                {
                    // 执行闭环融合和位姿图优化
@@ -139,13 +138,10 @@ void LoopClosing::Run()
             }
         }
 
-        ResetIfRequested();
-
         if(CheckFinish())
             break;
 
-        // 消费关键帧数据库的待重建标记；重建属于本轮处理，结束后才视为空闲
-        mpKeyFrameDB->RebuildIfPending();
+        ResetIfRequested();
         mbProcessing.store(false, std::memory_order_release);
 
         // 事件谓词等待
@@ -283,8 +279,7 @@ bool LoopClosing::ComputeSim3()
 
     const int nInitialCandidates = mvpEnoughConsistentCandidates.size();
 
-    // 先为每个候选计算 ORB 匹配
-    // 匹配足够时设置 Sim3Solver
+    // 先为每个候选计算 ORB 匹配，匹配足够时设置 Sim3Solver
     ORBmatcher matcher(ORB_MATCHER_NNRATIO_LOOP,true);
 
     vector<Sim3Solver*> vpSim3Solvers;
@@ -614,10 +609,12 @@ void LoopClosing::CorrectLoop()
     // 启动新线程执行全局光束法调整（标志与线程对象都在 mMutexGBA 下写，RequestStopGBA/isRunningGBA 在同一把锁下读）
     {
         unique_lock<mutex> lock(mMutexGBA);
-        mbRunningGBA = true;
-        mbFinishedGBA = false;
-        mbStopGBA = false;
-        mpThreadGBA = new thread(&LoopClosing::RunGlobalBundleAdjustment,this,mpCurrentKF->mnId);
+        if (!mbFinishRequested.load() && !mbResetRequested.load()) {
+            mbRunningGBA = true;
+            mbFinishedGBA = false;
+            mbStopGBA = false;
+            mThreadGBA = thread(&LoopClosing::RunGlobalBundleAdjustment,this,mpCurrentKF->mnId);
+        }
     }
 
     // 闭环完成，释放局部建图线程（只释放本函数这一份停止请求；析构时不会再次释放）
@@ -662,7 +659,6 @@ void LoopClosing::ClearQueue()
 
 void LoopClosing::RequestReset()
 {
-    RequestStopGBA();
     {
         unique_lock<mutex> lock(mMutexReset);
         mbResetRequested.store(true);
@@ -679,6 +675,14 @@ void LoopClosing::ResetIfRequested()
     unique_lock<mutex> lock(mMutexReset);
     if(mbResetRequested.load())
     {
+        // 由唯一生产者在确认复位前回收最后一次闭环派生的任务。
+        RequestStopGBA();
+        mvConsistentGroups.clear();
+        mvpEnoughConsistentCandidates.clear();
+        mvpCurrentConnectedKFs.clear();
+        mvpCurrentMatchedPoints.clear();
+        mvpLoopMapPoints.clear();
+        mpMatchedKF = mpCurrentKF = nullptr;
         ClearQueue(); // 插入端（LocalMapping）持 mMutexLoopQueue，清空必须持同一把锁
         mLastLoopKFid=0;
         mbResetRequested=false;
@@ -693,37 +697,22 @@ void LoopClosing::ResetIfRequested()
 void LoopClosing::WaitForResetComplete()
 {
     unique_lock<mutex> lock(mMutexResetComplete);
-    bool bComplete = mCvResetComplete.wait_for(lock, std::chrono::milliseconds(ORB_SLAM2::RESET_COMPLETE_TIMEOUT_MS), [this]{ return mbResetComplete; });
-    if(!bComplete)
-        LOGE("回环线程重置超时，本轮地图对象将被延后释放");
-    mbResetComplete = false;
+    mCvResetComplete.wait(lock, [this]{ return mbResetComplete; });
 }
 
 void LoopClosing::RequestStopGBA()
 {
-    std::thread* pToJoin = nullptr;
+    // 并发停止者必须等到前一个 join 完成。工作线程只更新运行状态。
+    lock_guard<mutex> joining(mMutexGBAJoin);
+    thread worker;
     {
-        unique_lock<mutex> lock(mMutexGBA);
-        if(mpThreadGBA)
-        {
-            mbStopGBA = true;
-            mnFullBAIdx++; // 使 GBA 线程末尾的 idx 校验判定"已被中止"
-            pToJoin = mpThreadGBA;
-            mpThreadGBA = nullptr; // GBA 线程自身收尾时看到空指针会跳过 detach/delete
-        }
-        else if(mbRunningGBA)
-        {
-            // 线程对象已被自然完成路径回收，仅置停止标志让残余优化尽快退出
-            mbStopGBA = true;
-            mnFullBAIdx++;
-        }
+        lock_guard<mutex> lock(mMutexGBA);
+        if (!mThreadGBA.joinable()) return;
+        mbStopGBA = true;
+        ++mnFullBAIdx;
+        worker = std::move(mThreadGBA);
     }
-    if(pToJoin)
-    {
-        if(pToJoin->joinable())
-            pToJoin->join();
-        delete pToJoin;
-    }
+    worker.join();
 }
 
 void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
@@ -737,10 +726,9 @@ void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
             unique_lock<mutex> lock(mMutexGBA);
             idx = mnFullBAIdx;
         }
-        Optimizer::GlobalBundleAdjustemnt(mpMap,GBA_ITERATIONS,&mbStopGBA,nLoopKF,false);
+        Optimizer::GlobalBundleAdjustemnt(mpMap,GBA_ITERATIONS,nullptr,nLoopKF,false,&mbStopGBA);
 
-        // 全局BA未覆盖新关键帧时通过生成树传播校正
-        // 仅在读写 idx 与标志时持有 mMutexGBA，等待建图线程停止与传播过程都在锁外
+        // 全局BA未覆盖新关键帧时通过生成树传播校正，仅在读写 idx 与标志时持有 mMutexGBA，等待建图线程停止与传播过程都在锁外
         bool bAborted;
         {
             unique_lock<mutex> lock(mMutexGBA);
@@ -898,46 +886,18 @@ void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
             stopScope.release();
         }
 
-        {
-            unique_lock<mutex> lock(mMutexGBA);
-            // 被新闭环中止的 GBA 也必须复位标志，否则 isRunningGBA() 将永远为 true。
-            // 若被中止，线程对象已由中止方（RequestStopGBA）接管并 join，mpThreadGBA 为空。
-            mbFinishedGBA = true;
-            mbRunningGBA = false;
-            if(mpThreadGBA)
-            {
-                mpThreadGBA->detach();
-                delete mpThreadGBA;
-                mpThreadGBA = nullptr;
-            }
-        }
     }
     catch(const std::exception& e)
     {
         LOGE("RunGlobalBundleAdjustment 异常: %s", e.what());
-        unique_lock<mutex> lock(mMutexGBA);
-        mbFinishedGBA = true;
-        mbRunningGBA = false;
-        if(mpThreadGBA)
-        {
-            mpThreadGBA->detach();
-            delete mpThreadGBA;
-            mpThreadGBA = nullptr;
-        }
     }
     catch(...)
     {
         LOGE("RunGlobalBundleAdjustment 未知异常");
-        unique_lock<mutex> lock(mMutexGBA);
-        mbFinishedGBA = true;
-        mbRunningGBA = false;
-        if(mpThreadGBA)
-        {
-            mpThreadGBA->detach();
-            delete mpThreadGBA;
-            mpThreadGBA = nullptr;
-        }
     }
+    lock_guard<mutex> lock(mMutexGBA);
+    mbFinishedGBA = true;
+    mbRunningGBA = false;
 }
 
 void LoopClosing::RequestFinish()

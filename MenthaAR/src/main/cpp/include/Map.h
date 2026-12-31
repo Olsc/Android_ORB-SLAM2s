@@ -54,6 +54,7 @@ class Map
 public:
     Map();
 
+    void OwnPendingKeyFrame(KeyFrame* pKF);
     void AddKeyFrame(KeyFrame* pKF);
     void AddMapPoint(MapPoint* pMP);
     void EraseMapPoint(MapPoint* pMP, bool bDelete = false);
@@ -93,6 +94,7 @@ public:
 protected:
     MapPointSet mspMapPoints;
     KeyFrameSet mspKeyFrames;
+    KeyFrameSet mspPendingKeyFrames;
 
     // 回收站：存储已被移除但尚未释放内存的指针，防止野指针崩溃
     MapPointSet mspMapPointsTrash;

@@ -103,8 +103,7 @@ public final class MenthaAR {
         }
     }
 
-    // 追踪结果快照，位姿与状态取自同一次发布；复用实例可做到每帧零分配。
-    // TRACKING_* 与 frameId 是供调用方判断状态的公开字段，SDK 内部不读取。
+    // 追踪结果快照，位姿与状态取自同一次发布；复用实例可做到每帧零分配。TRACKING_* 与 frameId 是供调用方判断状态的公开字段，SDK 内部不读取。
     @SuppressWarnings("unused")
     public static final class Result {
         public static final int TRACKING_NOT_READY = -1;
@@ -421,6 +420,12 @@ public final class MenthaAR {
     public int readPointCloud(float[] out) {
         if (out == null) return 0;
         return session.readPointCloud(out, out.length) / POINT_CLOUD_FLOATS_PER_POINT;
+    }
+
+    // 仅接受该位姿对应的点云，若已发布下一帧则返回 0。
+    public int readPointCloud(float[] out, int pointCloudId) {
+        if (out == null) return 0;
+        return session.readPointCloudVersion(out, pointCloudId) / POINT_CLOUD_FLOATS_PER_POINT;
     }
 
     // 点云缓冲建议长度（float 个数，= 最大点云点数 * 7）。

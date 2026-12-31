@@ -17,8 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// MenthaAR SLAM Benchmark：离线视频性能与稳定性评测工具
-// 用法: ./MenthaAR_Benchmark <video_path> [output_report_prefix] [--loops N]
+// MenthaAR SLAM Benchmark：离线视频性能与稳定性评测工具，用法: ./MenthaAR_Benchmark <video_path> [output_report_prefix] [--loops N]
 
 #include <iostream>
 #include <fstream>
@@ -988,8 +987,7 @@ void initMenu() {
     menuSections.push_back(benchSec);
 }
 
-// 将 ROI 裁剪到图像有效范围内，防止过小视频帧（如竖屏/低分辨率视频）导致越界崩溃。
-// 返回裁剪后是否仍有有效区域；无效时上层应跳过对应绘制。
+// 将 ROI 裁剪到图像有效范围内，防止过小视频帧（如竖屏/低分辨率视频）导致越界崩溃。返回裁剪后是否仍有有效区域；无效时上层应跳过对应绘制。
 static bool clampRoiToImage(cv::Rect& r, const cv::Mat& img) {
     cv::Rect bounds(0, 0, img.cols, img.rows);
     r &= bounds;

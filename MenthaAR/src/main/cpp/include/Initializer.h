@@ -54,8 +54,7 @@ public:
     // 固定参考帧
     Initializer(const Frame &ReferenceFrame, float sigma = INITIALIZER_SIGMA, int iterations = INITIALIZER_RANSAC_ITERS);
 
-    // 并行计算基础矩阵和单应矩阵
-    // 选择模型并尝试恢复运动和运动结构
+    // 并行计算基础矩阵和单应矩阵，选择模型并尝试恢复运动和运动结构
     bool Initialize(const Frame &CurrentFrame, const vector<int> &vMatches12,
                     mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated);
 
@@ -80,7 +79,7 @@ private:
 
     void Triangulate(const mcv::KeyPoint &kp1, const mcv::KeyPoint &kp2, const mcv::Mat &P1, const mcv::Mat &P2, mcv::Mat &x3D);
 
-    void Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T);
+    bool Normalize(const vector<mcv::KeyPoint> &vKeys, vector<mcv::Point2f> &vNormalizedPoints, mcv::Mat &T);
 
     int CheckRT(const mcv::Mat &R, const mcv::Mat &t, const vector<mcv::KeyPoint> &vKeys1, const vector<mcv::KeyPoint> &vKeys2,
                        const vector<Match> &vMatches12, vector<bool> &vbInliers,

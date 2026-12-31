@@ -72,7 +72,7 @@ private:
     const char* m_Name;
 };
 
-} // namespace Mentha
+} // namespace ORB_SLAM2
 
 // 分析器宏定义
 #define VT_PROFILE_INITIALIZE(path) Mentha::Profiler::Get().Initialize(path)

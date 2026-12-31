@@ -201,7 +201,7 @@ void Frame::UpdatePoseMatrices()
     mRcw = mTcw.rowRange(0,3).colRange(0,3);
     mRwc = mRcw.t();
     mtcw = mTcw.rowRange(0,3).col(3);
-    mOw = -mRcw.t()*mtcw;
+    mOw = -mRwc*mtcw;
 
     // 缓存连续紧凑平坦数组
     mRcw_arr[0] = mRcw.at<float>(0,0); mRcw_arr[1] = mRcw.at<float>(0,1); mRcw_arr[2] = mRcw.at<float>(0,2);
@@ -223,14 +223,14 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
 
     // 位置、法向、最大距离一次加锁取出（常规点三者都要用；加载点只用位置）
     mcv::Point3f p3f, normal;
-    float maxDistance;
-    pMP->GetTrackingSnapshot(p3f, normal, maxDistance);
+    float maxDistance, minDistanceInv, maxDistanceInv;
+    pMP->GetTrackingSnapshot(p3f, normal, maxDistance, minDistanceInv, maxDistanceInv);
 
     // 优先计算相机坐标系中的深度 PcZ
     const float PcZ = mRcw_arr[6]*p3f.x + mRcw_arr[7]*p3f.y + mRcw_arr[8]*p3f.z + mtcw_arr[2];
 
     // 检查正深度
-    if(PcZ <= 0.0f)
+    if (!(PcZ > 0.f) || !std::isfinite(PcZ))
         return false;
 
     // 仅在正深度时计算 PcX 与 PcY，并裁剪到视锥边界
@@ -253,10 +253,7 @@ bool Frame::isInFrustum(MapPoint *pMP, float viewingCosLimit)
         const float POy = p3f.y - mOw_arr[1];
         const float POz = p3f.z - mOw_arr[2];
         const float distSq = POx*POx + POy*POy + POz*POz;
-        const float maxDistanceInv = pMP->GetMaxDistanceInvariance();
-        const float minDistanceInv = pMP->GetMinDistanceInvariance();
-        // 先用距离平方判定
-        if(distSq < minDistanceInv*minDistanceInv || distSq > maxDistanceInv*maxDistanceInv)
+        if (!(distSq > 0.f && distSq >= minDistanceInv*minDistanceInv && distSq <= maxDistanceInv*maxDistanceInv))
             return false;
 
         // 视角检查用平方乘积判定
@@ -305,8 +302,7 @@ void Frame::GetFeaturesInArea(const float &x, const float &y, const float &r,
     vIndices.clear();
     vIndices.reserve(FRAME_SEARCH_RESERVE);
 
-    // 关键点按 round 归格（PosInGrid），满足 |dx|<r 的点只可能落在 round(lo)..round(hi) 的格子里；
-    // 两端各外扩 FRAME_GRID_BOUND_EPS 格覆盖浮点舍入，结果集合与顺序同逐格全扫描一致
+    // 关键点按 round 归格（PosInGrid），满足 |dx|<r 的点只可能落在 round(lo)..round(hi) 的格子里；两端各外扩 FRAME_GRID_BOUND_EPS 格覆盖浮点舍入，结果集合与顺序同逐格全扫描一致
     const int nMinCellX = max(0,(int)std::round((x-mnMinX-r)*mfGridElementWidthInv - FRAME_GRID_BOUND_EPS));
     if(nMinCellX>=FRAME_GRID_COLS)
         return;

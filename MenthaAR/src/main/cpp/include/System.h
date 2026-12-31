@@ -138,8 +138,8 @@ public:
     // 检查是否已建立地图对齐
     bool HasMapAlignment();
 
-    // 获取对齐后的相机位姿，将SLAM坐标系位姿转换到加载地图坐标系
-    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam);
+    // 获取对齐后的相机位姿，可同时把本地锚点模型转换到加载地图坐标系。
+    mcv::Mat GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localModel = nullptr);
 
     // 检查是否已加载地图
     bool HasLoadedMap();
@@ -156,10 +156,15 @@ public:
     // 将所有子地图中的已加载地图点迁移到 pTarget（加载地图需始终跟随当前激活子地图）
     void MigrateLoadedMapPoints(Map* pTarget);
 
-//public:
+// public:
 private:
     // 多地图容器
     std::vector<Map*> mvpMaps;
+    std::vector<Map*> mRetiredMaps;
+    friend class Tracking;
+    void DrainMapWorkers();
+    void PruneLoadedPoints();
+    void ActivateMap(Map* pMap);
 
     // 当前全部已加载地图点（LoadMap 维护；加载点只迁移不删除，坏点由读取方跳过）
     std::vector<MapPoint*> mvpLoadedMapPoints;
@@ -186,8 +191,7 @@ private:
 
     FrameDrawer* mpFrameDrawer;
 
-    // 系统线程：局部建图与回环闭合
-    // 跟踪线程运行在创建 System 对象的主线程中
+    // 系统线程：局部建图与回环闭合，跟踪线程运行在创建 System 对象的主线程中
     std::thread* mptLocalMapping;
     std::thread* mptLoopClosing;
 

@@ -58,6 +58,7 @@ class Frame;
 
 class MapPoint
 {
+    friend class Map;
 public:
     MapPoint(const mcv::Mat &Pos, KeyFrame* pRefKF, Map* pMap);
     MapPoint(const mcv::Mat &Pos,  Map* pMap, Frame* pFrame, const int &idxF);
@@ -88,6 +89,8 @@ public:
 
     void AddObservation(KeyFrame* pKF,size_t idx);
     void EraseObservation(KeyFrame* pKF);
+    // 仅在建图、回环、重定位线程已静止时用于迁移已加载点。
+    void DetachLoadedObservations();
 
     int GetIndexInKeyFrame(KeyFrame* pKF);
     bool IsInKeyFrame(KeyFrame* pKF);
@@ -141,15 +144,24 @@ public:
     int PredictScale(const float &currentDist, Frame* pF);
     static int PredictScaleFromMaxDist(const float maxDistance, const float currentDist,
                                        const std::vector<float>& vScaleFactors, const int nLevels);
-    // 一次加锁取出位置、法向与最大距离（isInFrustum 用）
-    void GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance);
+    // 一次加锁取出位置、法向、最大距离与可见距离窗口。
+    void GetTrackingSnapshot(mcv::Point3f& pos, mcv::Point3f& normal, float& maxDistance, float& minWindow, float& maxWindow);
     inline void SetNormalAndDepth(const mcv::Mat &normal, float minD, float maxD){
-        std::lock_guard<std::mutex> lock(mMutexFeatures);
+        std::lock_guard<std::mutex> lock(mMutexPos);
         mNormalVector = normal.clone();
         mfMinDistance = minD;
         mfMaxDistance = maxD;
         mfMinDistInvariance.store(MAPPOINT_MIN_DIST_INVARIANCE_FACTOR*minD, std::memory_order_relaxed);
         mfMaxDistInvariance.store(MAPPOINT_MAX_DIST_INVARIANCE_FACTOR*maxD, std::memory_order_relaxed);
+    }
+    // MAP1 保存展开后的可见距离窗口，不是原始尺度上下限。
+    void RestoreDistanceWindow(const mcv::Mat& normal, float low, float high) {
+        std::lock_guard<std::mutex> lock(mMutexPos);
+        mNormalVector = normal.clone();
+        mfMinDistance = low / MAPPOINT_MIN_DIST_INVARIANCE_FACTOR;
+        mfMaxDistance = high / MAPPOINT_MAX_DIST_INVARIANCE_FACTOR;
+        mfMinDistInvariance.store(low, std::memory_order_relaxed);
+        mfMaxDistInvariance.store(high, std::memory_order_relaxed);
     }
 
 public:

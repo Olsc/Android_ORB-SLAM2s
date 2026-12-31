@@ -50,6 +50,7 @@ Vector3d unproject2d(const Vector2d& v)  {
 }
 
 VertexSE3Expmap::VertexSE3Expmap() : BaseVertex<6, SE3Quat>() {
+  _rotationCache.setIdentity();
 }
 
 bool VertexSE3Expmap::read(std::istream& is) {
@@ -102,10 +103,9 @@ bool EdgeSE3ProjectXYZ::write(std::ostream& os) const {
 
 void EdgeSE3ProjectXYZ::linearizeOplus() {
   VertexSE3Expmap * vj = static_cast<VertexSE3Expmap *>(_vertices[1]);
-  SE3Quat T(vj->estimate());
   VertexSBAPointXYZ* vi = static_cast<VertexSBAPointXYZ*>(_vertices[0]);
   Vector3d xyz = vi->estimate();
-  Vector3d xyz_trans = T.map(xyz);
+  Vector3d xyz_trans = vj->estimate().map(xyz);
 
   double x = xyz_trans[0];
   double y = xyz_trans[1];
@@ -113,7 +113,7 @@ void EdgeSE3ProjectXYZ::linearizeOplus() {
   double invz = 1.0/z;
   double invz_2 = invz*invz;
 
-  const Matrix3d R = T.rotation().toRotationMatrix();
+  const Matrix3d& R = vj->rotationMatrix();
 
   _jacobianOplusXi(0,0) = -fx*R(0,0)*invz + fx*x*R(2,0)*invz_2;
   _jacobianOplusXi(0,1) = -fx*R(0,1)*invz + fx*x*R(2,1)*invz_2;

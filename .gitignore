@@ -13,9 +13,6 @@ out/
 # Gradle files
 .gradle/
 .gradle-home/
-build/
-build_vs/
-build-loongarch64*/
 
 # Local configuration file (sdk path, etc)
 local.properties
@@ -53,45 +50,23 @@ freeline.py
 freeline/
 freeline_project_description.json
 
-diff_report.md
 .claude/settings.local.json
-docs/profiler_tools/vtonax_profile.bin
-docs/profiler_tools/mentha_profile.bin
-docs/profiler_tools/profile_trace.json
-benchmarks
-docs/key
-
-# Wiki
-Android_ORB-SLAM2s.wiki/
-
-reasonix.toml
 .reasonix/
 .claude/
 .vscode/
+reasonix.toml
 
 app-lite/.cxx/
-
-docs/flowchart_generator_tools/aesthetic_visual_causal_flow_en
-docs/flowchart_generator_tools/aesthetic_visual_causal_flow_en.dot
-docs/flowchart_generator_tools/aesthetic_visual_causal_flow_en.svg
-docs/flowchart_generator_tools/aesthetic_visual_causal_flow_zh
-docs/flowchart_generator_tools/aesthetic_visual_causal_flow_zh.dot
-docs/flowchart_generator_tools/aesthetic_visual_causal_flow_zh.svg
-docs/git_diff_tools/git_diff_tree.html
-docs/workload_benchmark_tools/.benchmark_cache.json
-docs/workload_benchmark_tools/benchmark_report.html
-docs/workload_benchmark_tools/benchmark_workload.png
-docs/workload_benchmark_tools/benchmark_summary.json
-docs/workload_benchmark_tools/run_workload_benchmark.py
-docs/workload_benchmark_tools/__pycache__/run_workload_benchmark.cpython-312.pyc
-# docs/workload_benchmark_tools/benchmark_workload.svg
-
 
 MenthaAR/src/main/cpp/Thirdparty_Platforms/windows/benchmark.mp4
 MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/benchmark.mp4
 MenthaAR/src/main/cpp/Thirdparty_Platforms/windows/dist/
 MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/dist/
 MenthaAR/src/main/cpp/Thirdparty_Platforms/ubuntu/packaging/
+
+build/
+build_vs/
+build-loongarch64*/
 
 /XML/
 
@@ -102,10 +77,17 @@ MenthaAR/src/main/.DS_Store
 MenthaAR/src/main/cpp/.DS_Store
 MenthaAR/src/main/cpp/Thirdparty_Platforms/.DS_Store
 
-MenthaAR/src/main/cpp/Thirdparty_Platforms/test.mp4
-
-应用质量指南.md
-构建规则与知识库.md
-
-# 本地 git worktree 目录
 .worktrees/
+
+docs/key
+docs/algorithm_audit/
+docs/audit/
+docs/profiler_tools/vtonax_profile.bin
+docs/profiler_tools/mentha_profile.bin
+docs/profiler_tools/profile_trace.json
+
+*.mp4
+
+benchmarks/
+
+diff_report.md

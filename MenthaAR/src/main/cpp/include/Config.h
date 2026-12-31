@@ -497,8 +497,7 @@ const float RELOC_STRONG_BIND_CONFIDENCE = 0.9f;
 
 // 保持对齐的最小当前图加载点内点数
 const int RELOC_KEEP_ALIGN_MIN_CURMAP_INLIERS = 5;
-// 加载点内点低于上述阈值时允许的连续宽限帧数（0 表示立即清除对齐）
-// 相机短暂离开加载地图覆盖区时保留对齐，投影绑定与对齐状态一同清除
+// 加载点内点低于上述阈值时允许的连续宽限帧数（0 表示立即清除对齐），相机短暂离开加载地图覆盖区时保留对齐，投影绑定与对齐状态一同清除
 const int RELOC_KEEP_ALIGN_GRACE_FRAMES = 10;
 
 // 新地图（关键帧极少）阶段的特殊阈值
@@ -593,6 +592,7 @@ const float ORB_MATCHER_NNRATIO_MOTION = 0.9f; // 运动模型/初始化/重定�
 const float ORB_MATCHER_NNRATIO_REFKF = 0.7f; // TrackReferenceKeyFrame
 const float ORB_MATCHER_NNRATIO_LOCAL = 0.8f; // SearchLocalPoints
 const float ORB_MATCHER_NNRATIO_RELOC = 0.75f; // 重定位候选匹配
+const int ORB_MATCHER_TRIANGULATION_MAX_DISTANCE = 30; // 三角化匹配绝对距离上限，与最近/次佳比检验共同过滤。
 const float ORB_MATCHER_NNRATIO_TRIANGULATION = 0.6f; // 三角化搜索
 const float ORB_MATCHER_NNRATIO_FUSE = 0.8f; // SearchAndFuse
 const float ORB_MATCHER_NNRATIO_LOOP = 0.75f; // 闭环 SearchBySim3
@@ -678,8 +678,7 @@ const int LOOP_FUSE_SEARCH_TH = 4;
 // 全局 BA 迭代次数
 const int GBA_ITERATIONS = 10;
 
-// 闭环校正 / GBA 传播前等待局部建图线程停止的超时（毫秒）。
-// 建图线程在每个关键帧处理之间检查停止请求，局部 BA 会被 mbAbortBA 立即中断，正常情况远小于此值
+// 闭环校正 / GBA 传播前等待局部建图线程停止的超时（毫秒）。建图线程在每个关键帧处理之间检查停止请求，局部 BA 会被 mbAbortBA 立即中断，正常情况远小于此值
 const int LOOP_LM_STOP_TIMEOUT_MS = 10000;
 const int GBA_LM_STOP_TIMEOUT_MS = 10000;
 

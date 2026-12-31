@@ -55,13 +55,22 @@ Map::~Map()
     // 此时 SLAM 线程已全部 join，可直接释放残留对象与回收站
     for(auto p : mspMapPoints) delete p;
     for(auto p : mspKeyFrames) delete p;
+    for(auto p : mspPendingKeyFrames) delete p;
     for(auto p : mspMapPointsTrash) delete p;
     for(auto p : mspKeyFramesTrash) delete p;
+}
+
+// 跟踪线程创建的关键帧在建图线程发布前先登记所有者，清队列时统一释放。
+void Map::OwnPendingKeyFrame(KeyFrame *pKF)
+{
+    unique_lock<mutex> lock(mMutexMap);
+    mspPendingKeyFrames.insert(pKF);
 }
 
 void Map::AddKeyFrame(KeyFrame *pKF)
 {
     unique_lock<mutex> lock(mMutexMap);
+    mspPendingKeyFrames.erase(pKF);
     mspKeyFrames.insert(pKF);
     if(pKF->mnId>mnMaxKFid)
         mnMaxKFid=pKF->mnId;
@@ -70,6 +79,8 @@ void Map::AddKeyFrame(KeyFrame *pKF)
 void Map::AddMapPoint(MapPoint *pMP)
 {
     unique_lock<mutex> lock(mMutexMap);
+    // 加载点迁移在后台任务退出后进行，后续剔除必须通知新所有者。
+    if (pMP->mbFromLoadedMap) pMP->mpMap = this;
     if(mspMapPoints.insert(pMP).second && pMP->mbFromLoadedMap)
         mnLoadedMPs++;
 }
@@ -77,19 +88,24 @@ void Map::AddMapPoint(MapPoint *pMP)
 void Map::EraseMapPoint(MapPoint *pMP, bool bDelete)
 {
     unique_lock<mutex> lock(mMutexMap);
-    if(mspMapPoints.erase(pMP) && pMP->mbFromLoadedMap)
+    if (!mspMapPoints.erase(pMP)) return;
+    if(pMP->mbFromLoadedMap)
         mnLoadedMPs--;
 
     if (bDelete) {
         // 将废弃的 MapPoint 放入回收站，等待 Map::clear() 统一释放
         mspMapPointsTrash.insert(pMP);
+    } else if (pMP->mbFromLoadedMap) {
+        // 旧图会被重置或逐出，保留其观测会让已加载点指向已释放的关键帧。
+        lock.unlock();
+        pMP->DetachLoadedObservations();
     }
 }
 
 void Map::EraseKeyFrame(KeyFrame *pKF, bool bDelete)
 {
     unique_lock<mutex> lock(mMutexMap);
-    mspKeyFrames.erase(pKF);
+    if (!mspKeyFrames.erase(pKF) && !mspPendingKeyFrames.erase(pKF)) return;
 
     if (bDelete) {
         // 将废弃的 KeyFrame 放入回收站，等待 Map::clear() 统一释放
@@ -164,6 +180,8 @@ void Map::clear()
 
         mspMapPoints.swap(spMP);
         mspKeyFrames.swap(spKF);
+        spKF.insert(mspPendingKeyFrames.begin(), mspPendingKeyFrames.end());
+        mspPendingKeyFrames.clear();
         mspMapPointsTrash.swap(spMPTrash);
         mspKeyFramesTrash.swap(spKFTrash);
 
@@ -175,9 +193,6 @@ void Map::clear()
         // 增加变化索引
         mnBigChangeIdx++;
     }
-
-    // 上一轮回收站的对象此时已无任何线程持有，可以释放
-    for(auto p : spMPTrash) delete p;
 
     // SetNotErase 只阻止 SetBadFlag，不阻止直接 delete
     bool bKFInUse = false;
@@ -197,7 +212,7 @@ void Map::clear()
     {
         LOGD("地图清理: 检测到使用中的关键帧，本轮对象延后释放");
         unique_lock<mutex> lock(mMutexMap);
-        // spMPTrash 中的对象已在上方释放，不能再放回回收站（否则下一次 clear() 或析构会二次 delete）
+        mspMapPointsTrash.insert(spMPTrash.begin(), spMPTrash.end());
         mspMapPointsTrash.insert(spMP.begin(), spMP.end());
         mspKeyFramesTrash.insert(spKF.begin(), spKF.end());
         mspKeyFramesTrash.insert(spKFTrash.begin(), spKFTrash.end());
@@ -205,6 +220,7 @@ void Map::clear()
     }
 
     // 在锁外逐个释放内存
+    for(auto p : spMPTrash) delete p;
     for(auto p : spMP) delete p;
     for(auto p : spKF) delete p;
     for(auto p : spKFTrash) delete p;

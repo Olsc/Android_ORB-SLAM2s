@@ -161,7 +161,7 @@ GLuint compileShader(GLenum type, const char* source) {
     }
     return shader;
 }
-} // 匿名命名空间
+} // namespace ORB_SLAM2
 
 GlbRenderer::GlbRenderer() = default;
 

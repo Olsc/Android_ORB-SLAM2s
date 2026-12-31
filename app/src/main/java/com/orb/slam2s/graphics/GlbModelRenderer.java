@@ -36,8 +36,7 @@ import java.io.InputStream;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-// 基于原生 C++ (cgltf + OpenGL ES) 的 AR 3D 模型渲染器，负责高效解析与渲染 GLB 资产
-// 只消费 SDK 输出的 Model/View/Proj 与绘制标志，不参与任何定位计算
+// 基于原生 C++ (cgltf + OpenGL ES) 的 AR 3D 模型渲染器，负责高效解析与渲染 GLB 资产，只消费 SDK 输出的 Model/View/Proj 与绘制标志，不参与任何定位计算
 public class GlbModelRenderer implements GLSurfaceView.Renderer {
     private static final String TAG = "GlbModelRenderer";
 
@@ -70,8 +69,7 @@ public class GlbModelRenderer implements GLSurfaceView.Renderer {
     private float userRotationY = 0.0f;
     private float userRotationX = 0.0f;
 
-    // 每张地图各自的 AR 物体用户状态{缩放, 水平旋转, 俯仰}，按地图 ID 保存；
-    // 跟踪结果里的地图 ID 变化时自动切换，保存/加载地图时由宿主读写
+    // 每张地图各自的 AR 物体用户状态{缩放, 水平旋转, 俯仰}，按地图 ID 保存；跟踪结果里的地图 ID 变化时自动切换，保存/加载地图时由宿主读写
     private final java.util.HashMap<Integer, float[]> mapObjectStates = new java.util.HashMap<>();
     private int stateMapId = -1;
 
@@ -276,8 +274,7 @@ public class GlbModelRenderer implements GLSurfaceView.Renderer {
             }
             float finalScale = initSize * scaleNow * autoScaleFactor;
 
-            // 将显示层矫正(旋转与镜像)左乘到投影矩阵，与预览位图、点云使用同一变换以保证对齐；
-            // 含奇数次反射时三角形绕序翻转，同时交换正反面剔除。
+            // 将显示层矫正(旋转与镜像)左乘到投影矩阵，与预览位图、点云使用同一变换以保证对齐；含奇数次反射时三角形绕序翻转，同时交换正反面剔除。
             final DisplayCorrection correction = displayCorrection;
             float[] proj = projectionMatrix;
             boolean flipWinding = false;

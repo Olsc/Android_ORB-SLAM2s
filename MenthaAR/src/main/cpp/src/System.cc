@@ -86,13 +86,10 @@ System::System(const std::string &strSettingsFile, const eSensor sensor):
     mpTracker = new Tracking(this, mpFrameDrawer,
                              mpMap, mpKeyFrameDatabase, strSettingsFile, mSensor);
 
-    // 初始化局部建图线程并启动
+    // 先完成所有模块和双向依赖，再启动后台线程。
     mpLocalMapper = new LocalMapping(mpMap);
-    mptLocalMapping = new std::thread(&ORB_SLAM2::LocalMapping::Run,mpLocalMapper);
 
-    // 初始化回环闭合线程并启动
     mpLoopCloser = new LoopClosing(mpMap, mpKeyFrameDatabase);
-    mptLoopClosing = new std::thread(&ORB_SLAM2::LoopClosing::Run, mpLoopCloser);
 
     // 设置线程间的指针
     mpTracker->SetLocalMapper(mpLocalMapper);
@@ -103,6 +100,10 @@ System::System(const std::string &strSettingsFile, const eSensor sensor):
 
     mpLoopCloser->SetTracker(mpTracker);
     mpLoopCloser->SetLocalMapper(mpLocalMapper);
+
+    mptLocalMapping = new std::thread(&ORB_SLAM2::LocalMapping::Run,mpLocalMapper);
+    mptLoopClosing = new std::thread(&ORB_SLAM2::LoopClosing::Run, mpLoopCloser);
+    mpTracker->StartGlobalRelocThread();
 }
 
 void System::UpdateCalibration(float fx, float fy, float cx, float cy)
@@ -125,13 +126,10 @@ mcv::Mat System::TrackMonocular(const mcv::Mat &im, const double &timestamp)
         std::unique_lock<std::mutex> lock(mMutexReset);
         if(mbReset)
         {
-            // 如果 LM 正处于 Stopped 状态等待 Release，需要先唤醒它，否则 RequestReset 设置的标志永远不会被 LM 读取到。
-            if (mpLocalMapper) {
-                mpLocalMapper->ReleaseAll();
-            }
-
             if(mbResetKeepMap) {
+                mpTracker->StopGlobalRelocThread();
                 mpTracker->ClearTrackingState();
+                mpTracker->StartGlobalRelocThread();
             } else {
                 mpTracker->Reset();
             }
@@ -158,10 +156,12 @@ bool System::WaitForBackendIdle(int timeoutMs)
     for(;;)
     {
         // 建图、闭环、后台重定位均空闲后再确认一次，LM 向 LC 投递关键帧期间不算空闲
-        if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() && mpTracker->IsRelocIdle())
+        if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() &&
+           mpTracker->IsRelocIdle() && mpKeyFrameDatabase->IsIdle())
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() && mpTracker->IsRelocIdle())
+            if(mpLocalMapper->IsIdle() && mpLoopCloser->IsIdle() &&
+               mpTracker->IsRelocIdle() && mpKeyFrameDatabase->IsIdle())
                 return true;
         }
         if(std::chrono::steady_clock::now() > deadline)
@@ -199,18 +199,20 @@ void System::Shutdown()
     if(mpTracker)
         mpTracker->StopGlobalRelocThread();
 
-    // 停止可能正在运行的 GBA（join 而非 detach，见 LoopClosing::RequestStopGBA）
+    mpLoopCloser->RequestFinish();
+    // 关闭创建入口，再回收已启动的 GBA。
     if(mpLoopCloser)
         mpLoopCloser->RequestStopGBA();
 
     mpLocalMapper->RequestFinish();
-    mpLoopCloser->RequestFinish();
 
     // 等待局部建图和回环线程退出。
     if(mptLocalMapping && mptLocalMapping->joinable())
         mptLocalMapping->join();
     if(mptLoopClosing && mptLoopClosing->joinable())
         mptLoopClosing->join();
+    mpLoopCloser->RequestStopGBA();
+    mpKeyFrameDatabase->StopMaintenance();
 
     delete mptLocalMapping; mptLocalMapping = nullptr;
     delete mptLoopClosing;  mptLoopClosing = nullptr;
@@ -219,8 +221,7 @@ void System::Shutdown()
 System::~System()
 {
     Shutdown();
-    // Shutdown 等待后台线程退出，随后按依赖顺序释放子模块。
-    // 每张地图先调用 clear() 释放内容，再销毁对象。
+    // Shutdown 等待后台线程退出，随后按依赖顺序释放子模块。每张地图先调用 clear() 释放内容，再销毁对象。
     delete mpTracker;
     delete mpLocalMapper;
     delete mpLoopCloser;
@@ -231,6 +232,7 @@ System::~System()
         if(pMap) { pMap->clear(); delete pMap; }
     }
     mvpMaps.clear();
+    for (Map* map : mRetiredMaps) delete map;
     mpMap = nullptr;
 }
 
@@ -317,7 +319,10 @@ void System::RetireSubmap(Map* pOldMap)
 
     // 归属判定用容器成员关系及 GetMap() 双重校验（点/帧是否属于本图）
     KeyFrameSet spDyingKFs(vpKFs.begin(), vpKFs.end());
-    MapPointSet spOwnMPs(vpOwnMPs.begin(), vpOwnMPs.end());
+    std::unordered_set<unsigned long> ownPointIds;
+    ownPointIds.reserve(vpOwnMPs.size());
+    for (const MapPoint* point : vpOwnMPs)
+        ownPointIds.insert(point->mnId);
 
     // 先从存活地图点中移除对待销毁关键帧的观测，解除迁移点和跨图融合点的引用。
     MapPointSet spForeignSeen;
@@ -328,7 +333,7 @@ void System::RetireSubmap(Map* pOldMap)
         for (size_t j = 0; j < vMatches.size(); ++j) {
             MapPoint* pForeign = vMatches[j];
             // 本图自有点随后整体销毁；同一外点只处理一次（观测可跨多个待删 KF）
-            if (!pForeign || spOwnMPs.count(pForeign) || pForeign->GetMap() == pOldMap || !spForeignSeen.insert(pForeign).second)
+            if (!pForeign || pForeign->GetMap() == pOldMap || ownPointIds.count(pForeign->mnId) || !spForeignSeen.insert(pForeign).second)
                 continue;
 
             // 跳过已标记为坏点的外部地图点。
@@ -344,8 +349,7 @@ void System::RetireSubmap(Map* pOldMap)
                     vObsToErase.push_back(it->first);
             }
 
-            // 观测量降至阈值时，EraseObservation 会标记坏点并将其移入所属地图的待回收队列。
-            // 外部地图点由其所属地图统一释放。
+            // 观测量降至阈值时，EraseObservation 会标记坏点并将其移入所属地图的待回收队列。外部地图点由其所属地图统一释放。
             for (size_t k = 0; k < vObsToErase.size(); ++k)
                 pForeign->EraseObservation(vObsToErase[k]);
         }
@@ -364,7 +368,7 @@ void System::RetireSubmap(Map* pOldMap)
             const vector<MapPoint*> vMatches = pKF->GetMapPointMatches();
             for (size_t j = 0; j < vMatches.size(); ++j) {
                 MapPoint* pMP = vMatches[j];
-                if (pMP && (spOwnMPs.count(pMP) || pMP->GetMap() == pOldMap)) {
+                if (pMP && (pMP->GetMap() == pOldMap || ownPointIds.count(pMP->mnId))) {
                     pKF->EraseMapPointMatch(j);
                     spTouchedSurvivorKFs.insert(pKF);
                 }
@@ -379,6 +383,7 @@ void System::RetireSubmap(Map* pOldMap)
     }
 
     // 复用 Map::clear 的锁外删除模式整体释放本图内容；跨图幸存者引用已剥离
+    PruneLoadedPoints();
     pOldMap->clear();
 
     // 重算被改动幸存 KF 的共视连接，剔除指向已删除对象的死边
@@ -390,31 +395,14 @@ void System::RetireSubmap(Map* pOldMap)
 
 void System::CreateNewMap()
 {
+    if (!mptLocalMapping || !mptLoopClosing) return;
     // 创建频率限制由 Tracking 侧帧计数冷却（TRACKING_NEW_MAP_COOLDOWN_FRAMES）承担
 
     LOGD("System::CreateNewMap 开始创建新子地图");
 
-    // 1. 暂停 LocalMapping/LoopClosing 接收新数据
-    if (mpLocalMapper) {
-        mpLocalMapper->SetAcceptKeyFrames(false);
-        mpLocalMapper->InterruptBA();
-        mpLocalMapper->ClearQueues();
-        // 释放 LM 线程
-        mpLocalMapper->ReleaseAll();
-    }
+    DrainMapWorkers();
 
-    // 清空回环队列中的旧地图关键帧，防止其进入新地图的 CorrectLoop
-    if (mpLoopCloser) {
-        mpLoopCloser->ClearQueue();
-    }
-
-    // 2. 停止后台重定位线程
-    if (mpTracker) {
-        mpTracker->StopGlobalRelocThread();
-    }
-
-    // 3. 清空与旧 Map 绑定的重定位/对齐缓存
-    // 此时后台线程已停止，无竞争。不清 Map 本身，旧 Map 继续保留在 mvpMaps 中。
+    // 清空与旧 Map 绑定的重定位/对齐缓存，此时后台线程已停止，无竞争。不清 Map 本身，旧 Map 继续保留在 mvpMaps 中。
     if (mpTracker) {
         mpTracker->ClearRelocCacheForMapSwitch();
     }
@@ -424,12 +412,11 @@ void System::CreateNewMap()
         mpTracker->InformOnlyTracking(false);
     }
 
-    // 5. 创建新 Map 并切换
-    // 已加载地图点可能位于任一子地图（切图后不再跟随 mpMap），需从全部子地图收集并迁出
+    // 5. 创建新 Map 并切换，已加载地图点可能位于任一子地图（切图后不再跟随 mpMap），需从全部子地图收集并迁出
     std::vector<MapPoint*> savedLoadedMPs;
     {
         for(Map* pMap : mvpMaps) {
-            if(!pMap) continue;
+            if(!pMap || !pMap->GetLoadedMapMPCount()) continue;
             std::vector<MapPoint*> allMPs = pMap->GetAllMapPoints();
             for(MapPoint* p : allMPs) {
                 if(p && !p->isBad() && p->mbFromLoadedMap) {
@@ -446,22 +433,14 @@ void System::CreateNewMap()
 
     // 限制子地图总数，超出时删除最旧的地图（id=0 的初始地图不删）
     if ((int)mvpMaps.size() >= MAX_SUBMAP_COUNT) {
-        // 逐出前必须确认 LM 已完全退出当前 LocalBundleAdjustment：
-        // SetAcceptKeyFrames/InterruptBA/ClearQueues 只置标志与清队列，不保证 BA 已返回
-        bool bLmIdle = true;
-        if (mpLocalMapper) {
-            mpLocalMapper->RequestReset();
-            bLmIdle = mpLocalMapper->WaitForResetComplete();
-            if (!bLmIdle)
-                LOGD("System::CreateNewMap 等待 LM 退出 BA 超时，本轮跳过子地图逐出");
-        }
         // 找出最旧的非 id=0 地图并完整拆除
-        for (size_t i = 1; bLmIdle && i < mvpMaps.size(); ++i) {
+        for (size_t i = 1; i < mvpMaps.size(); ++i) {
             if (mvpMaps[i] && mvpMaps[i] != mpMap) {
                 LOGD("System::CreateNewMap 子地图数=%zu 达上限=%d，完整拆除旧地图 id=%lu",
                      mvpMaps.size(), MAX_SUBMAP_COUNT, mvpMaps[i]->mnId);
                 Map* pOldMap = mvpMaps[i];
                 mvpMaps.erase(mvpMaps.begin() + i);
+                mRetiredMaps.push_back(pOldMap); // clear 延后释放的对象仍由会话持有
                 RetireSubmap(pOldMap); // 跨图引用剥离、候选库摘除、全量释放
                 break;
             }
@@ -475,7 +454,7 @@ void System::CreateNewMap()
     LOGD("System::CreateNewMap 新地图 ID=%lu (旧地图保留为子地图，共 %zu 个)",
          pNewMap->mnId, mvpMaps.size());
 
-    SwitchToMap(pNewMap);
+    ActivateMap(pNewMap);
 
     // 将已加载地图点迁移到新地图，使后台重定位线程在新地图中仍可访问
     if(!savedLoadedMPs.empty()) {
@@ -511,11 +490,37 @@ void System::CreateNewMap()
     LOGD("System::CreateNewMap 完成");
 }
 
+void System::DrainMapWorkers()
+{
+    mpTracker->StopGlobalRelocThread();
+    mpLocalMapper->RequestReset();
+    mpLocalMapper->WaitForResetComplete();
+    mpLoopCloser->RequestReset();
+    mpLoopCloser->WaitForResetComplete();
+    PruneLoadedPoints();
+}
+
+void System::PruneLoadedPoints()
+{
+    // 回收站释放坏点前，移除点云渲染持有的非拥有指针。
+    mvpLoadedMapPoints.erase(std::remove_if(mvpLoadedMapPoints.begin(), mvpLoadedMapPoints.end(),
+        [](MapPoint* p) { return !p || p->isBad(); }), mvpLoadedMapPoints.end());
+}
+
 void System::SwitchToMap(Map* pMap)
 {
+    if (!pMap || mpMap == pMap || !mptLocalMapping || !mptLoopClosing) return;
+    DrainMapWorkers();
+    mpTracker->ClearRelocCacheForMapSwitch();
     // 切图前先把已加载地图点带到目标地图：重定位缓存与投影绑定都只读取当前地图的点集
     MigrateLoadedMapPoints(pMap);
+    ActivateMap(pMap);
+    mpTracker->StartGlobalRelocThread();
+    mpTracker->InvalidateRefCache();
+}
 
+void System::ActivateMap(Map* pMap)
+{
     mpMap = pMap;
     if(mpTracker) {
         mpTracker->SetMap(pMap);
@@ -532,7 +537,7 @@ void System::MigrateLoadedMapPoints(Map* pTarget)
 
     std::vector<std::pair<Map*, MapPoint*>> toMove;
     for(Map* pMap : mvpMaps) {
-        if(!pMap || pMap == pTarget) continue;
+        if(!pMap || pMap == pTarget || !pMap->GetLoadedMapMPCount()) continue;
         std::vector<MapPoint*> vpMPs = pMap->GetAllMapPoints();
         for(MapPoint* p : vpMPs) {
             if(p && !p->isBad() && p->mbFromLoadedMap) toMove.emplace_back(pMap, p);
@@ -549,9 +554,9 @@ void System::MigrateLoadedMapPoints(Map* pTarget)
     if(mpTracker) mpTracker->InvalidateRefCache();
 }
 
-mcv::Mat System::GetMapAlignedPose(const mcv::Mat &TcwSlam)
+mcv::Mat System::GetMapAlignedPose(const mcv::Mat &TcwSlam, mcv::Mat* localModel)
 {
-    return mpTracker ? mpTracker->GetMapAlignedPose(TcwSlam) : TcwSlam.clone();
+    return mpTracker ? mpTracker->GetMapAlignedPose(TcwSlam, localModel) : TcwSlam.clone();
 }
 
 int System::GetNumKeyFrames()
@@ -624,12 +629,7 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
         return false;
     }
 
-    // 2. 将地图特征点按时间线排序（mnId递增：从早期旧点到晚期新点）
-    std::sort(vpValidMPs.begin(), vpValidMPs.end(), [](MapPoint* a, MapPoint* b){
-        return a->mnId < b->mnId;
-    });
-
-    // 3. 检查特征点数量是否超过上限；若超出，从早期到晚期时间线裁剪，优先保留最新点
+    // GetAllMapPoints 按 MapPointSet 的 IdLess 顺序返回，过滤不改变顺序。检查特征点数量是否超过上限；若超出，从早期到晚期时间线裁剪，优先保留最新点
     size_t totalValidMPs = vpValidMPs.size();
     if(maxMapPoints > 0 && totalValidMPs > static_cast<size_t>(maxMapPoints)) {
         size_t numToPrune = totalValidMPs - static_cast<size_t>(maxMapPoints);
@@ -663,8 +663,9 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
         if(!pMP->HasDescriptor()) pMP->ComputeDistinctiveDescriptors();
         uint32_t id = static_cast<uint32_t>(pMP->mnId);
         ofs.write(reinterpret_cast<const char*>(&id), sizeof(id));
-        mcv::Point3f Pw;
-        pMP->GetWorldPos(Pw);
+        mcv::Point3f Pw, normal;
+        float rawMax, mind, maxd;
+        pMP->GetTrackingSnapshot(Pw, normal, rawMax, mind, maxd);
         float xyz[3] = {Pw.x, Pw.y, Pw.z};
         ofs.write(reinterpret_cast<const char*>(xyz), sizeof(xyz));
 
@@ -676,12 +677,8 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
             ofs.write(reinterpret_cast<const char*>(desc.ptr<uint8_t>(0)), dlen);
         }
         // 法向量和深度范围
-        mcv::Mat nrm = pMP->GetNormal();
-        float n3[3] = {0,0,1};
-        if(!nrm.empty()){ n3[0]=nrm.at<float>(0); n3[1]=nrm.at<float>(1); n3[2]=nrm.at<float>(2);}
+        float n3[3] = {normal.x, normal.y, normal.z};
         ofs.write(reinterpret_cast<const char*>(n3), sizeof(n3));
-        float mind = pMP->GetMinDistanceInvariance();
-        float maxd = pMP->GetMaxDistanceInvariance();
         ofs.write(reinterpret_cast<const char*>(&mind), sizeof(mind));
         ofs.write(reinterpret_cast<const char*>(&maxd), sizeof(maxd));
     }
@@ -779,16 +776,24 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
             LOGE("加载地图: 地图点 %u 的数据不完整", i);
             return false;
         }
+        float geometry[5];
+        std::memcpy(geometry, point.payload + point.descriptorLength, sizeof(geometry));
+        for (float x : point.xyz) if (!std::isfinite(x)) return false;
+        for (float x : geometry) if (!std::isfinite(x)) return false;
+        if (geometry[3] < 0 || geometry[4] < geometry[3]) return false;
         pointsWithDescriptor += (point.descriptorLength != 0);
     }
     ifs.close();
 
+    if (!mptLocalMapping || !mptLoopClosing) return false;
+    // 文件校验完成再停旧缓存构建，防止读取旧点的工作者覆盖新地图快照。
+    DrainMapWorkers();
     mvpLoadedMapPoints.reserve((bAppend ? mvpLoadedMapPoints.size() : 0) + storedPoints.size());
     if(!bAppend)
     {
         // 实时扫描点留在地图中。
         for(MapPoint* p : mpMap->GetAllMapPoints()) {
-            if(p && p->mbFromLoadedMap) mpMap->EraseMapPoint(p);
+            if(p && p->mbFromLoadedMap) p->SetBadFlag();
         }
 
         // 清除旧的重定位缓存，但不清除跟踪状态
@@ -814,7 +819,7 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
         float geometry[5];
         std::memcpy(geometry, point.payload + point.descriptorLength, sizeof(geometry));
         const mcv::Mat nrm(3, 1, MCV_32F, geometry);
-        pMP->SetNormalAndDepth(nrm, geometry[3], geometry[4]);
+        pMP->RestoreDistanceWindow(nrm, geometry[3], geometry[4]);
 
         // 新载入地图点的初始发现比例设为 1。
         const int initialObservations = point.descriptorLength != 0 ? LOADED_MP_INIT_VISIBLE : LOADED_MP_INIT_VISIBLE_NO_DESC;
@@ -831,13 +836,13 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
 
     // 标记重建参考缓存
     if(mpTracker){
+        mpTracker->StartGlobalRelocThread();
         mpTracker->InvalidateRefCache();
         LOGD("加载地图: 参考缓存已标记重建");
     }
 
     // 确保仍处于SLAM建图模式（不是仅定位），继续正常扫描与建图
     if(mpTracker) mpTracker->InformOnlyTracking(false);
-    if(mpLocalMapper) mpLocalMapper->ReleaseAll();
 
     LOGD("加载地图: 完成 KF=%lu MP=%lu",
          mpMap->KeyFramesInMap(), mpMap->MapPointsInMap());

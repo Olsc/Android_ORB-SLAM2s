@@ -583,8 +583,7 @@ void ORBextractor::InitLUT() {
             const float x = (float)pattern[i].x;
             const float y = (float)pattern[i].y;
 
-            // 预计算旋转后的坐标偏移
-            // 原始公式: x' = x*a - y*b, y' = x*b + y*a
+            // 预计算旋转后的坐标偏移，原始公式: x' = x*a - y*b, y' = x*b + y*a
             descriptorOffsetLUT[angle][i].dy = mcv::Round(x * b + y * a);
             descriptorOffsetLUT[angle][i].dx = mcv::Round(x * a - y * b);
             s_DescMaxAbsOffset = std::max(s_DescMaxAbsOffset, std::max(std::abs(descriptorOffsetLUT[angle][i].dy),
@@ -913,8 +912,7 @@ vector<mcv::KeyPoint> ORBextractor::DistributeOctTree(const vector<mcv::KeyPoint
                 vPrevSizeAndNode = vSizeAndNode;
                 vSizeAndNode.clear();
 
-                // 只按点数稳定排序：点数相同的节点按生成顺序分裂，结果与内存地址无关
-                // 先反转再稳定排序，下方循环从尾部向前遍历
+                // 只按点数稳定排序：点数相同的节点按生成顺序分裂，结果与内存地址无关，先反转再稳定排序，下方循环从尾部向前遍历
                 std::reverse(vPrevSizeAndNode.begin(), vPrevSizeAndNode.end());
                 std::stable_sort(vPrevSizeAndNode.begin(), vPrevSizeAndNode.end(),
                                  [](const std::pair<int,int>& a, const std::pair<int,int>& b){ return a.first < b.first; });
@@ -1003,7 +1001,6 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
         const int wCell = ceil(width/nCols);
         const int hCell = ceil(height/nRows);
 
-        // 分箱函数：x_rel/y_rel（相对 minBorder）到格列/格行
         const uint32_t inv_wCell_q16 = (uint32_t)std::round(65536.0f * (1.0f / (float)wCell));
         const uint32_t inv_hCell_q16 = (uint32_t)std::round(65536.0f * (1.0f / (float)hCell));
         auto colOf = [&](int x_rel) {
@@ -1015,8 +1012,7 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
             return r >= nRows ? nRows - 1 : r;
         };
 
-        // 1. 全层用 iniThFAST 检测强角点。FAST 得分与阈值无关，得分 >= iniThFAST 的点只会被同样 >= iniThFAST 的邻点抑制，
-        //    所以结果等于"阈值 minThFAST 全层检测后取响应 >= iniThFAST 的点"
+        // 1. 全层用 iniThFAST 检测强角点。FAST 得分与阈值无关，得分 >= iniThFAST 的点只会被同样 >= iniThFAST 的邻点抑制，所以结果等于"阈值 minThFAST 全层检测后取响应 >= iniThFAST 的点"
         const mcv::Mat& levelImg = mvImagePyramid[level];
         static thread_local vector<mcv::KeyPoint> vAllKeys;
         vAllKeys.clear();
@@ -1079,16 +1075,32 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
             }
         }
 
-        // 各格在 x_rel/y_rel 上覆盖的像素范围（由分箱函数逐像素求得，弱角点回退时按此取 ROI）
-        static thread_local std::vector<int> colMin, colMax, rowMin, rowMax;
-        colMin.assign(nCols, INT_MAX); colMax.assign(nCols, -1);
-        rowMin.assign(nRows, INT_MAX); rowMax.assign(nRows, -1);
-        const int widthI = maxBorderX - minBorderX, heightI = maxBorderY - minBorderY;
-        for (int x = 0; x < widthI; ++x) { const int c = colOf(x); colMin[c] = std::min(colMin[c], x); colMax[c] = std::max(colMax[c], x); }
-        for (int y = 0; y < heightI; ++y) { const int r = rowOf(y); rowMin[r] = std::min(rowMin[r], y); rowMax[r] = std::max(rowMax[r], y); }
+        // 按 (长度, 格数, 步长) 缓存各格覆盖范围，首次遇到该尺寸时扫描生成。
+        struct AxisBounds { int length=0, cells=0, step=0; uint32_t inv=0; vector<int> lo, hi; };
+        static thread_local vector<AxisBounds> colBoundsCache, rowBoundsCache;
+        auto boundsFor = [](vector<AxisBounds>& cache, int length, int cells, int step) -> const AxisBounds* {
+            for (const auto& e : cache)
+                if (e.length==length && e.cells==cells && e.step==step) return &e;
+            cache.emplace_back();
+            AxisBounds& e = cache.back();
+            e.length=length; e.cells=cells; e.step=step;
+            e.inv=(uint32_t)std::round(65536.0f * (1.0f / (float)step));
+            e.lo.assign(cells, INT_MAX);
+            e.hi.assign(cells, -1);
+            for (int x = 0; x < length; ++x) {
+                int c = (int)(((uint32_t)x * e.inv) >> 16);
+                if (c >= cells) c = cells - 1;
+                e.lo[c] = std::min(e.lo[c], x);
+                e.hi[c] = std::max(e.hi[c], x);
+            }
+            return &e;
+        };
+        const AxisBounds* cb = boundsFor(colBoundsCache, maxBorderX-minBorderX, nCols, wCell);
+        const AxisBounds* rb = boundsFor(rowBoundsCache, maxBorderY-minBorderY, nRows, hCell);
+        const vector<int>& colMin = cb->lo; const vector<int>& colMax = cb->hi;
+        const vector<int>& rowMin = rb->lo; const vector<int>& rowMax = rb->hi;
 
-        // 保留强角点，对同一行连续无强角点的格子合并 ROI，以 minThFAST 重检。
-        // ROI 四周补 4 像素，覆盖 FAST 圆周与非极大值抑制邻域。
+        // 保留强角点，对同一行连续无强角点的格子合并 ROI，以 minThFAST 重检。ROI 四周补 4 像素，覆盖 FAST 圆周与非极大值抑制邻域。
         static thread_local vector<mcv::KeyPoint> vWeakKeys;
         static thread_local std::vector<int> weakRunCell, weakRunOffsets, weakRunOrder;
         for(int cellIdx = 0; cellIdx < nCells; )
@@ -1260,125 +1272,51 @@ void ORBextractor::operator()( const Mat& _image, const Mat& _mask, vector<KeyPo
     }
 }
 
-// sigma = 2 的七点定点核为 [36, 67, 98, 110, 98, 67, 36] / 512，累加峰值为 130560。
-// 常量乘法用移位和加减实现，结果右移 9 位归一化。
-inline static int mul36(int x) { return (x << 5) + (x << 2); }
-inline static int mul67(int x) { return (x << 6) + (x << 1) + x; }
-inline static int mul98(int x) { return (x << 6) + (x << 5) + (x << 1); }
-inline static int mul110(int x) { return (x << 7) - (x << 4) - (x << 1); }
-
-// 在 ROI 内执行水平和垂直定点高斯卷积，以 (val + 256) >> 9 舍入。
-// ROI 距图像边缘不足 3 像素时计算整图，边界按对称折叠处理。
-static void FastIntegerGaussianBlur7x7(const mcv::Mat& srcPadded, mcv::Mat& dstPadded, mcv::Rect roi)
+// [36,67,98,110,98,67,36]，每趟单独舍入。先对分子取整除 2，仅 67 的乘积有余数。最大中间值 255*256+128，适合 16 位向量化。
+static inline uint8_t Gaussian7(uint16_t outer, uint16_t middle, uint16_t inner, uint16_t center)
 {
-    const int rows = srcPadded.rows;
-    const int cols = srcPadded.cols;
-    if (roi.x < 3 || roi.y < 3 || roi.x + roi.width > cols - 3 || roi.y + roi.height > rows - 3)
-        roi = mcv::Rect(0, 0, cols, rows);
-    const int cx0 = roi.x, cx1 = roi.x + roi.width;
-    const int ry0 = roi.y, ry1 = roi.y + roi.height;
-    // 垂直趟需要 roi 上下各 3 行的水平趟结果
-    const int hy0 = std::max(0, ry0 - 3), hy1 = std::min(rows, ry1 + 3);
+    const uint16_t sum = 18*outer + 33*middle + (middle >> 1) + 49*inner + 55*center + 128;
+    return sum >> 8;
+}
 
-    // 线程局部平坦缓存区：水平趟输出恒在 [0,255]，用 uint8 存储
-    static thread_local std::vector<uint8_t> tempBuf;
-    if (tempBuf.size() < (size_t)(rows * cols)) {
-        tempBuf.resize(rows * cols);
-    }
+static void FastIntegerGaussianBlur7x7(const mcv::Mat& src, mcv::Mat& dst, mcv::Rect roi)
+{
+    const int w = src.cols, h = src.rows;
+    if (w <= 0 || h <= 0) return;
+    if (roi.x < 3 || roi.y < 3 || roi.x + roi.width > w-3 || roi.y + roi.height > h-3)
+        roi = mcv::Rect(0, 0, w, h);
+    const int left = roi.x, right = left + roi.width;
+    auto reflect101 = [](int i, int n) {
+        if (n == 1) return 0;
+        while (i < 0 || i >= n) i = i < 0 ? -i : 2*(n-1)-i;
+        return i;
+    };
 
-    // 1. 水平平滑方向 (Horizontal Pass)
-    for (int r = hy0; r < hy1; ++r) {
-        const uchar* srcRow = srcPadded.ptr<uchar>(r);
-        uint8_t* tempRow = &tempBuf[r * cols];
-        // 边界内像素 (3 到 cols-4)，对称折叠 x[c-h]+x[c+h] 后加权
-        const int cIn0 = std::max(cx0, 3), cIn1 = std::min(cx1, cols - 3);
-        for (int c = cIn0; c < cIn1; ++c) {
-            int val = mul36(srcRow[c-3] + srcRow[c+3]) + mul67(srcRow[c-2] + srcRow[c+2]) +
-                      mul98(srcRow[c-1] + srcRow[c+1]) + mul110(srcRow[c]);
-            tempRow[c] = (val + 256) >> 9;
+    // 生成下一行前消费当前七行，省去整幅中间图的写回与重读。
+    static thread_local std::vector<uint8_t> scratch;
+    if (scratch.size() < size_t(w)*7) scratch.resize(size_t(w)*7);
+    auto line = [&](int r) { return scratch.data() + size_t(r % 7)*w; };
+    int next = std::max(0, roi.y-3);
+    for (int y = roi.y; y < roi.y+roi.height; ++y) {
+        for (; next <= std::min(y+3,h-1); ++next) {
+            const uchar* in = src.ptr<uchar>(next);
+            uint8_t* __restrict out = line(next);
+            auto border = [&](int x) {
+                auto pairSum = [&](int k) { return in[reflect101(x-k,w)] + in[reflect101(x+k,w)]; };
+                out[x] = Gaussian7(pairSum(3),pairSum(2),pairSum(1),in[x]);
+            };
+            for (int x=left; x<std::min(3,right); ++x) border(x);
+            for (int x=std::max(left,3); x<std::min(right,w-3); ++x)
+                out[x] = Gaussian7(in[x-3]+in[x+3],in[x-2]+in[x+2],in[x-1]+in[x+1],in[x]);
+            for (int x=std::max(left,w-3); x<right; ++x) border(x);
         }
-        // 左边界处理 (c < 3)
-        for (int c = cx0; c < 3; ++c) {
-            int val = 0;
-            for (int k = -3; k <= 3; ++k) {
-                int colIdx = std::abs(c + k);
-                if (colIdx >= cols) colIdx = 2 * cols - 1 - colIdx;
-                int absK = std::abs(k);
-                int coeff = (absK == 0) ? mul110(srcRow[colIdx]) : ((absK == 1) ? mul98(srcRow[colIdx]) : ((absK == 2) ? mul67(srcRow[colIdx]) : mul36(srcRow[colIdx])));
-                val += coeff;
-            }
-            tempRow[c] = (val + 256) >> 9;
-        }
-        // 右边界处理 (c >= cols - 3)
-        for (int c = std::max(cols - 3, cx0); c < cx1; ++c) {
-            int val = 0;
-            for (int k = -3; k <= 3; ++k) {
-                int colIdx = c + k;
-                if (colIdx >= cols) colIdx = 2 * (cols - 1) - colIdx;
-                if (colIdx < 0) colIdx = -colIdx;
-                int absK = std::abs(k);
-                int coeff = (absK == 0) ? mul110(srcRow[colIdx]) : ((absK == 1) ? mul98(srcRow[colIdx]) : ((absK == 2) ? mul67(srcRow[colIdx]) : mul36(srcRow[colIdx])));
-                val += coeff;
-            }
-            tempRow[c] = (val + 256) >> 9;
-        }
-    }
-
-    // 2. 垂直平滑方向 (Vertical Pass)
-    const int rIn0 = std::max(ry0, 3), rIn1 = std::min(ry1, rows - 3);
-    for (int r = rIn0; r < rIn1; ++r) {
-        uchar* dstRow = dstPadded.ptr<uchar>(r);
-        const uint8_t* tempRowM3 = &tempBuf[(r - 3) * cols];
-        const uint8_t* tempRowM2 = &tempBuf[(r - 2) * cols];
-        const uint8_t* tempRowM1 = &tempBuf[(r - 1) * cols];
-        const uint8_t* tempRow0  = &tempBuf[r * cols];
-        const uint8_t* tempRowP1 = &tempBuf[(r + 1) * cols];
-        const uint8_t* tempRowP2 = &tempBuf[(r + 2) * cols];
-        const uint8_t* tempRowP3 = &tempBuf[(r + 3) * cols];
-
-        for (int c = cx0; c < cx1; ++c) {
-            // 垂直方向同样对称折叠
-            int val = mul36(tempRowM3[c] + tempRowP3[c]) + mul67(tempRowM2[c] + tempRowP2[c]) +
-                      mul98(tempRowM1[c] + tempRowP1[c]) + mul110(tempRow0[c]);
-            int pix = (val + 256) >> 9;
-            dstRow[c] = (uchar)(pix > 255 ? 255 : (pix < 0 ? 0 : pix));
-        }
-    }
-    // 上下边界处理 (r < 3 || r >= rows - 3)
-    for (int r = ry0; r < 3; ++r) {
-        uchar* dstRow = dstPadded.ptr<uchar>(r);
-        for (int c = cx0; c < cx1; ++c) {
-            int val = 0;
-            for (int k = -3; k <= 3; ++k) {
-                int rowIdx = std::abs(r + k);
-                if (rowIdx >= rows) rowIdx = 2 * rows - 1 - rowIdx;
-                const int absK = std::abs(k);
-                val += (absK == 0) ? mul110(tempBuf[rowIdx * cols + c])
-                                   : ((absK == 1) ? mul98(tempBuf[rowIdx * cols + c])
-                                                  : ((absK == 2) ? mul67(tempBuf[rowIdx * cols + c])
-                                                                 : mul36(tempBuf[rowIdx * cols + c])));
-            }
-            int pix = (val + 256) >> 9;
-            dstRow[c] = (uchar)(pix > 255 ? 255 : (pix < 0 ? 0 : pix));
-        }
-    }
-    for (int r = std::max(rows - 3, ry0); r < ry1; ++r) {
-        uchar* dstRow = dstPadded.ptr<uchar>(r);
-        for (int c = cx0; c < cx1; ++c) {
-            int val = 0;
-            for (int k = -3; k <= 3; ++k) {
-                int rowIdx = r + k;
-                if (rowIdx >= rows) rowIdx = 2 * (rows - 1) - rowIdx;
-                if (rowIdx < 0) rowIdx = -rowIdx;
-                const int absK = std::abs(k);
-                val += (absK == 0) ? mul110(tempBuf[rowIdx * cols + c])
-                                   : ((absK == 1) ? mul98(tempBuf[rowIdx * cols + c])
-                                                  : ((absK == 2) ? mul67(tempBuf[rowIdx * cols + c])
-                                                                 : mul36(tempBuf[rowIdx * cols + c])));
-            }
-            int pix = (val + 256) >> 9;
-            dstRow[c] = (uchar)(pix > 255 ? 255 : (pix < 0 ? 0 : pix));
-        }
+        const auto *a = line(reflect101(y-3,h)), *b = line(reflect101(y-2,h)),
+                   *c = line(reflect101(y-1,h)), *d = line(y),
+                   *e = line(reflect101(y+1,h)), *f = line(reflect101(y+2,h)),
+                   *g = line(reflect101(y+3,h));
+        uchar* __restrict out = dst.ptr<uchar>(y);
+        for (int x=left; x<right; ++x)
+            out[x] = Gaussian7(a[x]+g[x],b[x]+f[x],c[x]+e[x],d[x]);
     }
 }
 

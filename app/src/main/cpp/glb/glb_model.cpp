@@ -347,8 +347,7 @@ void GlbModel::destroyGL() {
 }
 
 void GlbModel::onContextLost() {
-    // EGL Context 重建后旧 VBO/IBO/纹理名全部失效：只丢弃本地记录，不做 GL 调用。
-    // 下一次 uploadGL() 会重新创建并上传。
+    // EGL Context 重建后旧 VBO/IBO/纹理名全部失效：只丢弃本地记录，不做 GL 调用。下一次 uploadGL() 会重新创建并上传。
     for (auto& prim : mPrimitives) {
         prim.vbo = 0;
         prim.ibo = 0;

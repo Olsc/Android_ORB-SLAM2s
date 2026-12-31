@@ -481,51 +481,31 @@ namespace srrg_hbst {
       }
     }
 
-    // ds 此樹上的直接匹配函數
+    const Matchable* matchBest(const Matchable& query_, uint32_t& distance_best_) const {
+      const Node* node = _root;
+      while (node && node->has_leafs) {
+        node = query_.descriptor[node->index_split_bit] ? node->right : node->left;
+      }
+      if (!node) return nullptr;
+
+      const Matchable* best = nullptr;
+      for (const Matchable* reference : node->matchables) {
+        const uint32_t distance = query_.distance(reference);
+        if (distance < distance_best_) {
+          best = reference;
+          distance_best_ = distance;
+        }
+      }
+      return best;
+    }
+
     void match(const MatchableVector& matchables_query_,
                MatchVector& matches_,
                const uint32_t& maximum_distance_ = 25) const {
-      if (matchables_query_.empty()) {
-        return;
-      }
-
-      // ds 對每個描述子
-      for (const Matchable* matchable_query : matchables_query_) {
-        // ds 遍歷樹以查找此描述子
-        const Node* node_current = _root;
-        while (node_current) {
-          // ds 若此節點有葉子（可分裂）
-          if (node_current->has_leafs) {
-            // ds 檢查分裂位並深入
-            if (matchable_query->descriptor[node_current->index_split_bit]) {
-              node_current = node_current->right;
-            } else {
-              node_current = node_current->left;
-            }
-          } else {
-            // ds 當前最佳匹配（若無則為 nullptr）
-            const Matchable* matchable_reference_best = nullptr;
-            uint32_t distance_best                    = maximum_distance_;
-
-            // ds 檢查此節點中的當前描述子並退出
-            for (const Matchable* matchable_reference : node_current->matchables) {
-              const uint32_t& distance = matchable_query->distance(matchable_reference);
-              if (distance < distance_best) {
-                matchable_reference_best = matchable_reference;
-                distance_best            = distance;
-              }
-            }
-
-            // ds 若找到匹配
-            if (matchable_reference_best) {
-              matches_.push_back(Match(matchable_query,
-                                       matchable_reference_best,
-                                       matchable_query->singleObject(),
-                                       matchable_reference_best->singleObject(),
-                                       distance_best));
-            }
-            break;
-          }
+      for (const Matchable* query : matchables_query_) {
+        uint32_t distance = maximum_distance_;
+        if (const Matchable* best = matchBest(*query, distance)) {
+          matches_.push_back(Match(query, best, query->singleObject(), best->singleObject(), distance));
         }
       }
     }

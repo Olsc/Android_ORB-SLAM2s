@@ -139,6 +139,9 @@ final class SharedMemoryBuffer {
     }
 
     static int requiredSize(int width, int height) {
+        // 与 nativeAttachFrameBuffer 同步，两个 Y 槽后的点云须按 float 对齐。
+        if (width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+                ((width * height) & 1) != 0) return 0;
         return HEADER_SIZE + 2 * width * height + POINT_CLOUD_MAX_BYTES;
     }
 
@@ -151,7 +154,8 @@ final class SharedMemoryBuffer {
     }
 
     boolean initHeader(int width, int height) {
-        if (isUnavailable()) return false;
+        int required = requiredSize(width, height);
+        if (isUnavailable() || required == 0 || required > bufferSize) return false;
         frameW = width;
         frameH = height;
         writeInt(0, HEADER_MAGIC);
@@ -237,12 +241,20 @@ final class SharedMemoryBuffer {
 
     // 读取点云(每点 7 floats)，用前后序号做乐观校验，两次不一致返回 0
     int readPointCloud(float[] out, int maxFloats) {
+        return readPointCloud(out, maxFloats, false, 0);
+    }
+
+    int readPointCloud(float[] out, int maxFloats, boolean matchVersion, int expected) {
         if (out == null || out.length == 0) return 0;
         synchronized (readLock) {
             final boolean mapped = mappedFloatView != null;
             if (!mapped && memoryFile == null) return 0;
             for (int attempt = 0; attempt < 2; attempt++) {
+                final int version = readInt(OFF_MVP_SEQ);
+                if ((version & 1) != 0) continue;
+                fullFence();
                 final int seq1 = readInt(OFF_POINT_CLOUD_SEQ);
+                if (matchVersion && seq1 != expected) return 0;
                 final int bytes = readInt(OFF_POINT_CLOUD_BYTES);
                 if (bytes <= 0 || bytes > POINT_CLOUD_MAX_BYTES) return 0;
                 final int floats = Math.min(bytes / 4, Math.min(maxFloats, out.length));
@@ -265,14 +277,14 @@ final class SharedMemoryBuffer {
                     }
                 }
                 fullFence();
-                if (seq1 == readInt(OFF_POINT_CLOUD_SEQ)) return floats;
+                if (seq1 == readInt(OFF_POINT_CLOUD_SEQ) && version == readInt(OFF_MVP_SEQ)) return floats;
             }
             // 连续两次都被服务端重写打断：本帧放弃，等下一次点云序号变化再读
             return 0;
         }
     }
 
-    // 读状态字段(调用方已持 readLock)，frameId 取 SLAM_DONE_SEQ，可能比快照领先一帧
+    // 读状态字段(调用方已持 readLock)，frameId 与位姿在同一发布窗口内读取
     private static void readStatus(ByteBuffer header, int[] outStatus, boolean includePointCloud) {
         outStatus[STATUS_TRACKING] = header.getInt(OFF_TRACKING_STATE);
         outStatus[STATUS_DRAWABLE] = header.getInt(OFF_DRAW_FLAG);
@@ -283,9 +295,7 @@ final class SharedMemoryBuffer {
 
     // 返回 Y 缓冲的直接切片供零拷贝写入；API 27 以下无映射时返回 null。
     ByteBuffer sliceFrame(int bufIndex, int width, int height) {
-        if (mappedBuffer == null) return null;
-        frameW = width;
-        frameH = height;
+        if (mappedBuffer == null || width != frameW || height != frameH || (bufIndex & ~1) != 0) return null;
         final int offset = yOffset(bufIndex);
         final int length = width * height;
         if (offset < 0 || length <= 0 || offset + length > bufferSize) return null;
@@ -298,10 +308,9 @@ final class SharedMemoryBuffer {
     // 把一帧灰度拷入第 bufIndex 个 Y 缓冲。
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     boolean writeFrame(byte[] gray, int bufIndex, int width, int height) {
-        if (isUnavailable() || gray == null) return false;
-        frameW = width;
-        frameH = height;
-        final int count = Math.min(width * height, gray.length);
+        if (isUnavailable() || gray == null || width != frameW || height != frameH ||
+                (bufIndex & ~1) != 0 || gray.length < width * height) return false;
+        final int count = width * height;
         if (mappedBuffer != null) {
             mappedBuffer.position(yOffset(bufIndex));
             mappedBuffer.put(gray, 0, count);

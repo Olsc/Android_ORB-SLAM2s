@@ -33,17 +33,48 @@
  */
 
 #include "Config.h"
+#include "Common.h"
 #include "KeyFrame.h"
 #include "KeyFrameDatabase.h"
 #include <mutex>
+#include <numeric>
+#include <unordered_set>
 
 using namespace std;
 
 namespace ORB_SLAM2
 {
 
+namespace
+{
+void AddDescriptors(HBSTTree& tree, unsigned long id, const mcv::Mat& descriptors)
+{
+    std::vector<size_t> objects(descriptors.rows);
+    std::iota(objects.begin(), objects.end(), size_t{0});
+    tree.add(HBSTTree::getMatchables(descriptors, objects, id));
+}
+}
+
+KeyFrameDatabase::~KeyFrameDatabase()
+{
+    StopMaintenance();
+}
+
+void KeyFrameDatabase::StopMaintenance()
+{
+    {
+        lock_guard<mutex> lock(mMutex);
+        mbStopRebuild.store(true, std::memory_order_relaxed);
+        mbRebuildPending = false;
+    }
+    mCvRebuild.notify_one();
+    if (mRebuildThread.joinable())
+        mRebuildThread.join();
+}
+
 KeyFrameDatabase::KeyFrameDatabase ():
-    mpTree(new HBSTTree()), mnErasedCount(0)
+    mpTree(new HBSTTree()), mnErasedCount(0),
+    mRebuildThread(&KeyFrameDatabase::RebuildLoop, this)
 {
 }
 
@@ -54,13 +85,11 @@ void KeyFrameDatabase::add(KeyFrame *pKF)
     // 描述子为空或行数不足时跳过，保证下标不越界
     if (pKF->mDescriptors.empty() || pKF->N <= 0 || pKF->N > pKF->mDescriptors.rows) return;
 
-    std::vector<size_t> objects(pKF->N);
-    for(int i=0; i<pKF->N; i++) objects[i] = i;
-
-    HBSTTree::MatchableVector matchables = HBSTTree::getMatchables(pKF->mDescriptors, objects, pKF->mnId);
-    mpTree->add(matchables);
+    AddDescriptors(*mpTree, pKF->mnId, pKF->mDescriptors.rowRange(0, pKF->N));
 
     mhmKeyFrames[pKF->mnId] = pKF;
+    if (mbRebuilding)
+        mvRebuildAdditions.push_back(pKF->mnId);
 }
 
 void KeyFrameDatabase::erase(KeyFrame* pKF)
@@ -69,21 +98,19 @@ void KeyFrameDatabase::erase(KeyFrame* pKF)
         unique_lock<mutex> lock(mMutex);
         if (mhmKeyFrames.erase(pKF->mnId) > 0) {
             mnErasedCount++;
-            if (mnErasedCount >= KFD_REBUILD_ERASE_TH) {
+            if (mnErasedCount >= KFD_REBUILD_ERASE_TH && !mbStopRebuild.load()) {
                 mnErasedCount = 0;
-                mbRebuildPending.store(true, std::memory_order_release);
+                mbRebuildPending = true;
+                mCvRebuild.notify_one();
             }
         }
     }
 }
 
-void KeyFrameDatabase::RebuildIfPending()
+bool KeyFrameDatabase::IsIdle()
 {
-    if (mbRebuildPending.load(std::memory_order_acquire)) {
-        if (mbRebuildPending.exchange(false, std::memory_order_acq_rel)) {
-            rebuild();
-        }
-    }
+    lock_guard<mutex> lock(mMutex);
+    return !mbRebuildPending && !mbRebuilding;
 }
 
 void KeyFrameDatabase::clear()
@@ -93,7 +120,8 @@ void KeyFrameDatabase::clear()
     mhmKeyFrames.clear();
     mnErasedCount = 0;
     ++mnClearGeneration;
-    mbRebuildPending.store(false, std::memory_order_release); // 清空后无需重建
+    mbRebuildPending = false;
+    mvRebuildAdditions.clear();
 }
 
 vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float minScore)
@@ -102,8 +130,6 @@ vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float mi
     list<pair<float,KeyFrame*> > lScoreAndMatch;
 
     {
-        unique_lock<mutex> lock(mMutex);
-
         if (pKF->mDescriptors.empty()) return vector<KeyFrame*>();
 
         // 使用瞬时 query matchables，而非 pKF->GetHBSTTree()；本函数对每个关键帧都会调用一次。
@@ -114,9 +140,8 @@ vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float mi
 
         // 只需要每个关键帧的匹配数，用计数遍历代替构造匹配向量（按 id 升序，顺序与内存地址无关）
         std::vector<std::pair<uint64_t, uint32_t>> matchCounts;
+        unique_lock<mutex> lock(mMutex);
         mpTree->matchCount(query_matchables, matchCounts, KFD_HBST_MATCH_LIMIT);
-
-        for (auto m : query_matchables) delete m;
 
         for (const auto& match_pair : matchCounts) {
             long unsigned int id = match_pair.first;
@@ -139,6 +164,8 @@ vector<KeyFrame*> KeyFrameDatabase::DetectLoopCandidates(KeyFrame* pKF, float mi
                 lScoreAndMatch.push_back(make_pair(score, pKFi));
             }
         }
+        lock.unlock();
+        for (auto m : query_matchables) delete m;
     }
 
     if(lScoreAndMatch.empty())
@@ -201,8 +228,6 @@ vector<KeyFrame*> KeyFrameDatabase::DetectRelocalizationCandidates(Frame *F)
     list<pair<float,KeyFrame*> > lScoreAndMatch;
 
     {
-        unique_lock<mutex> lock(mMutex);
-
         if (F->mDescriptors.empty()) return vector<KeyFrame*>();
 
         // 复用帧自身缓存的 HBST 树（重定位路径上已由 SearchByHBST 构建）；matchables 归树所有，调用方不得 delete
@@ -210,6 +235,7 @@ vector<KeyFrame*> KeyFrameDatabase::DetectRelocalizationCandidates(Frame *F)
         if (!treeQuery) return vector<KeyFrame*>();
 
         std::vector<std::pair<uint64_t, uint32_t>> matchCounts;
+        unique_lock<mutex> lock(mMutex);
         mpTree->matchCount(treeQuery->matchables(), matchCounts, KFD_HBST_MATCH_LIMIT);
 
         for (const auto& match_pair : matchCounts) {
@@ -288,50 +314,67 @@ vector<KeyFrame*> KeyFrameDatabase::DetectRelocalizationCandidates(Frame *F)
     return vpRelocCandidates;
 }
 
-void KeyFrameDatabase::rebuild()
+void KeyFrameDatabase::RebuildLoop()
 {
-    // 1. 在锁内获取当前活动关键帧快照
-    std::vector<KeyFrame*> vpKFs;
-    unsigned long generation = 0;
+    SetCurrentThreadNice(SLAM_NICE_WORKER);
+    unique_lock<mutex> lock(mMutex);
+    for (;;) {
+        mCvRebuild.wait(lock, [this] { return mbRebuildPending || mbStopRebuild.load(); });
+        if (mbStopRebuild.load()) return;
+        mbRebuildPending = false;
+        mbRebuilding = true;
+        const auto generation = mnClearGeneration.load();
+        lock.unlock();
+        Rebuild(generation);
+        lock.lock();
+        mbRebuilding = false;
+        mvRebuildAdditions.clear();
+    }
+}
+
+void KeyFrameDatabase::Rebuild(unsigned long generation)
+{
+    const auto cancelled = [this, generation] {
+        return mbStopRebuild.load(std::memory_order_relaxed) ||
+               mnClearGeneration.load(std::memory_order_relaxed) != generation;
+    };
+    std::unique_ptr<HBSTTree> candidate(new HBSTTree());
+    std::vector<std::pair<unsigned long, mcv::Mat>> batch;
+    std::unordered_set<unsigned long> copied;
+    const auto snapshot = [&](unsigned long id, const KeyFrame& frame) {
+        if (copied.insert(id).second)
+            batch.emplace_back(id, frame.mDescriptors.rowRange(0, frame.N));
+    };
     {
-        unique_lock<mutex> lock(mMutex);
-        generation = mnClearGeneration;
-        vpKFs.reserve(mhmKeyFrames.size());
-        for (auto& pair : mhmKeyFrames) {
-            if (pair.second && !pair.second->isBad())
-                vpKFs.push_back(pair.second);
-        }
+        lock_guard<mutex> lock(mMutex);
+        if (cancelled()) return;
+        batch.reserve(mhmKeyFrames.size());
+        // 只持有不可变描述子，不让整理线程延长地图或关键帧的生命周期。
+        for (const auto& entry : mhmKeyFrames)
+            snapshot(entry.first, *entry.second);
     }
 
-    // 2. 在锁外无锁构建新树
-    HBSTTree* pNewTree = new HBSTTree();
-    for (KeyFrame* pKF : vpKFs) {
-        if (!pKF || pKF->isBad() || pKF->mDescriptors.empty()) continue;
-        if (pKF->N <= 0 || pKF->N > pKF->mDescriptors.rows) continue;
-
-        std::vector<size_t> objects(pKF->N);
-        for(int i = 0; i < pKF->N; i++) objects[i] = i;
-
-        HBSTTree::MatchableVector matchables = HBSTTree::getMatchables(pKF->mDescriptors, objects, pKF->mnId);
-        pNewTree->add(matchables);
-    }
-
-    // 3. 仅在替换树指针的瞬间持锁，旧树在锁外释放；期间库已被清空时新树作废
-    HBSTTree* pOldTree = nullptr;
-    {
-        unique_lock<mutex> lock(mMutex);
-        if (generation != mnClearGeneration)
-        {
-            pOldTree = pNewTree;
+    for (;;) {
+        for (const auto& entry : batch) {
+            if (cancelled()) return;
+            AddDescriptors(*candidate, entry.first, entry.second);
         }
-        else
-        {
-            pOldTree = mpTree;
-            mpTree = pNewTree;
-        }
-    }
+        batch.clear();
 
-    delete pOldTree;
+        lock_guard<mutex> lock(mMutex);
+        if (cancelled()) return;
+        if (mvRebuildAdditions.empty()) {
+            // 仍用活动关键帧表过滤已删除的 ID。旧树在锁外由整理线程释放。
+            mpTree.swap(candidate);
+            return;
+        }
+        for (const auto id : mvRebuildAdditions) {
+            const auto entry = mhmKeyFrames.find(id);
+            if (entry != mhmKeyFrames.end())
+                snapshot(id, *entry->second);
+        }
+        mvRebuildAdditions.clear();
+    }
 }
 
 } // namespace ORB_SLAM2

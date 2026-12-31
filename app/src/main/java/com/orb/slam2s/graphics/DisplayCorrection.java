@@ -19,8 +19,7 @@ import android.opengl.Matrix;
 
 import androidx.annotation.NonNull;
 
-// 显示层几何矫正：把 SLAM 使用的原始相机像素坐标系映射到屏幕显示坐标系。
-// 仅用于预览位图、点云与 AR 绘制，不参与 SLAM 计算，也不改变地图坐标系与 MenthaAR 输出。
+// 显示层几何矫正：把 SLAM 使用的原始相机像素坐标系映射到屏幕显示坐标系。仅用于预览位图、点云与 AR 绘制，不参与 SLAM 计算，也不改变地图坐标系与 MenthaAR 输出。
 public final class DisplayCorrection {
 
     public final int rawWidth;
@@ -64,8 +63,7 @@ public final class DisplayCorrection {
         this.displayHeight = swap ? rawWidth : rawHeight;
         this.flipWinding = (mirrorH != mirrorV);
 
-        // 原始像素到显示像素的线性映射（未镜像）：
-        // 旋转 0:(x,y) 90:(rawH-1-y,x) 180:(rawW-1-x,rawH-1-y) 270:(y,rawW-1-x)
+        // 原始像素到显示像素的线性映射（未镜像）：旋转 0:(x,y) 90:(rawH-1-y,x) 180:(rawW-1-x,rawH-1-y) 270:(y,rawW-1-x)
         int lax, lay, lcx, lbx, lby, lcy;
         switch (this.rotationDegrees) {
             case 90:

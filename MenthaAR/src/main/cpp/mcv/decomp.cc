@@ -17,8 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// 本文件须以 -ffp-contract=off 编译。其中旋转向量转换与去畸变迭代的公式移植自 OpenCV
-// （Apache-2.0，Copyright (C) 2000-2022, Intel Corporation, Willow Garage Inc., Itseez Inc. and OpenCV Foundation）
+// 本文件须以 -ffp-contract=off 编译。其中旋转向量转换与去畸变迭代的公式移植自 OpenCV（Apache-2.0，Copyright (C) 2000-2022,
+// Intel Corporation, Willow Garage Inc., Itseez Inc. and OpenCV Foundation）
 
 #include "mcv/decomp.h"
 
@@ -127,11 +127,14 @@ void RodriguesMatToVec(const Mat& src, Mat& dst)
     const double s = std::sqrt((rx * rx + ry * ry + rz * rz) * 0.25);
     double c = (Q[0] + Q[4] + Q[8] - 1) * 0.5;
     c = c > 1. ? 1. : c < -1. ? -1. : c;
-    double theta = std::acos(c);
+        double theta = std::atan2(s, c);
     if (s < 1e-5)
     {
         if (c > 0)
-            rx = ry = rz = 0;
+            {
+                const double k = .5 + s*s/12.;
+                rx *= k; ry *= k; rz *= k;
+            }
         else
         {
             double t = (Q[0] + 1) * 0.5;

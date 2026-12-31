@@ -37,8 +37,7 @@ public class NativeHelper {
 
     private final int[] statusBuf = new int[3];
 
-    // 与 native 共享的 direct 缓冲，布局见 native-lib.cpp 的 POSE_BUF_*
-    // float[0..47] 原始 M/V/P，int[48..50] 跟踪状态/绘制标志/地图 id，float[51..98] 融合后的 M/V/P
+    // 与 native 共享的 direct 缓冲，布局见 native-lib.cpp 的 POSE_BUF_*，float[0..47] 原始 M/V/P，int[48..50] 跟踪状态/绘制标志/地图 id，float[51..98] 融合后的 M/V/P
     public static final int POSE_BUF_FLOATS = 99;
     private static final int POSE_RAW = 0;
     private static final int POSE_INFO = 48;
@@ -71,9 +70,8 @@ public class NativeHelper {
     public native boolean nativeAttachFrameBuffer(int fd, int size);
     public native void nativeDetachFrameBuffer();
 
-    // 处理持久映射缓冲中的帧，每帧只传槽位号、序号与宽高
-    // native 写回跟踪状态与点云后，由 publishArPose/publishRawArPose 一次性发布 MVP 与完成序号
-    public native void nativeProcessFrameSharedMem(int bufIndex, int seq, int width, int height);
+    // 处理持久映射缓冲中的帧，每帧只传槽位号、序号与宽高，native 写回跟踪状态与点云后，由 publishArPose/publishRawArPose 一次性发布 MVP 与完成序号
+    public native boolean nativeProcessFrameSharedMem(int bufIndex, int seq, int width, int height);
     private native boolean nativeRegisterPoseBuffer(java.nio.ByteBuffer buffer);
 
     public boolean attachFrameBuffer(int fd, int size) {
@@ -85,7 +83,9 @@ public class NativeHelper {
     }
 
     public void processFrameSharedMem(int bufIndex, int seq, int width, int height) {
-        nativeProcessFrameSharedMem(bufIndex, seq, width, height);
+        if (!nativeProcessFrameSharedMem(bufIndex, seq, width, height)) {
+            throw new IllegalStateException("Frame rejected by SLAM session");
+        }
     }
 
     // 执行平面检测
