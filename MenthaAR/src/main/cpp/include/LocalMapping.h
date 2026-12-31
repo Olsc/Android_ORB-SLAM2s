@@ -141,27 +141,27 @@ protected:
 
     Map* mpMap;
 
-    LoopClosing* mpLoopCloser;
-    Tracking* mpTracker;
+    LoopClosing* mpLoopCloser = nullptr;
+    Tracking* mpTracker = nullptr;
 
     std::list<KeyFrame*> mlNewKeyFrames;
 
-    KeyFrame* mpCurrentKeyFrame;
+    KeyFrame* mpCurrentKeyFrame = nullptr;
 
     std::list<MapPoint*> mlpRecentAddedMapPoints;
 
     std::mutex mMutexNewKFs;
 
-    std::atomic<bool> mbAbortBA;
+    std::atomic<bool> mbAbortBA{false};
 
-    std::atomic<bool> mbStopped;
-    std::atomic<bool> mbStopRequested;
-    std::atomic<bool> mbNotStop;
+    std::atomic<bool> mbStopped{false};
+    std::atomic<bool> mbStopRequested{false};
+    std::atomic<bool> mbNotStop{false};
     std::mutex mMutexStop;
     // 未配对释放的停止请求数（由 mMutexStop 保护）
     int mnStopRequests = 0;
 
-    std::atomic<bool> mbAcceptKeyFrames;
+    std::atomic<bool> mbAcceptKeyFrames{true};
     std::mutex mMutexAccept;
 
     // 事件驱动唤醒：InsertKeyFrame/RequestStop/Release/RequestFinish/RequestReset

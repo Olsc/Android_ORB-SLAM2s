@@ -215,7 +215,7 @@ public class SlamService extends Service {
         public boolean attachFrameBuffer(ParcelFileDescriptor pfd, int size) {
             if (pfd == null) return false;
             // 和帧处理、姿态发布共用队列，旧映射上的任务先完成再换缓冲。
-            FutureTask<Boolean> attach = new FutureTask<Boolean>(() -> {
+            FutureTask<Boolean> attach = new FutureTask<>(() -> {
                 if (nativeHelper == null || size <= 0 ||
                         !nativeHelper.attachFrameBuffer(pfd.getFd(), size)) return false;
                 synchronized (poseFusion) {

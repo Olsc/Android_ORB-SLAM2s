@@ -48,9 +48,6 @@ public:
     mcv::Mat AlignUp(float nx, float ny, float nz);
     mcv::Mat ExpSO3(const float &x, const float &y, const float &z);
 
-    // SO(3)李代数指数映射的向量版本
-    mcv::Mat ExpSO3(const mcv::Mat &v);
-
     // 根据地图点重新计算平面参数，用 PCA 更新法向量和原点
     void Recompute();
 

@@ -53,8 +53,6 @@ private:
     bool compileShaders();
 
     std::shared_ptr<GlbModel> mModel;
-    int mWidth = 0;
-    int mHeight = 0;
     bool mIsGLReady = false;
 
     GLuint mProgram = 0;

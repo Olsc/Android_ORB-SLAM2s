@@ -84,13 +84,8 @@ public class MainActivity extends ComponentActivity
     private FpsCalculator mFpsCalculator;
     private TextView mFpsTextView;
     private TextView mTextMapStats;
-    private Button mBtnCreateArObject;
-    private Button mBtnSaveMap;
-    private Button mBtnLoadMap;
-    private Button mBtnMapList;
     private Button mBtnTogglePointCloud;
     private Button mBtnToggleCameraPreview;
-    private Button mBtnSwitchCamera;
     private Button mBtnMirrorVertical;
     private Button mBtnMirrorHorizontal;
     private Button mBtnReverseSensor;
@@ -300,12 +295,12 @@ public class MainActivity extends ComponentActivity
 
         startMapStatsUpdater();
 
-        mBtnCreateArObject = findViewById(R.id.btn_create_ar_object);
-        mBtnSaveMap = findViewById(R.id.btn_save_map);
-        mBtnLoadMap = findViewById(R.id.btn_load_map);
-        mBtnMapList = findViewById(R.id.btn_map_list);
+        Button btnCreateArObject = findViewById(R.id.btn_create_ar_object);
+        Button btnSaveMap = findViewById(R.id.btn_save_map);
+        Button btnLoadMap = findViewById(R.id.btn_load_map);
+        Button btnMapList = findViewById(R.id.btn_map_list);
 
-        mBtnCreateArObject.setOnClickListener(v -> {
+        btnCreateArObject.setOnClickListener(v -> {
             Log.d(TAG, "点击按钮：创建 AR 物体");
             showToast(getString(R.string.hint_request_sent));
             if (mCameraPreviewView != null) {
@@ -313,11 +308,11 @@ public class MainActivity extends ComponentActivity
             }
         });
 
-        mBtnSaveMap.setOnClickListener(v -> showSaveMapDialog());
-        mBtnLoadMap.setOnClickListener(v -> showMapListDialog(false));
+        btnSaveMap.setOnClickListener(v -> showSaveMapDialog());
+        btnLoadMap.setOnClickListener(v -> showMapListDialog(false));
 
-        if (mBtnMapList != null) {
-            mBtnMapList.setOnClickListener(v -> showMapListDialog(true));
+        if (btnMapList != null) {
+            btnMapList.setOnClickListener(v -> showMapListDialog(true));
         }
 
         mBtnTogglePointCloud = findViewById(R.id.btn_toggle_pointcloud);
@@ -332,10 +327,10 @@ public class MainActivity extends ComponentActivity
             updateCameraPreviewButton(mCameraPreviewView == null || mCameraPreviewView.isCameraPreviewEnabled());
         }
 
-        mBtnSwitchCamera = findViewById(R.id.btn_switch_camera);
-        if (mBtnSwitchCamera != null) {
-            mBtnSwitchCamera.setOnClickListener(v -> switchCamera());
-            mBtnSwitchCamera.setOnLongClickListener(v -> {
+        Button btnSwitchCamera = findViewById(R.id.btn_switch_camera);
+        if (btnSwitchCamera != null) {
+            btnSwitchCamera.setOnClickListener(v -> switchCamera());
+            btnSwitchCamera.setOnLongClickListener(v -> {
                 showCameraSelectDialog();
                 return true;
             });

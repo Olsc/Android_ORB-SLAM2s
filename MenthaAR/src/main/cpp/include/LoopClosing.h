@@ -150,11 +150,11 @@ protected:
     void NotifyEvent();
 
     Map* mpMap;
-    Tracking* mpTracker;
+    Tracking* mpTracker = nullptr;
 
     KeyFrameDatabase* mpKeyFrameDB;
 
-    LocalMapping *mpLocalMapper;
+    LocalMapping *mpLocalMapper = nullptr;
 
     std::list<KeyFrame*> mlpLoopKeyFrameQueue;
 
@@ -164,7 +164,7 @@ protected:
     float mnCovisibilityConsistencyTh;
 
     // 回环检测器变量
-    KeyFrame* mpCurrentKF;
+    KeyFrame* mpCurrentKF = nullptr;
     KeyFrame* mpMatchedKF;
     std::vector<ConsistentGroup> mvConsistentGroups;
     std::vector<KeyFrame*> mvpEnoughConsistentCandidates;

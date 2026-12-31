@@ -62,7 +62,6 @@ public class MapManageActivity extends ComponentActivity {
     private RecyclerView mRecyclerView;
     private View mEmptyLayout;
     private TextView mTvStorageStats;
-    private TextView mTvStoragePath;
     private MapAdapter mAdapter;
     private final List<MapManager.MapInfo> mMapList = new ArrayList<>();
     private final SimpleDateFormat mDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
@@ -112,7 +111,7 @@ public class MapManageActivity extends ComponentActivity {
         ImageButton btnBack = findViewById(R.id.btn_back);
         ImageButton btnRefresh = findViewById(R.id.btn_refresh);
         mTvStorageStats = findViewById(R.id.tv_storage_stats);
-        mTvStoragePath = findViewById(R.id.tv_storage_path);
+        TextView storagePath = findViewById(R.id.tv_storage_path);
         mEmptyLayout = findViewById(R.id.layout_empty);
         mProgressView = findViewById(R.id.progress_loading);
         mRecyclerView = findViewById(R.id.rv_map_list);
@@ -130,7 +129,7 @@ public class MapManageActivity extends ComponentActivity {
 
         File dir = mMapManager.getMapDirectory();
         if (dir != null) {
-            mTvStoragePath.setText(getString(R.string.map_details_path, dir.getAbsolutePath()));
+            storagePath.setText(getString(R.string.map_details_path, dir.getAbsolutePath()));
         }
     }
 
