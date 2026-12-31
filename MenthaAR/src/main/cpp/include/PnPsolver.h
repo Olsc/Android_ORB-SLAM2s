@@ -64,8 +64,7 @@ class PnPsolver {
   // EPnP：n >= 4 个对应点求位姿，R、t 为世界到相机的变换；失败（点数不足或结果非有限值）返回 false
   bool SolveEpnp(const vector<mcv::Point3f> &pts3d, const vector<mcv::Point2f> &pts2d, double R[3][3], double t[3]);
 
-  // EPnP + RANSAC（最小样本 5 点，样本抽取、内点判据、迭代数自适应更新、内点集合精化流程与 OpenCV 的 solvePnPRansac 的 EPNP 模式一致）。
-  // reprojErr 为像素阈值；inliers 输出内点下标；点数为 4 时直接求解
+  // EPnP + RANSAC（最小样本 5 点，样本抽取、内点判据、迭代数自适应更新、内点集合精化流程与 OpenCV 的 solvePnPRansac 的 EPNP 模式一致）。reprojErr 为像素阈值；inliers 输出内点下标；点数为 4 时直接求解
   bool SolveEpnpRansac(const vector<mcv::Point3f> &pts3d, const vector<mcv::Point2f> &pts2d, float reprojErr, int iterations,
                        double confidence, double R[3][3], double t[3], vector<int> &inliers);
 

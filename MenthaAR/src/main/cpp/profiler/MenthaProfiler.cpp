@@ -155,6 +155,6 @@ Profiler::~Profiler() {
     Shutdown();
 }
 
-} // namespace Mentha
+} // namespace ORB_SLAM2
 
 #endif // MENTHA_DEVELOP_MODE

@@ -289,7 +289,7 @@ protected:
     std::atomic<unsigned long long> mSnapSeqProduced{0ULL};
     std::atomic<unsigned long long> mSnapSeqConsumed{0ULL};
 
-    // 从SLAM世界到加载地图世界的稳定对齐
+    // 从SLAM世界到加载地图世界的稳定对齐。
     // 加载地图世界到(按 mAlignScale 放大后的)SLAM 世界的 4x4 刚体变换；地图帧位姿 = [R | s*t] 的 SLAM 位姿右乘该矩阵
     mcv::Mat mT_slam_from_map;
     // 尺度系数：SLAM 长度乘以该值得到加载地图长度（单目每次初始化的尺度都不同）

@@ -221,8 +221,7 @@ static bool SolvePnPSafe(const std::vector<mcv::Point3f>& pts3d,
     }
 }
 
-// 不同地图没有共同的世界坐标系。每个候选独立求解，内点索引映回过滤后的原数组。
-// 单图路径不复制对应点；多图时仅比较通过几何校验的内点数。
+// 不同地图没有共同的世界坐标系。每个候选独立求解，内点索引映回过滤后的原数组。单图路径不复制对应点；多图时仅比较通过几何校验的内点数。
 template<class Snapshots>
 static bool SolveMapPnP(const std::vector<mcv::Point3f>& xyz, const std::vector<mcv::Point2f>& uv,
                         const std::vector<int>& refs, const Snapshots& snaps, const mcv::Mat& K,
@@ -464,8 +463,7 @@ void ORB_SLAM2::Tracking::BuildLoadedRefCache()
         if(p->mbFromLoadedMap) hasLoaded = true;
         candidates.push_back(p);
     }
-    // 存在加载点时仅缓存加载点，否则缓存当前地图自身的点
-    // 该缓存是 KFDB 候选失败后的降级重定位与对齐后投影绑定的数据来源，置空会导致跟踪丢失后难以恢复
+    // 存在加载点时仅缓存加载点，否则缓存当前地图自身的点，该缓存是 KFDB 候选失败后的降级重定位与对齐后投影绑定的数据来源，置空会导致跟踪丢失后难以恢复
     if(hasLoaded) {
         size_t kept = 0;
         for(MapPoint* p : candidates) {
@@ -603,8 +601,7 @@ void ORB_SLAM2::Tracking::SmoothAlignmentLocked(const mcv::Mat &T_new, float sca
     // 直接在原矩阵上更新
     mcv::Mat& smoothed = mSmoothedT_slam_from_map;
 
-    // smoothed = (1-alpha)*smoothed + alpha*T_new
-    // 仅更新旋转与平移部分（前 3 行 4 列）
+    // smoothed = (1-alpha)*smoothed + alpha*T_new，仅更新旋转与平移部分（前 3 行 4 列）
     float oneMinusAlpha = 1.0f - alpha;
     for(int i = 0; i < 3; i++) {
         float* smoothRow = smoothed.ptr<float>(i);
@@ -781,8 +778,7 @@ void Tracking::GlobalRelocLoop(int sessionId)
                 continue;
             }
 
-            // 提取当前帧快照
-            // 描述子浅拷贝，数据缓冲不可变
+            // 提取当前帧快照，描述子浅拷贝，数据缓冲不可变
             if(!mLastDesc.empty()) desc = mLastDesc;
             keys = mLastKeysUn;
             N = mLastN;
@@ -1292,8 +1288,7 @@ void Tracking::Track()
         // 更新内点数供后台线程智能调度使用（TrackLocalMap 已统计 mnMatchesInliers）
         mLastTrackingInliers.store(mnMatchesInliers);
 
-        // 扫描点缓存供前台失跟回退使用。后台 PnP 只消费加载地图的快照。
-        // 无加载点且扫描缓存已建好时，失效事件仍由 InvalidateRefCache 唤醒。
+        // 扫描点缓存供前台失跟回退使用。后台 PnP 只消费加载地图的快照。无加载点且扫描缓存已建好时，失效事件仍由 InvalidateRefCache 唤醒。
         bool needSnapshot;
         {
             std::lock_guard<std::mutex> lock(mMutexReloc);
@@ -1892,8 +1887,7 @@ bool Tracking::TrackLocalMap()
             int validMatches = 0;
             for(int i=0;i<mCurrentFrame.N;i++){ if(mCurrentFrame.mvpMapPoints[i] && !mCurrentFrame.mvbOutlier[i]) validMatches++; }
             if(validMatches>=BOOTSTRAP_KF_MIN_MATCHES){
-                // 确保mCurrentFrame有有效的位姿才能创建KeyFrame
-                // Reset后或LoadMap后，mTcw可能为空或无效，必须检查
+                // 确保mCurrentFrame有有效的位姿才能创建KeyFrame，Reset后或LoadMap后，mTcw可能为空或无效，必须检查
                 if(mCurrentFrame.mTcw.empty() || mCurrentFrame.mTcw.rows < 4 || mCurrentFrame.mTcw.cols < 4){
                     LOGW("局部地图跟踪: 无法创建关键帧，当前帧位姿无效 (empty=%d, rows=%d, cols=%d)",
                          mCurrentFrame.mTcw.empty()?1:0,
@@ -2265,8 +2259,7 @@ void Tracking::CreateNewKeyFrame()
     if(!mpLocalMapper->SetNotStop(true))
         return;
 
-    // 确保mCurrentFrame有有效的位姿才能创建KeyFrame
-    // Reset后或LoadMap后，mTcw可能为空或无效
+    // 确保mCurrentFrame有有效的位姿才能创建KeyFrame，Reset后或LoadMap后，mTcw可能为空或无效
     if (mCurrentFrame.mTcw.empty() || mCurrentFrame.mTcw.rows < 4 || mCurrentFrame.mTcw.cols < 4)
     {
         LOGW("创建新关键帧: 无法创建关键帧，当前帧位姿无效 (empty=%d, rows=%d, cols=%d)",
@@ -2460,8 +2453,7 @@ void Tracking::UpdateLocalPoints()
         int numLoaded = std::distance(mvpLocalMapPoints.begin(), pivot);
         if(numLoaded < TRACKING_MAX_LOCAL_MAP_POINTS)
         {
-            // 已加载点未占满上限时，压缩普通点数量（按观测数降序）
-            // 观测数由建图线程并发修改，先快照再排序，保证比较器满足严格弱序
+            // 已加载点未占满上限时，压缩普通点数量（按观测数降序），观测数由建图线程并发修改，先快照再排序，保证比较器满足严格弱序
             static thread_local std::vector<std::pair<int, MapPoint*> > s_vObsSnap;
             s_vObsSnap.clear();
             s_vObsSnap.reserve(mvpLocalMapPoints.end() - pivot);
@@ -2618,8 +2610,7 @@ bool Tracking::Relocalization()
     {
         int nKFs = vpCandidateKFs.size();
 
-        // 先对每个候选帧做 ORB 匹配
-        // 匹配数足够时初始化 PnP 求解器
+        // 先对每个候选帧做 ORB 匹配，匹配数足够时初始化 PnP 求解器
         ORBmatcher matcher(ORB_MATCHER_NNRATIO_RELOC,true);
 
         vector<PnPsolver*> vpPnPsolvers;
@@ -2818,8 +2809,7 @@ bool Tracking::Relocalization()
         const bool bRunFallback = (mConsecutiveLostFrames <= 2) || ((mCurrentFrame.mnId % 4) == 0);
         if (bRunFallback && pTree && !mCurrentFrame.mDescriptors.empty() && refDesc.rows > 0 && refSnaps && refDesc.rows == (int)refSnaps->size()) {
             VT_PROFILE_SCOPE("Reloc_Fallback");
-            // 复用本帧缓存的 HBST 树（DetectRelocalizationCandidates 已构建）；
-            // matchables 由树持有，不可 delete
+            // 复用本帧缓存的 HBST 树（DetectRelocalizationCandidates 已构建）；matchables 由树持有，不可 delete
             std::shared_ptr<HBSTTree> treeFrame = mCurrentFrame.GetHBSTTree();
             if(!treeFrame)
                 return false; // 不可达：上方已保证 mCurrentFrame.mDescriptors 非空
@@ -3240,8 +3230,7 @@ void Tracking::PrepareForNewMap()
 
 void Tracking::ClearRelocCacheForMapSwitch()
 {
-    // 仅清空加载/旧地图的重定位缓存与对齐状态（不释放Map或停后台线程）
-    // 切换顺序：停后台线程与清缓存，SwitchToMap，最后 PrepareForNewMap 并重启线程
+    // 仅清空加载/旧地图的重定位缓存与对齐状态（不释放Map或停后台线程），切换顺序：停后台线程与清缓存，SwitchToMap，最后 PrepareForNewMap 并重启线程
     LOGD("跟踪::ClearRelocCacheForMapSwitch (仅清重定位缓存)");
 
     {
@@ -3402,8 +3391,7 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     minY -= cellSize; maxY += cellSize;
     minZ -= cellSize; maxZ += cellSize;
 
-    // 网格超出容量时保持 nCols=0 的全搜索回退。
-    // 逐轴校验剩余容量后再转 int，确保不溢出。
+    // 网格超出容量时保持 nCols=0 的全搜索回退。逐轴校验剩余容量后再转 int，确保不溢出。
     long long budget = GRID_CELLS_HARD_CAP;
     auto dimension = [&](float extent) {
         const float cells = extent / cellSize;

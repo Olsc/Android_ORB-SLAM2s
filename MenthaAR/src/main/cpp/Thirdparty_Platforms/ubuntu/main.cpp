@@ -151,8 +151,7 @@ int main(int argc, char** argv) {
     auto lastProcessTime = std::chrono::steady_clock::now();
     const double processInterval = 1.0 / TARGET_FPS;
 
-    // 视频播放时钟：基于视频时间戳对齐墙钟，超前补等、落后追帧
-    // 保证按源帧率平稳播放，规避 waitKey 累积时延导致的视频慢放
+    // 视频播放时钟：基于视频时间戳对齐墙钟，超前补等、落后追帧，保证按源帧率平稳播放，规避 waitKey 累积时延导致的视频慢放
     double playBaseMsec = -1.0;   // 基准帧的视频时间戳(ms)
     double playBaseWallMs = 0.0;  // 基准帧的墙钟(ms)
     long frameIdx = 0;            // 帧序号（时间戳不可用时的兜底）
@@ -177,8 +176,7 @@ int main(int argc, char** argv) {
             if (frame.empty()) break;
         }
 
-        // 播放时钟对齐（仅视频文件）
-        // 视频超前：补等至对齐点（waitKey 同时处理键盘）；落后过多：追帧并重置基准
+        // 播放时钟对齐（仅视频文件），视频超前：补等至对齐点（waitKey 同时处理键盘）；落后过多：追帧并重置基准
         char key = -1;
         if (isVideoFile) {
             frameIdx++;
@@ -233,8 +231,7 @@ int main(int argc, char** argv) {
             imgRgba = frame.clone();
         }
 
-        // ORB/SLAM 跟踪按 TARGET_FPS 节流：每 processInterval 秒只处理最新一帧，
-        // 其余帧仅显示，使视频按正常速度播放而 SLAM 保持固定帧率。
+        // ORB/SLAM 跟踪按 TARGET_FPS 节流：每 processInterval 秒只处理最新一帧，其余帧仅显示，使视频按正常速度播放而 SLAM 保持固定帧率。
         {
             auto now = std::chrono::steady_clock::now();
             double procDt = std::chrono::duration_cast<std::chrono::duration<double>>(
@@ -436,8 +433,7 @@ void initMenu() {
     menuSections.push_back(dispSec);
 }
 
-// 将 ROI 裁剪到图像有效范围内，防止过小视频帧（如竖屏/低分辨率视频）导致越界崩溃。
-// 返回裁剪后是否仍有有效区域；无效时上层应跳过对应绘制。
+// 将 ROI 裁剪到图像有效范围内，防止过小视频帧（如竖屏/低分辨率视频）导致越界崩溃。返回裁剪后是否仍有有效区域；无效时上层应跳过对应绘制。
 static bool clampRoiToImage(cv::Rect& r, const cv::Mat& img) {
     cv::Rect bounds(0, 0, img.cols, img.rows);
     r &= bounds;

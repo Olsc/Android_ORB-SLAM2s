@@ -60,7 +60,7 @@ Map::~Map()
     for(auto p : mspKeyFramesTrash) delete p;
 }
 
-// 跟踪线程创建的关键帧在建图线程发布前也需要所有者，避免清队列时泄漏。
+// 跟踪线程创建的关键帧在建图线程发布前先登记所有者，清队列时统一释放。
 void Map::OwnPendingKeyFrame(KeyFrame *pKF)
 {
     unique_lock<mutex> lock(mMutexMap);

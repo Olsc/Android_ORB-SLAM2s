@@ -17,11 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// 小矩阵线性代数：Jacobi SVD、对称特征分解、SVD 回代、LU、行列式、求逆与求解。
-// 算法、迭代顺序、符号约定与阈值移植自 OpenCV（Apache-2.0，Copyright (C) 2000-2022, Intel Corporation, Willow Garage Inc.,
-// Itseez Inc. and OpenCV Foundation）的 modules/core/src/lapack.* 与 matrix_decomp.cpp，改为不依赖 OpenCV 的标量实现；
-// 数值核心文件须以关闭浮点乘加融合（-ffp-contract=off）编译，使各平台结果一致。
-// 所有矩阵均为行主序，步长以元素个数计。
+// 小矩阵线性代数：Jacobi SVD、对称特征分解、SVD 回代、LU、行列式、求逆与求解。算法、迭代顺序、符号约定与阈值移植自 OpenCV（Apache-2.0，Copyright (C) 2000-2022, Intel Corporation, Willow Garage Inc.,
+// Itseez Inc. and OpenCV Foundation）的 modules/core/src/lapack.* 与 matrix_decomp.cpp，改为不依赖 OpenCV 的标量实现；数值核心文件须以关闭浮点乘加融合（-ffp-contract=off）编译，使各平台结果一致。所有矩阵均为行主序，步长以元素个数计。
 
 #ifndef MCV_LINALG_H
 #define MCV_LINALG_H
@@ -73,8 +70,7 @@ inline T Hypot(T a, T b)
     return 0;
 }
 
-// 单边 Jacobi SVD。At 为 n 行、每行 m 个元素（即 A 的转置），W 输出 n 个奇异值（降序），
-// Vt 可为空以跳过右奇异向量的累积。n1 > 0 时仍将左奇异向量写入 At 的前 n1 行。
+// 单边 Jacobi SVD。At 为 n 行、每行 m 个元素（即 A 的转置），W 输出 n 个奇异值（降序），Vt 可为空以跳过右奇异向量的累积。n1 > 0 时仍将左奇异向量写入 At 的前 n1 行。
 template <typename T>
 void JacobiSVD(T* At, size_t astep, T* W_out, T* Vt, size_t vstep, int m, int n, int n1, double minval, T eps)
 {
@@ -263,8 +259,7 @@ enum SvdFlags
     kSvdFullUV = 4     // U、Vt 补全为方阵
 };
 
-// 行主序 m x n 矩阵 a 的 SVD：a = u * diag(w) * vt。
-// w 长度 min(m,n)；u 为 m x (full ? m : min(m,n))；vt 为 (full ? n : min(m,n)) x n（NoUV 时不输出）。
+// 行主序 m x n 矩阵 a 的 SVD：a = u * diag(w) * vt。w 长度 min(m,n)；u 为 m x (full ? m : min(m,n))；vt 为 (full ? n : min(m,n)) x n（NoUV 时不输出）。
 template <typename T>
 void Svd(const T* a, int m, int n, int flags, std::vector<T>& w, std::vector<T>& u, std::vector<T>& vt)
 {
@@ -326,8 +321,7 @@ void Svd(const T* a, int m, int n, int flags, std::vector<T>& w, std::vector<T>&
     }
 }
 
-// x = V * inv(diag(w)) * U^T * b。u 为 m 行、vt 为 n 列；b 为 m x nb（null 时视为单位矩阵，即求伪逆，nb = m）；输出 x 为 n x nb。
-// uT、vT 表示 u、v 以转置形式存放（与 OpenCV 的 SVBkSb 参数约定一致）。
+// x = V * inv(diag(w)) * U^T * b。u 为 m 行、vt 为 n 列；b 为 m x nb（null 时视为单位矩阵，即求伪逆，nb = m）；输出 x 为 n x nb。uT、vT 表示 u、v 以转置形式存放（与 OpenCV 的 SVBkSb 参数约定一致）。
 template <typename T>
 void SvdBackSubst(int m, int n, const T* w, int incw, const T* u, int ldu, bool uT, const T* v, int ldv, bool vT,
                   const T* b, int ldb, int nb, T* x, int ldx, T eps)
@@ -717,8 +711,7 @@ bool InvertLU(const T* src, int n, T* dst)
     return result;
 }
 
-// 最小二乘/线性方程组 A x = b 的 SVD 解（A 为 m x n、m >= n，b 为 m x nb，x 为 n x nb，行主序）。
-// 流程与 OpenCV 的 solve(DECOMP_SVD) 相同：对 A 的转置做 Jacobi SVD 后回代，奇异值低于阈值的分量被舍弃
+// 最小二乘/线性方程组 A x = b 的 SVD 解（A 为 m x n、m >= n，b 为 m x nb，x 为 n x nb，行主序）。流程与 OpenCV 的 solve(DECOMP_SVD) 相同：对 A 的转置做 Jacobi SVD 后回代，奇异值低于阈值的分量被舍弃
 template <typename T>
 void SolveSVD(const T* A, int m, int n, const T* b, int nb, T* x)
 {

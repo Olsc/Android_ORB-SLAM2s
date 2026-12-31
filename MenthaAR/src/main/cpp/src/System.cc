@@ -221,8 +221,7 @@ void System::Shutdown()
 System::~System()
 {
     Shutdown();
-    // Shutdown 等待后台线程退出，随后按依赖顺序释放子模块。
-    // 每张地图先调用 clear() 释放内容，再销毁对象。
+    // Shutdown 等待后台线程退出，随后按依赖顺序释放子模块。每张地图先调用 clear() 释放内容，再销毁对象。
     delete mpTracker;
     delete mpLocalMapper;
     delete mpLoopCloser;
@@ -350,8 +349,7 @@ void System::RetireSubmap(Map* pOldMap)
                     vObsToErase.push_back(it->first);
             }
 
-            // 观测量降至阈值时，EraseObservation 会标记坏点并将其移入所属地图的待回收队列。
-            // 外部地图点由其所属地图统一释放。
+            // 观测量降至阈值时，EraseObservation 会标记坏点并将其移入所属地图的待回收队列。外部地图点由其所属地图统一释放。
             for (size_t k = 0; k < vObsToErase.size(); ++k)
                 pForeign->EraseObservation(vObsToErase[k]);
         }
@@ -404,8 +402,7 @@ void System::CreateNewMap()
 
     DrainMapWorkers();
 
-    // 清空与旧 Map 绑定的重定位/对齐缓存
-    // 此时后台线程已停止，无竞争。不清 Map 本身，旧 Map 继续保留在 mvpMaps 中。
+    // 清空与旧 Map 绑定的重定位/对齐缓存，此时后台线程已停止，无竞争。不清 Map 本身，旧 Map 继续保留在 mvpMaps 中。
     if (mpTracker) {
         mpTracker->ClearRelocCacheForMapSwitch();
     }
@@ -415,8 +412,7 @@ void System::CreateNewMap()
         mpTracker->InformOnlyTracking(false);
     }
 
-    // 5. 创建新 Map 并切换
-    // 已加载地图点可能位于任一子地图（切图后不再跟随 mpMap），需从全部子地图收集并迁出
+    // 5. 创建新 Map 并切换，已加载地图点可能位于任一子地图（切图后不再跟随 mpMap），需从全部子地图收集并迁出
     std::vector<MapPoint*> savedLoadedMPs;
     {
         for(Map* pMap : mvpMaps) {
@@ -633,8 +629,7 @@ bool System::SaveMap(const std::string &filename, int maxMapPoints)
         return false;
     }
 
-    // GetAllMapPoints 按 MapPointSet 的 IdLess 顺序返回，过滤不改变顺序。
-    // 检查特征点数量是否超过上限；若超出，从早期到晚期时间线裁剪，优先保留最新点
+    // GetAllMapPoints 按 MapPointSet 的 IdLess 顺序返回，过滤不改变顺序。检查特征点数量是否超过上限；若超出，从早期到晚期时间线裁剪，优先保留最新点
     size_t totalValidMPs = vpValidMPs.size();
     if(maxMapPoints > 0 && totalValidMPs > static_cast<size_t>(maxMapPoints)) {
         size_t numToPrune = totalValidMPs - static_cast<size_t>(maxMapPoints);
@@ -848,7 +843,6 @@ bool System::LoadMap(const std::string &filename, int mapId, bool bAppend)
 
     // 确保仍处于SLAM建图模式（不是仅定位），继续正常扫描与建图
     if(mpTracker) mpTracker->InformOnlyTracking(false);
-
 
     LOGD("加载地图: 完成 KF=%lu MP=%lu",
          mpMap->KeyFramesInMap(), mpMap->MapPointsInMap());

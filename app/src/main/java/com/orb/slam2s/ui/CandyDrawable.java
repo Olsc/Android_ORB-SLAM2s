@@ -39,8 +39,7 @@ import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
 
-// 薄荷糖背景：近乎透明的底、沿光照方向变化的边缘高光与柔和镜面光斑，按下时整体提亮
-// 由 drawable XML 的 class 属性反射实例化，纯 Canvas 绘制，不依赖模糊与离屏缓冲
+// 薄荷糖背景：近乎透明的底、沿光照方向变化的边缘高光与柔和镜面光斑，按下时整体提亮，由 drawable XML 的 class 属性反射实例化，纯 Canvas 绘制，不依赖模糊与离屏缓冲
 @SuppressWarnings("unused")
 public class CandyDrawable extends Drawable {
     private static final long GLOW_MS = 140L;
@@ -211,8 +210,7 @@ public class CandyDrawable extends Drawable {
         }
     }
 
-    // 外发光：在形状外侧画若干圈逐层衰减的白色描边，靠近的相邻控件一侧会被一并照亮
-    // 需要祖先容器关闭 clipChildren 才能溢出到自身范围之外
+    // 外发光：在形状外侧画若干圈逐层衰减的白色描边，靠近的相邻控件一侧会被一并照亮，需要祖先容器关闭 clipChildren 才能溢出到自身范围之外
     private void drawHalo(Canvas canvas, float r) {
         if (mHalo <= 0f) return;
         final int layers = 28;

@@ -117,7 +117,7 @@ android {
     }
     compileSdkMinor = 2
 
-    //dynamicFeatures = [":slam"]
+    // dynamicFeatures = [":slam"]
 }
 
 dependencies {

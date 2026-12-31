@@ -22,8 +22,7 @@ package com.orb.slam2s.sensors;
 import android.opengl.Matrix;
 import android.util.Log;
 
-// 位姿融合器：视觉正常时透传 SLAM 位姿，跟踪丢失时由传感器姿态延续视图旋转。
-// 对外只暴露开关、相机安装角与方向反向三项配置，结果统一由 fuse 输出。
+// 位姿融合器：视觉正常时透传 SLAM 位姿，跟踪丢失时由传感器姿态延续视图旋转。对外只暴露开关、相机安装角与方向反向三项配置，结果统一由 fuse 输出。
 public final class PoseFusion {
     private static final String TAG = "PoseFusion";
 
@@ -43,8 +42,7 @@ public final class PoseFusion {
 
     private final float[] mMountRot = new float[16];
 
-    // 对齐基准：视图 = M(t) * offset，M(t) = 安装角 * R_sensor(t)^T；
-    // 同时记录取基准时刻的 M0 与视觉旋转 R0，反向时只反转增量 Δ = M(t)*M0^T
+    // 对齐基准：视图 = M(t) * offset，M(t) = 安装角 * R_sensor(t)^T；同时记录取基准时刻的 M0 与视觉旋转 R0，反向时只反转增量 Δ = M(t)*M0^T
     private final float[] mAlignmentOffset = new float[16];
     private final float[] mAnchorSensorView = new float[16];
     private final float[] mAnchorVisionRot = new float[16];
@@ -290,8 +288,7 @@ public final class PoseFusion {
     private void writeHoldView(float[] sensorRotation, float[] outView) {
         buildSensorView(sensorRotation);
         if (mSensorReverse) {
-            // 只反转增量 Δ = M(t)*M0^T：fused = Δ^T * R0 = M0 * M(t)^T * R0，
-            // 切换瞬间 Δ=I，输出严格等于取基准时刻的视觉旋转 R0
+            // 只反转增量 Δ = M(t)*M0^T：fused = Δ^T * R0 = M0 * M(t)^T * R0，切换瞬间 Δ=I，输出严格等于取基准时刻的视觉旋转 R0
             Matrix.transposeM(mTempA, 0, mTempSensorView, 0);
             Matrix.multiplyMM(mTempB, 0, mAnchorSensorView, 0, mTempA, 0);
             Matrix.multiplyMM(mTempFusedRot, 0, mTempB, 0, mAnchorVisionRot, 0);

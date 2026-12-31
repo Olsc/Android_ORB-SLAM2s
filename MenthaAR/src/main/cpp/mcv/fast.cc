@@ -157,9 +157,7 @@ inline bool AnySet(V16u8 m)
     return (w[0] | w[1]) != 0;
 }
 
-// 相邻两个起点的 9 连弧共享中间 8 点。亮侧取两端较亮者，再与
-// 中间 8 点求最小值，等价于两个弧最小值的较大者。暗侧交换 min/max。
-// 灰度域合并 8 对候选后，只需对最优弧做一次饱和减法。
+// 相邻两个起点的 9 连弧共享中间 8 点。亮侧取两端较亮者，再与中间 8 点求最小值，等价于两个弧最小值的较大者。暗侧交换 min/max。灰度域合并 8 对候选后，只需对最优弧做一次饱和减法。
 template <bool Bright>
 inline V16u8 BlockSide(const uint8_t* ptr, const int* pixel, V16u8 center)
 {
@@ -230,8 +228,7 @@ void Fast9::Detect(const uint8_t* img, size_t step, int cols, int rows, int thre
                     const V16u8 hi = VMin(v, c255v) + tv;
                     const V16u8 lo = SubSat(v, tv);
                     const V16u8 x0 = Load16(n + j), x1 = Load16(ptr + 3), x2 = Load16(s + j), x3 = Load16(ptr - 3);
-                    // 9 连弧必含一对相邻的轴向采样点。四个相邻对的判定可分解为
-                    // (北或南) 且 (东或西)，再把同一阈值的比较移到极值运算之后。
+                    // 9 连弧必含一对相邻的轴向采样点。四个相邻对的判定可分解为(北或南) 且 (东或西)，再把同一阈值的比较移到极值运算之后。
                     const V16u8 bright = VMin(VMax(x0, x2), VMax(x1, x3));
                     const V16u8 dark = VMax(VMin(x0, x2), VMin(x1, x3));
                     const V16u8 mBright = Gt(bright, hi), mDark = Lt(dark, lo);

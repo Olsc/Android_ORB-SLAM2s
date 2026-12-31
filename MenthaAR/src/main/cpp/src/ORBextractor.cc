@@ -583,8 +583,7 @@ void ORBextractor::InitLUT() {
             const float x = (float)pattern[i].x;
             const float y = (float)pattern[i].y;
 
-            // 预计算旋转后的坐标偏移
-            // 原始公式: x' = x*a - y*b, y' = x*b + y*a
+            // 预计算旋转后的坐标偏移，原始公式: x' = x*a - y*b, y' = x*b + y*a
             descriptorOffsetLUT[angle][i].dy = mcv::Round(x * b + y * a);
             descriptorOffsetLUT[angle][i].dx = mcv::Round(x * a - y * b);
             s_DescMaxAbsOffset = std::max(s_DescMaxAbsOffset, std::max(std::abs(descriptorOffsetLUT[angle][i].dy),
@@ -913,8 +912,7 @@ vector<mcv::KeyPoint> ORBextractor::DistributeOctTree(const vector<mcv::KeyPoint
                 vPrevSizeAndNode = vSizeAndNode;
                 vSizeAndNode.clear();
 
-                // 只按点数稳定排序：点数相同的节点按生成顺序分裂，结果与内存地址无关
-                // 先反转再稳定排序，下方循环从尾部向前遍历
+                // 只按点数稳定排序：点数相同的节点按生成顺序分裂，结果与内存地址无关，先反转再稳定排序，下方循环从尾部向前遍历
                 std::reverse(vPrevSizeAndNode.begin(), vPrevSizeAndNode.end());
                 std::stable_sort(vPrevSizeAndNode.begin(), vPrevSizeAndNode.end(),
                                  [](const std::pair<int,int>& a, const std::pair<int,int>& b){ return a.first < b.first; });
@@ -1014,8 +1012,7 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
             return r >= nRows ? nRows - 1 : r;
         };
 
-        // 1. 全层用 iniThFAST 检测强角点。FAST 得分与阈值无关，得分 >= iniThFAST 的点只会被同样 >= iniThFAST 的邻点抑制，
-        //    所以结果等于"阈值 minThFAST 全层检测后取响应 >= iniThFAST 的点"
+        // 1. 全层用 iniThFAST 检测强角点。FAST 得分与阈值无关，得分 >= iniThFAST 的点只会被同样 >= iniThFAST 的邻点抑制，所以结果等于"阈值 minThFAST 全层检测后取响应 >= iniThFAST 的点"
         const mcv::Mat& levelImg = mvImagePyramid[level];
         static thread_local vector<mcv::KeyPoint> vAllKeys;
         vAllKeys.clear();
@@ -1103,8 +1100,7 @@ void ORBextractor::detectAndOrientLevels(const mcv::Range& range,
         const vector<int>& colMin = cb->lo; const vector<int>& colMax = cb->hi;
         const vector<int>& rowMin = rb->lo; const vector<int>& rowMax = rb->hi;
 
-        // 保留强角点，对同一行连续无强角点的格子合并 ROI，以 minThFAST 重检。
-        // ROI 四周补 4 像素，覆盖 FAST 圆周与非极大值抑制邻域。
+        // 保留强角点，对同一行连续无强角点的格子合并 ROI，以 minThFAST 重检。ROI 四周补 4 像素，覆盖 FAST 圆周与非极大值抑制邻域。
         static thread_local vector<mcv::KeyPoint> vWeakKeys;
         static thread_local std::vector<int> weakRunCell, weakRunOffsets, weakRunOrder;
         for(int cellIdx = 0; cellIdx < nCells; )
@@ -1276,8 +1272,7 @@ void ORBextractor::operator()( const Mat& _image, const Mat& _mask, vector<KeyPo
     }
 }
 
-// [36,67,98,110,98,67,36]，每趟单独舍入。先对分子取整除 2，
-// 仅 67 的乘积有余数。最大中间值 255*256+128，适合 16 位向量化。
+// [36,67,98,110,98,67,36]，每趟单独舍入。先对分子取整除 2，仅 67 的乘积有余数。最大中间值 255*256+128，适合 16 位向量化。
 static inline uint8_t Gaussian7(uint16_t outer, uint16_t middle, uint16_t inner, uint16_t center)
 {
     const uint16_t sum = 18*outer + 33*middle + (middle >> 1) + 49*inner + 55*center + 128;
@@ -1297,7 +1292,7 @@ static void FastIntegerGaussianBlur7x7(const mcv::Mat& src, mcv::Mat& dst, mcv::
         return i;
     };
 
-    // 生成下一行前消费当前七行，避免整幅中间图的写回与重读。
+    // 生成下一行前消费当前七行，省去整幅中间图的写回与重读。
     static thread_local std::vector<uint8_t> scratch;
     if (scratch.size() < size_t(w)*7) scratch.resize(size_t(w)*7);
     auto line = [&](int r) { return scratch.data() + size_t(r % 7)*w; };

@@ -59,8 +59,7 @@ Initializer::Initializer(const Frame &ReferenceFrame, float sigma, int iteration
 bool Initializer::Initialize(const Frame &CurrentFrame, const vector<int> &vMatches12, mcv::Mat &R21, mcv::Mat &t21,
                              vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated)
 {
-    // 填充包含当前关键点和参考帧匹配的结构
-    // 参考帧：1，当前帧：2
+    // 填充包含当前关键点和参考帧匹配的结构，参考帧：1，当前帧：2
     mvKeys2 = CurrentFrame.mvKeysUn;
 
     mvMatches12.clear();
@@ -366,8 +365,7 @@ float Initializer::CheckHomography(const mcv::Mat &H21, const mcv::Mat &H12, vec
 
         // x2in1 = H12*x2
         const float w2in1 = h31inv*u2 + h32inv*v2 + h33inv;
-        // 单应矩阵整体符号不影响平方误差，只排除 w = 0 的无穷远点。
-        // 正深度由 CheckRT 检查。
+        // 单应矩阵整体符号不影响平方误差，只排除 w = 0 的无穷远点。正深度由 CheckRT 检查。
         if (w2in1 == 0.0f)
         {
             vbMatchesInliers[i] = false;

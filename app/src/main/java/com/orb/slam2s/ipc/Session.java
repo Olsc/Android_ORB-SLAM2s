@@ -45,8 +45,7 @@ import java.util.List;
 final class Session {
     private static final String TAG = "MenthaAR";
 
-    // SLAM 服务组件类名，运行在独立进程 :slam_process。
-    // 完整版：服务与 App 同包；服务版：服务在独立 APK（BuildConfig.MENTHAAR_SERVICE_PACKAGE）中。
+    // SLAM 服务组件类名，运行在独立进程 :slam_process。完整版：服务与 App 同包；服务版：服务在独立 APK（BuildConfig.MENTHAAR_SERVICE_PACKAGE）中。
     private static final String SERVICE_CLASS = "com.orb.slam2s.ipc.SlamService";
 
     interface Observer {

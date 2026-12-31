@@ -302,8 +302,7 @@ void Frame::GetFeaturesInArea(const float &x, const float &y, const float &r,
     vIndices.clear();
     vIndices.reserve(FRAME_SEARCH_RESERVE);
 
-    // 关键点按 round 归格（PosInGrid），满足 |dx|<r 的点只可能落在 round(lo)..round(hi) 的格子里；
-    // 两端各外扩 FRAME_GRID_BOUND_EPS 格覆盖浮点舍入，结果集合与顺序同逐格全扫描一致
+    // 关键点按 round 归格（PosInGrid），满足 |dx|<r 的点只可能落在 round(lo)..round(hi) 的格子里；两端各外扩 FRAME_GRID_BOUND_EPS 格覆盖浮点舍入，结果集合与顺序同逐格全扫描一致
     const int nMinCellX = max(0,(int)std::round((x-mnMinX-r)*mfGridElementWidthInv - FRAME_GRID_BOUND_EPS));
     if(nMinCellX>=FRAME_GRID_COLS)
         return;

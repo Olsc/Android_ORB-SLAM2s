@@ -98,8 +98,7 @@ Java_com_orb_slam2s_graphics_GlbModelRenderer_nativeInitGL(
     auto* ctx = reinterpret_cast<GlbContext*>(handle);
     if (!ctx) return JNI_FALSE;
 
-    // onSurfaceCreated 必然对应一个新的 EGL Context，旧 program/VBO/纹理名均已失效
-    // 须先丢弃本地记录再重建，否则会对失效句柄发 glUseProgram 并产生 GL_INVALID_OPERATION
+    // onSurfaceCreated 必然对应一个新的 EGL Context，旧 program/VBO/纹理名均已失效，须先丢弃本地记录再重建，否则会对失效句柄发 glUseProgram 并产生 GL_INVALID_OPERATION
     ctx->renderer->onContextLost();
 
     if (!ctx->renderer->initGL()) {
@@ -107,8 +106,7 @@ Java_com_orb_slam2s_graphics_GlbModelRenderer_nativeInitGL(
         return JNI_FALSE;
     }
 
-    // GL 上下文就绪前已完成加载的模型立即上传
-    // 未加载完成的由 nativeRender 在加载结束后补做
+    // GL 上下文就绪前已完成加载的模型立即上传，未加载完成的由 nativeRender 在加载结束后补做
     ctx->model->uploadGL([&](const uint8_t* imgBytes, size_t imgSize) -> int {
         return loadTextureFromJava(env, thiz, imgBytes, imgSize);
     });
@@ -133,8 +131,7 @@ Java_com_orb_slam2s_graphics_GlbModelRenderer_nativeRender(
     auto* ctx = reinterpret_cast<GlbContext*>(handle);
     if (!ctx) return;
 
-    // 异步加载晚于 onSurfaceCreated 时在此补做 GPU 上传
-    // 已上传或无图元时 uploadGL 立即返回，逐帧调用开销可忽略
+    // 异步加载晚于 onSurfaceCreated 时在此补做 GPU 上传，已上传或无图元时 uploadGL 立即返回，逐帧调用开销可忽略
     if (ctx->model->isLoaded() && !ctx->model->isGPUUploaded()) {
         ctx->model->uploadGL([&](const uint8_t* imgBytes, size_t imgSize) -> int {
             return loadTextureFromJava(env, thiz, imgBytes, imgSize);

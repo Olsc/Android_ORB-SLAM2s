@@ -156,7 +156,7 @@ public:
     // 将所有子地图中的已加载地图点迁移到 pTarget（加载地图需始终跟随当前激活子地图）
     void MigrateLoadedMapPoints(Map* pTarget);
 
-//public:
+// public:
 private:
     // 多地图容器
     std::vector<Map*> mvpMaps;
@@ -191,8 +191,7 @@ private:
 
     FrameDrawer* mpFrameDrawer;
 
-    // 系统线程：局部建图与回环闭合
-    // 跟踪线程运行在创建 System 对象的主线程中
+    // 系统线程：局部建图与回环闭合，跟踪线程运行在创建 System 对象的主线程中
     std::thread* mptLocalMapping;
     std::thread* mptLoopClosing;
 

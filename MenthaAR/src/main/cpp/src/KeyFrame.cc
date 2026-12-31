@@ -361,8 +361,7 @@ void KeyFrame::UpdateConnections()
         vpMP = mvpMapPoints;
     }
 
-    // 对于关键帧中的所有地图点，检查它们在哪些其他关键帧中被看到
-    // 增加这些关键帧的计数器
+    // 对于关键帧中的所有地图点，检查它们在哪些其他关键帧中被看到，增加这些关键帧的计数器
     for(vector<MapPoint*>::iterator vit=vpMP.begin(), vend=vpMP.end(); vit!=vend; vit++)
     {
         MapPoint* pMP = *vit;
@@ -380,8 +379,7 @@ void KeyFrame::UpdateConnections()
     if(KFcounter.empty())
         return;
 
-    // 如果计数器大于阈值，则添加连接
-    // 如果没有关键帧计数器超过阈值，则添加计数器最大的那个
+    // 如果计数器大于阈值，则添加连接，如果没有关键帧计数器超过阈值，则添加计数器最大的那个
     int nmax=0;
     KeyFrame* pKFmax=nullptr;
     int th = KEYFRAME_CONNECTION_TH;

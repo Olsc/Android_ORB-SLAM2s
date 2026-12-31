@@ -28,8 +28,7 @@
 #include "math3d.h"
 #include "pointcloud.h"
 
-// 软件光栅化点云渲染器：在离屏 A8B8G8R8 纹理上用 CPU z-buffer 绘制，
-// 再由 vita2d 以 alpha 合成到相机预览之上。
+// 软件光栅化点云渲染器：在离屏 A8B8G8R8 纹理上用 CPU z-buffer 绘制，再由 vita2d 以 alpha 合成到相机预览之上。
 class Renderer {
 public:
 	Renderer();

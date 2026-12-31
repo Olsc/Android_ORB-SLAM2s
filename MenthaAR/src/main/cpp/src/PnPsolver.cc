@@ -281,8 +281,7 @@ mcv::Mat PnPsolver::iterate(int nIterations, bool &bNoMore, vector<bool> &vbInli
 
             }
 
-            // 基于当前内点率自适应更新RANSAC最大迭代次数：N = log(1-p)/log(1-(1-e)^s)
-            // 置信度p=0.99，最小样本集s=4，e为当前外点率
+            // 基于当前内点率自适应更新RANSAC最大迭代次数：N = log(1-p)/log(1-(1-e)^s)，置信度p=0.99，最小样本集s=4，e为当前外点率
             if (mnBestInliers > mRansacMinSet && mnIterations > PNP_ADAPTIVE_START_ITER) {
                 const double bestInlierRatio = (double)mnBestInliers / (double)N;
                 if (bestInlierRatio > PNP_ADAPTIVE_MIN_RATIO) {
@@ -372,8 +371,7 @@ void PnPsolver::CheckInliers()
 {
     mnInliersi=0;
 
-    // 判据在 double 中计算，Zc<=0 直接判为外点
-    // ((u-uc)*Zc-fu*Xc)^2 + ((v-vc)*Zc-fv*Yc)^2 < e^2*Zc^2
+    // 判据在 double 中计算，Zc<=0 直接判为外点((u-uc)*Zc-fu*Xc)^2 + ((v-vc)*Zc-fv*Yc)^2 < e^2*Zc^2
     for(int i=0; i<N; i++)
     {
         const mcv::Point3f &P3Dw = mvP3Dw[i];
@@ -609,7 +607,7 @@ double PnPsolver::compute_pose(double R[3][3], double t[3])
   double d[12];
   double* ut = mtm;
   {
-    // MtM 为 12x12 实对称矩阵，使用对称特征分解得到同一组奇异向量/奇异值，避免通用 Jacobi SVD 的重复扫描。
+    // MtM 为 12x12 实对称矩阵，对称特征分解得到同一组奇异向量与奇异值，替代通用 Jacobi SVD 的重复扫描。
     Eigen::Matrix<double,12,12> Msym;
     for (int r = 0; r < 12; ++r)
       for (int c = 0; c < 12; ++c)
@@ -825,7 +823,7 @@ double PnPsolver::compute_R_and_t(const double * ut, const double * betas,
   return reprojection_error(R, t);
 }
 
-// betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]
+// betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]。
 // betas_approx_1 = [B11 B12     B13         B14]
 
 void PnPsolver::find_betas_approx_1(const DMat * L_6x10, const DMat * Rho,
@@ -858,7 +856,7 @@ void PnPsolver::find_betas_approx_1(const DMat * L_6x10, const DMat * Rho,
   }
 }
 
-// betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]
+// betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]。
 // betas_approx_2 = [B11 B12 B22                            ]
 
 void PnPsolver::find_betas_approx_2(const DMat * L_6x10, const DMat * Rho,
@@ -890,7 +888,7 @@ void PnPsolver::find_betas_approx_2(const DMat * L_6x10, const DMat * Rho,
   betas[3] = 0.0;
 }
 
-// betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]
+// betas10        = [B11 B12 B22 B13 B23 B33 B14 B24 B34 B44]。
 // betas_approx_3 = [B11 B12 B22 B13 B23                    ]
 
 void PnPsolver::find_betas_approx_3(const DMat * L_6x10, const DMat * Rho,

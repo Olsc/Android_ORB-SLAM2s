@@ -29,8 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-// 厂商"自启动/后台启动"管理页的跳转：各品牌页面不同且没有统一接口，
-// 按品牌挑选候选页面逐个尝试，全部失败再回退到系统应用详情页。
+// 厂商"自启动/后台启动"管理页的跳转：各品牌页面不同且没有统一接口，按品牌挑选候选页面逐个尝试，全部失败再回退到系统应用详情页。
 public final class AutoStartHelper {
     private static final String TAG = "AutoStartHelper";
 

@@ -103,8 +103,7 @@ public final class MenthaAR {
         }
     }
 
-    // 追踪结果快照，位姿与状态取自同一次发布；复用实例可做到每帧零分配。
-    // TRACKING_* 与 frameId 是供调用方判断状态的公开字段，SDK 内部不读取。
+    // 追踪结果快照，位姿与状态取自同一次发布；复用实例可做到每帧零分配。TRACKING_* 与 frameId 是供调用方判断状态的公开字段，SDK 内部不读取。
     @SuppressWarnings("unused")
     public static final class Result {
         public static final int TRACKING_NOT_READY = -1;

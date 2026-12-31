@@ -90,8 +90,7 @@ public:
     // 在独立线程中执行全局 BA
     void RunGlobalBundleAdjustment(unsigned long nLoopKF);
 
-    // 中止正在运行的 GBA 并 join 其线程。
-    // 由 CorrectLoop 的二次回环路径与 System::Shutdown 调用。
+    // 中止正在运行的 GBA 并 join 其线程。由 CorrectLoop 的二次回环路径与 System::Shutdown 调用。
     void RequestStopGBA();
 
     bool isRunningGBA(){

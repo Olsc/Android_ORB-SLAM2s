@@ -879,8 +879,7 @@ int ORBmatcher::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, mcv::Mat 
         if (minCellX > maxCellX || minCellY > maxCellY)
             continue;
 
-        // 极线带：能通过极线距离判定的点满足 |a*x+b*y+c| < sqrt(den*最大阈值)，逐列只访问与该带相交的行区间
-        // 带宽外扩 1 像素、行区间再各扩 1 格，覆盖浮点误差；被跳过的格中不可能有通过判定的点，访问顺序不变
+        // 极线带：能通过极线距离判定的点满足 |a*x+b*y+c| < sqrt(den*最大阈值)，逐列只访问与该带相交的行区间，带宽外扩 1 像素、行区间再各扩 1 格，覆盖浮点误差；被跳过的格中不可能有通过判定的点，访问顺序不变
         const double bandHalf = std::sqrt((double)den * (double)epiThMax) * 1.001 + 1e-6;
         const double absB = std::fabs((double)b);
         const bool bUseBand = absB > 1e-12 * std::sqrt((double)den);

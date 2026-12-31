@@ -129,8 +129,7 @@ void LoopClosing::Run()
             // 检测闭环候选并检查共视一致性
             if(DetectLoop())
             {
-               // 计算相似变换 [sR|t]
-               // 单目下 s 由 RANSAC 估计
+               // 计算相似变换 [sR|t]，单目下 s 由 RANSAC 估计
                if(ComputeSim3())
                {
                    // 执行闭环融合和位姿图优化
@@ -280,8 +279,7 @@ bool LoopClosing::ComputeSim3()
 
     const int nInitialCandidates = mvpEnoughConsistentCandidates.size();
 
-    // 先为每个候选计算 ORB 匹配
-    // 匹配足够时设置 Sim3Solver
+    // 先为每个候选计算 ORB 匹配，匹配足够时设置 Sim3Solver
     ORBmatcher matcher(ORB_MATCHER_NNRATIO_LOOP,true);
 
     vector<Sim3Solver*> vpSim3Solvers;
@@ -730,8 +728,7 @@ void LoopClosing::RunGlobalBundleAdjustment(unsigned long nLoopKF)
         }
         Optimizer::GlobalBundleAdjustemnt(mpMap,GBA_ITERATIONS,nullptr,nLoopKF,false,&mbStopGBA);
 
-        // 全局BA未覆盖新关键帧时通过生成树传播校正
-        // 仅在读写 idx 与标志时持有 mMutexGBA，等待建图线程停止与传播过程都在锁外
+        // 全局BA未覆盖新关键帧时通过生成树传播校正，仅在读写 idx 与标志时持有 mMutexGBA，等待建图线程停止与传播过程都在锁外
         bool bAborted;
         {
             unique_lock<mutex> lock(mMutexGBA);

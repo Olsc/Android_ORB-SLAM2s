@@ -170,8 +170,7 @@ static void AR_OnMapDataLoaded(int mapId, AR::ArAnchor loaded) {
     }
 }
 
-// 事件：确认切换到另一地图(processImage 切换阈值确认后调用)
-// 保存当前锚点到旧地图缓存；目标地图若有绑定 AR 物体则恢复，否则清空当前显示
+// 事件：确认切换到另一地图(processImage 切换阈值确认后调用)，保存当前锚点到旧地图缓存；目标地图若有绑定 AR 物体则恢复，否则清空当前显示
 static void AR_OnMapSwitched(int oldId, int newId) {
     std::lock_guard<std::mutex> lk(gMapDataMutex);
     if (gAnchor.valid && (gAnchor.plane != nullptr || !gAnchor.objects.empty())) {
@@ -720,8 +719,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_detect(JNIEnv *env, jobject instance,
             TcwForPlane = sys->GetMapAlignedPose(currentTcw);
         }
 
-        // 重力先验：设备系重力方向经相机系换算到 SLAM 世界系，水平面优先；
-        // 方向缺失或不满足约束时回退到纯视觉 RANSAC
+        // 重力先验：设备系重力方向经相机系换算到 SLAM 世界系，水平面优先；方向缺失或不满足约束时回退到纯视觉 RANSAC
         Plane* detected = nullptr;
         mcv::Mat upWorldHint;
         {
@@ -836,8 +834,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_isPointCloudDisplayEnabled(JNIEnv *env, 
 #define SH_OFF_POINTCLOUD_SEQ 236
 #define SH_POINTCLOUD_MAX_BYTES (96 * 1024)
 
-// Java 侧注册的 direct ByteBuffer（NativeHelper.POSE_BUF_FLOATS 个 float），只在帧处理线程读写：
-// [0..47] 原始 M/V/P，[48..50] 跟踪状态/绘制标志/地图 id（int32），[51..98] 融合后的 M/V/P
+// Java 侧注册的 direct ByteBuffer（NativeHelper.POSE_BUF_FLOATS 个 float），只在帧处理线程读写：[0..47] 原始 M/V/P，[48..50] 跟踪状态/绘制标志/地图 id（int32），[51..98] 融合后的 M/V/P
 #define POSE_BUF_RAW 0
 #define POSE_BUF_INFO 48
 #define POSE_BUF_FUSED 51
@@ -920,8 +917,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativePublishArPose(
         src = rawFallback;
     }
 
-    // seqlock：序号为奇数表示正在写，读端遇到奇数或前后序号不同就重读。
-    // 跟踪状态、绘制标志、地图 id 与 MVP 在同一窗口内发布，读到的是同帧状态与位姿。
+    // seqlock：序号为奇数表示正在写，读端遇到奇数或前后序号不同就重读。跟踪状态、绘制标志、地图 id 与 MVP 在同一窗口内发布，读到的是同帧状态与位姿。
     int32_t* mvpSeq = shIntPtr(SH_OFF_MVP_SEQ);
     const uint32_t s = static_cast<uint32_t>(__atomic_load_n(mvpSeq, __ATOMIC_RELAXED)) & ~1u;
     __atomic_store_n(mvpSeq, s + 1, __ATOMIC_RELAXED);
@@ -983,8 +979,7 @@ Java_com_orb_slam2s_slamar_NativeHelper_nativeDetachFrameBuffer(JNIEnv* env, job
     }
 }
 
-// 缓存本帧状态与原始位姿；TRACKING_STATE/ACTIVE_MAP_ID 不在此写，
-// 由 nativePublishArPose 与 MVP 在同一次 seqlock 内发布，保证状态与位姿属于同一帧。
+// 缓存本帧状态与原始位姿；TRACKING_STATE/ACTIVE_MAP_ID 不在此写，由 nativePublishArPose 与 MVP 在同一次 seqlock 内发布，保证状态与位姿属于同一帧。
 static void writeResultToSharedMemory(int seq, int tracking, bool draw, int w, int h) {
     if (!gSharedFramePtr) return;
 

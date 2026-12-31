@@ -54,8 +54,7 @@ public:
     // 固定参考帧
     Initializer(const Frame &ReferenceFrame, float sigma = INITIALIZER_SIGMA, int iterations = INITIALIZER_RANSAC_ITERS);
 
-    // 并行计算基础矩阵和单应矩阵
-    // 选择模型并尝试恢复运动和运动结构
+    // 并行计算基础矩阵和单应矩阵，选择模型并尝试恢复运动和运动结构
     bool Initialize(const Frame &CurrentFrame, const vector<int> &vMatches12,
                     mcv::Mat &R21, mcv::Mat &t21, vector<mcv::Point3f> &vP3D, vector<bool> &vbTriangulated);
 

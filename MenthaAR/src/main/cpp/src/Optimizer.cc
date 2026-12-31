@@ -322,8 +322,7 @@ struct PoseOptEdge : public g2o::EdgeSE3ProjectXYZOnlyPose
     void DetachRobustKernel() { _robustKernel = nullptr; }
 };
 
-// 单顶点位姿优化的线程局部复用状态：顶点、边、鲁棒核、雅可比工作区与稠密求解器只分配一次
-// 数值计算全部调用 g2o 自身的顶点/边实现，与通用稀疏框架求解同一问题时逐位一致
+// 单顶点位姿优化的线程局部复用状态：顶点、边、鲁棒核、雅可比工作区与稠密求解器只分配一次，数值计算全部调用 g2o 自身的顶点/边实现，与通用稀疏框架求解同一问题时逐位一致
 struct PoseOptCache
 {
     g2o::VertexSE3Expmap* v = nullptr;
@@ -598,8 +597,7 @@ int Optimizer::PoseOptimization(Frame *pFrame, bool loadedCoordinates)
         cache.wsReady = true;
     }
 
-    // 分 4 轮优化，每轮后将观测重新划分为内点与外点
-    // 外点不参与下一轮，末轮可重新判定为内点
+    // 分 4 轮优化，每轮后将观测重新划分为内点与外点，外点不参与下一轮，末轮可重新判定为内点
     const float chi2Mono[4]={OPTIMIZER_CHI2_TH_2D,OPTIMIZER_CHI2_TH_2D,OPTIMIZER_CHI2_TH_2D,OPTIMIZER_CHI2_TH_2D};
     const int its[POSE_OPT_PASSES]={POSE_OPT_PASS_ITERS,POSE_OPT_PASS_ITERS,POSE_OPT_PASS_ITERS,POSE_OPT_PASS_ITERS};
 
@@ -1659,8 +1657,7 @@ void Optimizer::OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* p
         return;
     optimizer.optimize(ESSENTIAL_GRAPH_BA_ITERS);
 
-    // 写回位姿与点坐标时持地图更新锁：否则跟踪线程会在同一帧内看到一半已校正、一半未校正的地图（与上游 ORB-SLAM2 一致）。
-    // 法向/深度更新不依赖一致性快照，放到锁外执行
+    // 写回位姿与点坐标时持地图更新锁：否则跟踪线程会在同一帧内看到一半已校正、一半未校正的地图（与上游 ORB-SLAM2 一致）。法向/深度更新不依赖一致性快照，放到锁外执行
     unique_lock<mutex> lockMap(pMap->mMutexMapUpdate);
     vector<MapPoint*> vpUpdated;
     vpUpdated.reserve(vpMPs.size());

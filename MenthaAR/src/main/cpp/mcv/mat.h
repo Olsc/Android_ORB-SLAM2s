@@ -353,8 +353,7 @@ inline MatCommaInit<T> operator<<(const Mat_<T>& m, V v)
     return MatCommaInit<T>(m, (T)v);
 }
 
-// 矩阵运算（同类型的 float/double 矩阵）。乘积按 double 累加后舍入；数乘与除法的系数先转为元素精度，
-// 除以标量等价于乘以倒数（与 OpenCV 的表达式求值一致）
+// 矩阵运算（同类型的 float/double 矩阵）。乘积按 double 累加后舍入；数乘与除法的系数先转为元素精度，除以标量等价于乘以倒数（与 OpenCV 的表达式求值一致）
 Mat operator*(const Mat& a, const Mat& b);
 Mat operator*(const Mat& a, double s);
 Mat operator*(double s, const Mat& a);

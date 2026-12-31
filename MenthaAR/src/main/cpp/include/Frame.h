@@ -102,8 +102,7 @@ public:
         out[6]=mRwc.at<float>(2,0); out[7]=mRwc.at<float>(2,1); out[8]=mRwc.at<float>(2,2);
     }
 
-    // 检查地图点是否在相机的视锥体内
-    // 并填充地图点的变量以供跟踪使用
+    // 检查地图点是否在相机的视锥体内，并填充地图点的变量以供跟踪使用
     bool isInFrustum(MapPoint* pMP, float viewingCosLimit);
 
     // 计算关键点的单元格（如果在网格外则返回false）

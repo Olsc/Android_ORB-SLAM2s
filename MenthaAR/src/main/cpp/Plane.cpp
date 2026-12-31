@@ -45,8 +45,7 @@ static mcv::Mat Mat33Mul(const mcv::Mat& A, const mcv::Mat& B)
     return C;
 }
 
-// SO(3) 李代数指数映射：闭式 Rodrigues 公式直接填充 3x3 矩阵，不分配堆对象
-// exp(skew(w)) = I*cos(theta) + (1-cos(theta))*k*k^T + skew(k)*sin(theta)，其中 theta=||w||、k=w/theta
+// SO(3) 李代数指数映射：闭式 Rodrigues 公式直接填充 3x3 矩阵，不分配堆对象，exp(skew(w)) = I*cos(theta) + (1-cos(theta))*k*k^T + skew(k)*sin(theta)，其中 theta=||w||、k=w/theta
 mcv::Mat Plane::ExpSO3(const float& x, const float& y, const float& z)
 {
     mcv::Mat R(3, 3, MCV_32F);
@@ -216,8 +215,7 @@ void Plane::Recompute()
     const bool useGravity = !gUp.empty();
     if (useGravity)
     {
-        // 约定：法向 n 指向背离相机/地面内部，渲染器对模型再做一次 Rx(180)，模型的"上"= -n。
-        // gUp 为天空方向，法向取其反向 n = -gUp，物体在水平面上正立
+        // 约定：法向 n 指向背离相机/地面内部，渲染器对模型再做一次 Rx(180)，模型的"上"= -n。gUp 为天空方向，法向取其反向 n = -gUp，物体在水平面上正立
         {
             // 诊断：内点自身的平面法向(PCA)与重力方向应近似平行，夹角大说明重力换算有误
             const float pn = std::sqrt(a * a + b * b + c * c);
@@ -231,8 +229,7 @@ void Plane::Recompute()
 
     const float f = 1.0f / std::sqrt(a * a + b * b + c * c);
 
-    // 首次计算时，计算从相机中心指向平面原点的向量
-    // 用于确定法向量方向：Oc = -Rcw^T * tcw
+    // 首次计算时，计算从相机中心指向平面原点的向量，用于确定法向量方向：Oc = -Rcw^T * tcw
     if (XC.empty())
     {
         const float* tcw_ptr = mTcw.ptr<float>();
