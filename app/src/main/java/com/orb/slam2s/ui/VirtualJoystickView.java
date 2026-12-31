@@ -46,7 +46,6 @@ public class VirtualJoystickView extends View {
     private float mCenterX;
     private float mCenterY;
     private float mRadius;
-    private float mHandleRadius;
 
     private float mHandleX;
     private float mHandleY;
@@ -85,13 +84,13 @@ public class VirtualJoystickView extends View {
         mCenterX = w / 2.0f;
         mCenterY = h / 2.0f;
         mRadius = Math.min(w, h) / 2.0f * 0.85f;
-        mHandleRadius = mRadius * HANDLE_RATIO;
+        final float handleRadius = mRadius * HANDLE_RATIO;
 
         mHandleX = mCenterX;
         mHandleY = mCenterY;
 
         mBase = new Disc(mRadius, mDensity);
-        mHandle = new Disc(mHandleRadius, mDensity);
+        mHandle = new Disc(handleRadius, mDensity);
     }
 
     @Override

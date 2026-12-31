@@ -89,12 +89,6 @@ mcv::Mat Plane::ExpSO3(const float& x, const float& y, const float& z)
     return R;
 }
 
-// SO(3)李代数指数映射的向量版本
-mcv::Mat Plane::ExpSO3(const mcv::Mat& v)
-{
-    return ExpSO3(v.at<float>(0), v.at<float>(1), v.at<float>(2));
-}
-
 // 从地图点集合构造平面，初始化平面参数并计算变换矩阵
 Plane::Plane(const std::vector<ORB_SLAM2::MapPoint*>& vMPs, const mcv::Mat& Tcw) :
     mvMPs(vMPs), mTcw(Tcw.clone())

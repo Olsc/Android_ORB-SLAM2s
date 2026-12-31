@@ -109,10 +109,6 @@ public final class PoseFusion {
     }
 
     // 相机图像相对设备自然方向的传感器安装角
-    public void setCameraImageRotation(int degrees) {
-        setCameraMount(degrees, false);
-    }
-
     public synchronized void setCameraMount(int rotationDegrees, boolean front) {
         final int degrees = ((rotationDegrees % 360) + 360) % 360;
         if (degrees == mCameraImageDegrees && front == frontFacing) {

@@ -208,8 +208,8 @@ protected:
     bool mbVO;
 
     // 其他线程指针
-    LocalMapping* mpLocalMapper;
-    LoopClosing* mpLoopClosing;
+    LocalMapping* mpLocalMapper = nullptr;
+    LoopClosing* mpLoopClosing = nullptr;
 
     // ORB 特征提取器与关键帧数据库
     std::unique_ptr<ORBextractor> mpORBextractorLeft;
@@ -229,7 +229,7 @@ protected:
     double mLastInitAttemptTime; // 上次尝试初始化的时间戳，用于限频
 
     // 局部地图
-    KeyFrame* mpReferenceKF;
+    KeyFrame* mpReferenceKF = nullptr;
     std::vector<KeyFrame*> mvpLocalKeyFrames;
     std::vector<MapPoint*> mvpLocalMapPoints;
 
@@ -257,9 +257,9 @@ protected:
     int mnLoadedMapInliers = 0; // 来自已加载地图的内点数
 
     // 上一帧、关键帧和重定位信息
-    KeyFrame* mpLastKeyFrame;
+    KeyFrame* mpLastKeyFrame = nullptr;
     Frame mLastFrame;
-    unsigned int mnLastKeyFrameId;
+    unsigned int mnLastKeyFrameId = 0;
     unsigned int mnLastRelocFrameId;
 
     // 运动模型
@@ -321,8 +321,6 @@ protected:
     // 加载地图点的不可变快照，跨线程读取不加锁
     struct RefMPSnapshot {
         mcv::Point3f Pw;
-        float minD;
-        float maxD;
         int mapId = 0;
     };
     std::shared_ptr<const std::vector<RefMPSnapshot>> mpRefSnapshots;

@@ -50,11 +50,6 @@ namespace ORB_SLAM2
 LocalMapping::LocalMapping(Map *pMap):
     mbResetRequested(false), mbFinishRequested(false), mbFinished(true), mpMap(pMap)
 {
-    mbAbortBA.store(false);
-    mbStopped.store(false);
-    mbStopRequested.store(false);
-    mbNotStop.store(false);
-    mbAcceptKeyFrames.store(true);
 }
 
 void LocalMapping::SetLoopCloser(LoopClosing* pLoopCloser)
@@ -280,8 +275,7 @@ void LocalMapping::MapPointCulling()
     list<MapPoint*>::iterator lit = mlpRecentAddedMapPoints.begin();
     const unsigned long int nCurrentKFid = mpCurrentKeyFrame->mnId;
 
-    int nThObs = MAPPOINT_MIN_OBSERVATIONS_MONO;
-    const int cnThObs = nThObs;
+    const int cnThObs = MAPPOINT_MIN_OBSERVATIONS_MONO;
 
     while(lit!=mlpRecentAddedMapPoints.end())
     {
@@ -291,12 +285,8 @@ void LocalMapping::MapPointCulling()
         {
             lit = mlpRecentAddedMapPoints.erase(lit);
         }
-        else if(pMP->GetFoundRatio()<MAPPOINT_MIN_FOUND_RATIO )
-        {
-            pMP->SetBadFlag();
-            lit = mlpRecentAddedMapPoints.erase(lit);
-        }
-        else if(((int)nCurrentKFid-(int)pMP->mnFirstKFid)>=MAPPOINT_CULL_KF_GAP_CHECK && pMP->Observations()<=cnThObs)
+        else if(pMP->GetFoundRatio() < MAPPOINT_MIN_FOUND_RATIO ||
+                (((int)nCurrentKFid-(int)pMP->mnFirstKFid)>=MAPPOINT_CULL_KF_GAP_CHECK && pMP->Observations()<=cnThObs))
         {
             pMP->SetBadFlag();
             lit = mlpRecentAddedMapPoints.erase(lit);

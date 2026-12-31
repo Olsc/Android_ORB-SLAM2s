@@ -297,8 +297,6 @@ bool GlbRenderer::initGL() {
 }
 
 void GlbRenderer::onResize(int width, int height) {
-    mWidth = width;
-    mHeight = height;
     glViewport(0, 0, width, height);
 }
 

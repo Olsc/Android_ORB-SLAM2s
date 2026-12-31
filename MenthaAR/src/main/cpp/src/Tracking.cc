@@ -502,8 +502,6 @@ void ORB_SLAM2::Tracking::BuildLoadedRefCache()
             p->GetWorldPos(Pw);
             snap.Pw = Pw;
         }
-        snap.minD = p->GetMinDistanceInvariance();
-        snap.maxD = p->GetMaxDistanceInvariance();
         snap.mapId = p->GetMapId();
         newRefSnapshots.push_back(snap);
 
@@ -670,7 +668,7 @@ namespace ORB_SLAM2
 {
 
 Tracking::Tracking(System *pSys, FrameDrawer *pFrameDrawer,  Map *pMap, KeyFrameDatabase* pKFDB, const string &strSettingPath, const int sensor):
-    mState(NO_IMAGES_YET), mSensor(sensor), mbOnlyTracking(false), mbVO(false),
+    mState(NO_IMAGES_YET), mLastProcessedState(NO_IMAGES_YET), mSensor(sensor), mbOnlyTracking(false), mbVO(false),
     mpKeyFrameDB(pKFDB), mpInitializer(nullptr), mLastInitAttemptTime(0.0), mpSystem(pSys),
     mpFrameDrawer(pFrameDrawer),  mpMap(pMap), mnLastRelocFrameId(0), mnCurrentMapId(0),
     mCfgTopKWords(SYSTEM_RELOC_CONFIG_TOP_K), mCfgMaxCandidates(SYSTEM_RELOC_CONFIG_MAX_CANDIDATES), mCfgMatchChunk(SYSTEM_RELOC_CONFIG_MATCH_CHUNK),
@@ -3367,7 +3365,6 @@ void Tracking::InformOnlyTracking(const bool &flag)
 void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, float size)
 {
     if (snaps.empty() || !(size > 0.f) || !std::isfinite(size)) return;
-    if(snaps.empty()) return;
 
     cellSize = size;
 
@@ -3394,9 +3391,9 @@ void Tracking::LoadedMapGrid::Build(const std::vector<RefMPSnapshot>& snaps, flo
     // 网格超出容量时保持 nCols=0 的全搜索回退。逐轴校验剩余容量后再转 int，确保不溢出。
     long long budget = GRID_CELLS_HARD_CAP;
     auto dimension = [&](float extent) {
-        const float cells = extent / cellSize;
-        if (!(cells >= 0.f && cells < budget)) return 0;
-        const int dim = int(cells)+1;
+        const float cellCount = extent / cellSize;
+        if (!(cellCount >= 0.f && cellCount < static_cast<double>(budget))) return 0;
+        const int dim = static_cast<int>(cellCount) + 1;
         budget /= dim;
         return dim;
     };

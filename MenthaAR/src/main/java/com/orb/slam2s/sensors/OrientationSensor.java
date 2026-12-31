@@ -209,11 +209,6 @@ public class OrientationSensor implements SensorEventListener {
         ready = false;
     }
 
-    // 检查传感器是否已产生第一个有效读数
-    public boolean isReady() {
-        return ready;
-    }
-
     // 回调与快照拷贝共用同一锁，保证旋转矩阵读写一致
     @Override
     public synchronized void onSensorChanged(SensorEvent event) {
@@ -522,14 +517,5 @@ public class OrientationSensor implements SensorEventListener {
             newer = i;
         }
         return false;
-    }
-
-    public synchronized void copyRotationMatrix(float[] out) {
-        if (out != null && out.length >= 16) System.arraycopy(rawRotationMatrix, 0, out, 0, 16);
-    }
-
-    public synchronized boolean copyRelativeRotationMatrix(float[] out) {
-        return (mode == Mode.GAME_ROTATION_VECTOR || mode == Mode.GYROSCOPE)
-                && copyRotationAt(android.os.SystemClock.elapsedRealtimeNanos(), out);
     }
 }
