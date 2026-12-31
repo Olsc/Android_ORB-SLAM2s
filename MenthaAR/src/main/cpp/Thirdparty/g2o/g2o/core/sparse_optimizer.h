@@ -88,7 +88,6 @@ namespace g2o {
      */
     virtual bool initializeOptimization(int level=0);
 
-
     /**
      * HACK updating the internal structures for online processing
      */

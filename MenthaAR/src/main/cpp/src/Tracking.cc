@@ -253,7 +253,8 @@ static bool SolveMapPnP(const std::vector<mcv::Point3f>& xyz, const std::vector<
         if (indices.size() < PNP_MIN_SAMPLES_RANSAC) break;
         // 对应点总数是内点数的上界。未解地图若无法改变胜者或歧义判定，后续更小的地图也不用求解。
         if (best >= RELOC_MIN_INLIERS_FOR_ALIGN &&
-            best > indices.size() * RELOC_MAP_VOTE_MARGIN) break;
+            best > indices.size() * RELOC_MAP_VOTE_MARGIN &&
+            best > second * RELOC_MAP_VOTE_MARGIN) break;
         if (best < RELOC_MIN_INLIERS_FOR_ALIGN && indices.size() < RELOC_MIN_INLIERS_FOR_ALIGN)
             return false;
         std::vector<mcv::Point3f> points;
